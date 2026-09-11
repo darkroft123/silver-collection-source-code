@@ -1,0 +1,85 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Wiik 3 Paper Matt.png">
+	<!-- Created with Adobe Animate version 22.0.3.179 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="matt down note0000" x="0" y="0" width="361" height="394" frameX="-1" frameY="-27" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0001" x="371" y="0" width="361" height="398" frameX="-1" frameY="-23" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0002" x="742" y="0" width="360" height="402" frameX="-1" frameY="-19" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0003" x="1112" y="0" width="360" height="405" frameX="-1" frameY="-16" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0004" x="1482" y="0" width="360" height="409" frameX="-1" frameY="-12" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0005" x="1852" y="0" width="361" height="411" frameX="0" frameY="-10" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0006" x="2223" y="0" width="360" height="414" frameX="0" frameY="-7" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0007" x="2593" y="0" width="360" height="416" frameX="0" frameY="-5" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0008" x="2963" y="0" width="360" height="418" frameX="0" frameY="-3" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0009" x="3333" y="0" width="360" height="419" frameX="0" frameY="-2" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0010" x="3703" y="0" width="360" height="420" frameX="0" frameY="-1" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0011" x="0" y="430" width="360" height="420" frameX="0" frameY="-1" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0012" x="370" y="430" width="360" height="421" frameX="0" frameY="0" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0013" x="370" y="430" width="360" height="421" frameX="0" frameY="0" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0014" x="370" y="430" width="360" height="421" frameX="0" frameY="0" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt down note0015" x="370" y="430" width="360" height="421" frameX="0" frameY="0" frameWidth="362" frameHeight="421"/>
+	<SubTexture name="matt idle0000" x="740" y="430" width="366" height="475" frameX="-4" frameY="-17" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0001" x="1116" y="430" width="364" height="477" frameX="-4" frameY="-15" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0002" x="1490" y="430" width="362" height="480" frameX="-4" frameY="-12" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0003" x="1862" y="430" width="361" height="482" frameX="-3" frameY="-10" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0004" x="2233" y="430" width="360" height="484" frameX="-2" frameY="-8" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0005" x="2603" y="430" width="358" height="486" frameX="-2" frameY="-6" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0006" x="2971" y="430" width="356" height="488" frameX="-2" frameY="-4" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0007" x="3337" y="430" width="356" height="489" frameX="-1" frameY="-3" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0008" x="3703" y="430" width="355" height="490" frameX="-1" frameY="-2" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0009" x="0" y="930" width="354" height="491" frameX="-1" frameY="-1" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0010" x="364" y="930" width="354" height="493" frameX="0" frameY="0" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0011" x="728" y="930" width="354" height="493" frameX="0" frameY="0" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0012" x="1092" y="930" width="354" height="492" frameX="0" frameY="0" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0013" x="1092" y="930" width="354" height="492" frameX="0" frameY="0" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0014" x="1092" y="930" width="354" height="492" frameX="0" frameY="0" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt idle0015" x="1092" y="930" width="354" height="492" frameX="0" frameY="0" frameWidth="370" frameHeight="493"/>
+	<SubTexture name="matt left note0000" x="1456" y="930" width="421" height="433" frameX="0" frameY="-1" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0001" x="1887" y="930" width="421" height="433" frameX="-3" frameY="-1" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0002" x="2318" y="930" width="422" height="433" frameX="-5" frameY="-1" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0003" x="2750" y="930" width="423" height="433" frameX="-7" frameY="-1" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0004" x="3183" y="930" width="423" height="433" frameX="-9" frameY="-1" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0005" x="3616" y="930" width="424" height="433" frameX="-10" frameY="-1" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0006" x="0" y="1433" width="424" height="433" frameX="-12" frameY="-1" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0007" x="434" y="1433" width="425" height="434" frameX="-13" frameY="0" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0008" x="869" y="1433" width="425" height="434" frameX="-14" frameY="0" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0009" x="1304" y="1433" width="425" height="434" frameX="-15" frameY="0" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0010" x="1739" y="1433" width="426" height="434" frameX="-15" frameY="0" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0011" x="2175" y="1433" width="425" height="434" frameX="-16" frameY="0" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0012" x="2610" y="1433" width="425" height="434" frameX="-16" frameY="0" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0013" x="2610" y="1433" width="425" height="434" frameX="-16" frameY="0" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0014" x="2610" y="1433" width="425" height="434" frameX="-16" frameY="0" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt left note0015" x="2610" y="1433" width="425" height="434" frameX="-16" frameY="0" frameWidth="441" frameHeight="434"/>
+	<SubTexture name="matt right note0000" x="3045" y="1433" width="477" height="442" frameX="-2" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0001" x="3532" y="1433" width="472" height="442" frameX="-2" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0002" x="0" y="1885" width="468" height="442" frameX="-1" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0003" x="478" y="1885" width="463" height="442" frameX="-1" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0004" x="951" y="1885" width="459" height="442" frameX="-1" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0005" x="1420" y="1885" width="455" height="442" frameX="-1" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0006" x="1885" y="1885" width="453" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0007" x="2348" y="1885" width="450" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0008" x="2808" y="1885" width="448" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0009" x="3266" y="1885" width="447" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0010" x="0" y="2337" width="445" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0011" x="455" y="2337" width="445" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0012" x="910" y="2337" width="444" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0013" x="910" y="2337" width="444" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0014" x="910" y="2337" width="444" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt right note0015" x="910" y="2337" width="444" height="442" frameX="0" frameY="0" frameWidth="479" frameHeight="442"/>
+	<SubTexture name="matt up note0000" x="1364" y="2337" width="400" height="482" frameX="0" frameY="0" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0001" x="1774" y="2337" width="390" height="479" frameX="-12" frameY="-3" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0002" x="2174" y="2337" width="382" height="477" frameX="-22" frameY="-5" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0003" x="2566" y="2337" width="376" height="475" frameX="-30" frameY="-7" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0004" x="2952" y="2337" width="371" height="474" frameX="-36" frameY="-8" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0005" x="3333" y="2337" width="368" height="472" frameX="-41" frameY="-10" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0006" x="3711" y="2337" width="366" height="471" frameX="-44" frameY="-11" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0007" x="0" y="2829" width="365" height="470" frameX="-46" frameY="-12" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0008" x="375" y="2829" width="363" height="469" frameX="-48" frameY="-13" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0009" x="748" y="2829" width="364" height="468" frameX="-48" frameY="-14" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0010" x="1122" y="2829" width="363" height="468" frameX="-49" frameY="-14" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0011" x="1495" y="2829" width="362" height="468" frameX="-50" frameY="-14" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0012" x="1495" y="2829" width="362" height="468" frameX="-50" frameY="-14" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0013" x="1495" y="2829" width="362" height="468" frameX="-50" frameY="-14" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0014" x="1495" y="2829" width="362" height="468" frameX="-50" frameY="-14" frameWidth="412" frameHeight="482"/>
+	<SubTexture name="matt up note0015" x="1495" y="2829" width="362" height="468" frameX="-50" frameY="-14" frameWidth="412" frameHeight="482"/>
+</TextureAtlas>

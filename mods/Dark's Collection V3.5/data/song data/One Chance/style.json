@@ -1,0 +1,12 @@
+{
+
+
+	"outerBorderTop": "#ffffff",
+	"outerBorderBot": "#ffffff",
+	"midBorderTop": "#000000",
+	"midBorderBot": "#00000",
+	"innerBorderTop": "#36764e",
+	"innerBorderBot": "#74977d",
+	"songFontSize": 100,
+	"songFont": "friday night.ttf"
+}

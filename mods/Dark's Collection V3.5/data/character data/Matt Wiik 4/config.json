@@ -1,0 +1,42 @@
+{
+    "defaultFlipX": false,
+    "cameraOffset": [150, -100],
+    "dancesLeftAndRight": false,
+    "imagePath": "Matt Wiik 4",
+    "healthIcon": "Pandemonium Matt",
+    "spritesheetType": "SPARROW",
+    "barColor": [73,69,78],
+    "positionOffset": [70, 70],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "matt idle0",
+            "fps": 20,
+            "looped": false
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "matt left note0",
+            "fps": 26,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "matt down note0",
+            "fps": 26,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "matt up note0",
+            "fps": 26,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "matt right note0",
+            "fps": 26,
+            "looped": false
+	    }
+    ]
+}

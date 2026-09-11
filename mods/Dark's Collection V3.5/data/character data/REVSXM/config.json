@@ -1,0 +1,20 @@
+{
+    "cameraOffset": [340, -400],
+    "barColor": [114, 56, 91],
+   "healthIcon": ["Rev Matt Wiik 2", "Rev Shaggy-icons"],
+        "icons": [
+        { "offset": [0, 0] },
+        { "offset": [-50, -50] }
+    ],
+
+    "characters": [
+        {
+            "name": "REVShaggy",
+            "positionOffset": [0,-50]
+        },
+        {
+            "name": "REVMattWiik2",
+            "positionOffset": [200,0]
+        }
+    ]
+}

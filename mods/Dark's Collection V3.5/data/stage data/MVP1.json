@@ -1,0 +1,129 @@
+{
+	"objects": [
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"scroll_Factor": [
+				0.15,
+				0.15
+			],
+			"position": [
+				-600,
+				-350
+			],
+			"file_Name": "mvp10006",
+			"scale": 1,
+			"scaleY": 1
+		},
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"scroll_Factor": [
+				0.3,
+				0.3
+			],
+			"position": [
+				-300,
+				-400
+			],
+			"file_Name": "mvp10005",
+			"scale": 1,
+			"scaleY": 1
+		},
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"scroll_Factor": [
+				0.6,
+				0.6
+			],
+			"position": [
+				-250,
+				-150
+			],
+			"file_Name": "mvp10004",
+			"scale": 1,
+			"scaleY": 1
+		},
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"scroll_Factor": [
+				0.6,
+				0.6
+			],
+			"position": [
+				-250,
+				-150
+			],
+			"file_Name": "mvp10003",
+			"scale": 1,
+			"scaleY": 1
+		},
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"position": [
+				200,
+				0
+			],
+			"file_Name": "mvp10002",
+			"scale": 1,
+			"scaleY": 1
+		},
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"layer": "foreground",
+			"scroll_Factor": [
+				0.15,
+				0.15
+			],
+			"position": [
+				0,
+				0
+			],
+			"file_Name": "mvp10000",
+			"scale": 1,
+			"scaleY": 1
+		}
+	],
+	"character_Positions": [
+		[
+			2050,
+			1050
+		],
+		[
+			1300,
+			1020
+		],
+		[
+			1513,
+			1008
+		]
+	],
+	"rtxData": {
+		"overlay": "0xFFFCBD",
+		"overlayAlpha": 0.0618556701030928,
+		"inner": "0xC39B5F",
+		"innerAlpha": 1,
+		"innerAngle": 270.742268041237,
+		"saturation": 0,
+		"satinAlpha": 0.391752577319588,
+		"hue": 0,
+		"contrast": 0,
+		"innerDistance": 16.4948453608247,
+		"brightness": 0,
+		"satin": "0xBD3500"
+	},
+	"camera_Offsets":[
+		[0,-50],
+		[-100,0]
+	],
+	"camera_Zoom": 0.49,
+	"scriptName": "MVPRing"
+}

@@ -1,0 +1,40 @@
+{
+    "defaultFlipX": false,
+    "cameraOffset": [150, -150],
+    "dancesLeftAndRight": false,
+    "imagePath": "Disco Matt",
+    "spritesheetType": "SPARROW",
+    "barColor": [255, 153, 51],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "DiscoMatt idle",
+            "fps": 24,
+            "looped": true
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "DiscoMatt left",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "DiscoMatt down",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "DiscoMatt up",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "DiscoMatt right",
+            "fps": 24,
+            "looped": false
+        }
+    ]
+}

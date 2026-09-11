@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Created with Funkin Packer v0.1.3 https://neeeoo.github.io/funkin-packer/
+-->
+<TextureAtlas imagePath="Ron Double God Shaggy.png" width="2652" height="3201">
+	<SubTexture name="pshaggy_down0000" x="1849" y="2406" width="637" height="613" frameX="-21" frameY="-24" frameWidth="659" frameHeight="658"/>
+	<SubTexture name="pshaggy_down0001" x="1225" y="2456" width="624" height="652" frameX="-0" frameY="-6" frameWidth="659" frameHeight="658"/>
+	<SubTexture name="pshaggy_down0002" x="608" y="2532" width="617" height="654" frameX="-0" frameY="-3" frameWidth="659" frameHeight="658"/>
+	<SubTexture name="pshaggy_down0003" x="1" y="2543" width="607" height="657" frameX="-6" frameY="-0" frameWidth="659" frameHeight="658"/>
+	<SubTexture name="pshaggy_idle0000" x="397" y="1729" width="406" height="803" frameX="-40" frameY="-1" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_idle0001" x="397" y="1729" width="406" height="803" frameX="-40" frameY="-1" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_idle0002" x="803" y="1658" width="398" height="799" frameX="-44" frameY="-1" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_idle0003" x="803" y="1658" width="398" height="799" frameX="-44" frameY="-1" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_idle0004" x="1201" y="1657" width="396" height="799" frameX="-45" frameY="-0" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_idle0005" x="1201" y="1657" width="396" height="799" frameX="-45" frameY="-0" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_idle0006" x="1201" y="1657" width="396" height="799" frameX="-45" frameY="-0" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_idle0007" x="1201" y="1657" width="396" height="799" frameX="-45" frameY="-0" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_idle0008" x="1201" y="1657" width="396" height="799" frameX="-45" frameY="-0" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_idle0009" x="1201" y="1657" width="396" height="799" frameX="-45" frameY="-0" frameWidth="447" frameHeight="804"/>
+	<SubTexture name="pshaggy_left0000" x="2214" y="1" width="437" height="774" frameX="-73" frameY="-26" frameWidth="510" frameHeight="820"/>
+	<SubTexture name="pshaggy_left0001" x="1" y="1729" width="396" height="814" frameX="-85" frameY="-4" frameWidth="510" frameHeight="820"/>
+	<SubTexture name="pshaggy_left0002" x="621" y="838" width="398" height="820" frameX="-66" frameY="-0" frameWidth="510" frameHeight="820"/>
+	<SubTexture name="pshaggy_left0003" x="1019" y="838" width="397" height="819" frameX="-63" frameY="-1" frameWidth="510" frameHeight="820"/>
+	<SubTexture name="pshaggy_right0000" x="1871" y="793" width="485" height="749" frameX="-0" frameY="-25" frameWidth="486" frameHeight="793"/>
+	<SubTexture name="pshaggy_right0001" x="1597" y="1622" width="469" height="784" frameX="-12" frameY="-9" frameWidth="486" frameHeight="793"/>
+	<SubTexture name="pshaggy_right0002" x="1416" y="832" width="455" height="790" frameX="-21" frameY="-2" frameWidth="486" frameHeight="793"/>
+	<SubTexture name="pshaggy_right0003" x="1768" y="1" width="446" height="792" frameX="-25" frameY="-0" frameWidth="486" frameHeight="793"/>
+	<SubTexture name="pshaggy_up0000" x="1" y="898" width="620" height="831" frameX="-0" frameY="-87" frameWidth="621" frameHeight="923"/>
+	<SubTexture name="pshaggy_up0001" x="1" y="1" width="533" height="897" frameX="-43" frameY="-0" frameWidth="621" frameHeight="923"/>
+	<SubTexture name="pshaggy_up0002" x="534" y="1" width="614" height="837" frameX="-3" frameY="-29" frameWidth="621" frameHeight="923"/>
+	<SubTexture name="pshaggy_up0003" x="1148" y="1" width="620" height="831" frameX="-0" frameY="-40" frameWidth="621" frameHeight="923"/>
+</TextureAtlas>

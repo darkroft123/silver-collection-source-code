@@ -1,0 +1,9 @@
+singRIGHTmiss 350 360
+singDOWN 350 350
+singLEFTmiss 350 360
+singUP 360 370
+idle 360 360
+singRIGHT 355 360
+singDOWNmiss 360 355
+singLEFT 370 360
+singUPmiss 360 360

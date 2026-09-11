@@ -1,0 +1,90 @@
+{
+	"rtxData": {
+		"overlay": "0x00004C",
+		"overlayAlpha": 0.494845360824742,
+		"inner": "0x003551",
+		"innerAlpha": 0.762886597938144,
+		"innerAngle": 192.989690721649,
+		"lightX": 0,
+		"lightY": 0,
+		"satinAlpha": 0.154639175257732,
+		"innerDistance": 31.7525773195876,
+		"pointLight": false,
+		"satin": "0x002D81"
+	},
+	
+	"character_Positions": [
+		[
+			1627,
+			1247
+		],
+		[
+			660,
+			1200
+		],
+		[
+			1367,
+			1010
+		]
+	],
+	"objects": [
+		{
+			"is_Animated": false,
+			"position": [
+				-92,
+				-16
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1.35,
+			"file_Name": "bg"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-85,
+				34
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1.35,
+			"file_Name": "Slapslol"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-89,
+				-114
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1.35,
+			"file_Name": "ring0"
+		}
+	],
+	"camera_Zoom": 0.6,
+	"scriptName": "PH",
+	"camera_Offsets": [
+		[
+			-120,
+			-50
+		],
+		[
+			200,
+			-50
+		],
+		[
+			0,
+			0
+		]
+	]
+}

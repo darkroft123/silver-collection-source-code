@@ -1,0 +1,13 @@
+
+{
+	"songFont": "Zuume Black Italic.ttf",
+	"songFontSize": 120,
+	"outerBorderTop": "#f9f4f1",
+	"outerBorderBot": "#f9f4f1",
+	"midBorderTop": "#d3accc",
+	"midBorderBot": "#ac6899",
+	"innerBorderTop": "#000000",
+	"innerBorderBot": "#000000",
+
+	"mixGap": 2.5
+}

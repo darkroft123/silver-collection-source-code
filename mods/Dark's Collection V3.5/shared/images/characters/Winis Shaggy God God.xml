@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Winis Shaggy God God.png">
+	<!-- Created using the Spritesheet and XML generator -->
+	<!-- https://uncertainprod.github.io/FNF-Spritesheet-XML-generator-Web -->
+	<SubTexture name="pshaggy_down0000" x="617" y="1546" width="586" height="621" frameX="-29" frameY="-21" frameWidth="613" frameHeight="728"/>
+	<SubTexture name="pshaggy_down0001" x="0" y="1546" width="617" height="659" frameX="2" frameY="-4" frameWidth="613" frameHeight="728"/>
+	<SubTexture name="pshaggy_idle0000" x="1647" y="0" width="512" height="815" frameX="2" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_idle0001" x="1647" y="0" width="512" height="815" frameX="2" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_idle0002" x="2658" y="0" width="494" height="811" frameX="-6" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_idle0003" x="2658" y="0" width="494" height="811" frameX="-6" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_idle0004" x="2658" y="811" width="492" height="809" frameX="-19" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_idle0005" x="2658" y="811" width="492" height="809" frameX="-19" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_idle0006" x="2658" y="811" width="492" height="809" frameX="-19" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_idle0007" x="2658" y="811" width="492" height="809" frameX="-19" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_idle0008" x="2658" y="811" width="492" height="809" frameX="-19" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_idle0009" x="2658" y="811" width="492" height="809" frameX="-19" frameY="2" frameWidth="509" frameHeight="865"/>
+	<SubTexture name="pshaggy_left0000" x="615" y="0" width="528" height="846" frameX="2" frameY="-23" frameWidth="525" frameHeight="867"/>
+	<SubTexture name="pshaggy_left0001" x="2159" y="0" width="499" height="830" frameX="-5" frameY="-1" frameWidth="525" frameHeight="867"/>
+	<SubTexture name="pshaggy_right0000" x="0" y="0" width="615" height="756" frameX="2" frameY="-22" frameWidth="611" frameHeight="864"/>
+	<SubTexture name="pshaggy_right0001" x="0" y="756" width="578" height="790" frameX="-24" frameY="-7" frameWidth="611" frameHeight="864"/>
+	<SubTexture name="pshaggy_up0000" x="1143" y="0" width="504" height="843" frameX="2" frameY="-84" frameWidth="500" frameHeight="972"/>
+	<SubTexture name="pshaggy_up0001" x="0" y="2205" width="434" height="908" frameX="-32" frameY="2" frameWidth="500" frameHeight="972"/>
+</TextureAtlas>

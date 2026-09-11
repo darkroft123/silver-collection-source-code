@@ -1,0 +1,23 @@
+{
+    "cameraOffset": [340, -320],
+    "barColor": [107, 57, 88],
+    "healthIcon": ["Voiid God Matt", "Voiid Shaggy-god"],
+
+    "icons": [
+        { "offset": [0, -20] },
+        { "offset": [-20, -30] }
+    ],
+
+    "followAllCharacter": true,
+
+    "characters": [
+        {
+            "name": "VCShaggyVIPGOD",
+            "positionOffset": [150,60]
+        },
+        {
+            "name": "VCMattWiik2VIPGOD",
+            "positionOffset": [-100,150]
+        }
+    ]
+}

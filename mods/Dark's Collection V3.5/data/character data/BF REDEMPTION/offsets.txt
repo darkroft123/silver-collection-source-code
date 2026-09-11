@@ -1,0 +1,10 @@
+singDOWN 99 -74
+singRIGHTmiss 5 0
+singLEFTmiss 56 -12
+singUP 40 70
+idle 0 0
+singRIGHT 6 -6
+singDOWNmiss 97 -69
+singLEFT 59 -16
+singUPmiss 43 73
+dodge 41 -20

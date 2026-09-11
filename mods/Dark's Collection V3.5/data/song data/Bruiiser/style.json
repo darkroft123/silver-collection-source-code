@@ -1,0 +1,13 @@
+
+{
+	"songFont": "CrossfitDemo-Bold.otf",
+	"songFontSize": 120,
+	"outerBorderTop": "#ffffff",
+	"outerBorderBot": "#ffffff",
+	"midBorderTop": "#000000",
+	"midBorderBot": "#000000",
+	"innerBorderTop": "#f94b40",
+	"innerBorderBot": "#ab2b22",
+
+	"mixGap": 2.5
+}

@@ -1,0 +1,201 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="PH Death Note.png">
+	<!-- Created with Adobe Animate version 22.0.3.179 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="down0000" x="124" y="8" width="228" height="279"/>
+	<SubTexture name="down0001" x="124" y="8" width="228" height="279"/>
+	<SubTexture name="down0002" x="360" y="8" width="228" height="279"/>
+	<SubTexture name="down0003" x="360" y="8" width="228" height="279"/>
+	<SubTexture name="down0004" x="596" y="8" width="228" height="279"/>
+	<SubTexture name="down0005" x="596" y="8" width="228" height="279"/>
+	<SubTexture name="down0006" x="832" y="8" width="228" height="279"/>
+	<SubTexture name="down0007" x="832" y="8" width="228" height="279"/>
+	<SubTexture name="down0008" x="1068" y="8" width="228" height="279"/>
+	<SubTexture name="down0009" x="1304" y="8" width="228" height="279"/>
+	<SubTexture name="down0010" x="1540" y="8" width="228" height="279"/>
+	<SubTexture name="down0011" x="1540" y="8" width="228" height="279"/>
+	<SubTexture name="down0012" x="1776" y="8" width="228" height="279"/>
+	<SubTexture name="down0013" x="1776" y="8" width="228" height="279"/>
+	<SubTexture name="down0014" x="2012" y="8" width="228" height="279"/>
+	<SubTexture name="down0015" x="2012" y="8" width="228" height="279"/>
+	<SubTexture name="down0016" x="2248" y="8" width="228" height="279"/>
+	<SubTexture name="down0017" x="2484" y="8" width="228" height="279"/>
+	<SubTexture name="down0018" x="2720" y="8" width="228" height="279"/>
+	<SubTexture name="down0019" x="2720" y="8" width="228" height="279"/>
+	<SubTexture name="down0020" x="2956" y="8" width="228" height="279"/>
+	<SubTexture name="down0021" x="2956" y="8" width="228" height="279"/>
+	<SubTexture name="down0022" x="3192" y="8" width="228" height="279"/>
+	<SubTexture name="down0023" x="3192" y="8" width="228" height="279"/>
+	<SubTexture name="down0024" x="3428" y="8" width="228" height="279"/>
+	<SubTexture name="down0025" x="3664" y="8" width="228" height="279"/>
+	<SubTexture name="down hold0000" x="8" y="8" width="50" height="44"/>
+	<SubTexture name="down hold end0000" x="66" y="8" width="50" height="64"/>
+	<SubTexture name="down20000" x="124" y="8" width="228" height="279"/>
+	<SubTexture name="down20001" x="124" y="8" width="228" height="279"/>
+	<SubTexture name="down20002" x="360" y="8" width="228" height="279"/>
+	<SubTexture name="down20003" x="360" y="8" width="228" height="279"/>
+	<SubTexture name="down20004" x="596" y="8" width="228" height="279"/>
+	<SubTexture name="down20005" x="596" y="8" width="228" height="279"/>
+	<SubTexture name="down20006" x="832" y="8" width="228" height="279"/>
+	<SubTexture name="down20007" x="832" y="8" width="228" height="279"/>
+	<SubTexture name="down20008" x="1068" y="8" width="228" height="279"/>
+	<SubTexture name="down20009" x="1304" y="8" width="228" height="279"/>
+	<SubTexture name="down20010" x="1540" y="8" width="228" height="279"/>
+	<SubTexture name="down20011" x="1540" y="8" width="228" height="279"/>
+	<SubTexture name="down2 hold0000" x="8" y="8" width="50" height="44"/>
+	<SubTexture name="down2 hold end0000" x="66" y="8" width="50" height="64"/>
+	<SubTexture name="left0000" x="8" y="295" width="225" height="282"/>
+	<SubTexture name="left0001" x="8" y="295" width="225" height="282"/>
+	<SubTexture name="left0002" x="241" y="295" width="225" height="282"/>
+	<SubTexture name="left0003" x="241" y="295" width="225" height="282"/>
+	<SubTexture name="left0004" x="474" y="295" width="225" height="282"/>
+	<SubTexture name="left0005" x="474" y="295" width="225" height="282"/>
+	<SubTexture name="left0006" x="707" y="295" width="225" height="282"/>
+	<SubTexture name="left0007" x="707" y="295" width="225" height="282"/>
+	<SubTexture name="left0008" x="940" y="295" width="225" height="282"/>
+	<SubTexture name="left0009" x="1173" y="295" width="225" height="282"/>
+	<SubTexture name="left0010" x="1406" y="295" width="225" height="282"/>
+	<SubTexture name="left0011" x="1406" y="295" width="225" height="282"/>
+	<SubTexture name="left0012" x="1639" y="295" width="225" height="282"/>
+	<SubTexture name="left0013" x="1639" y="295" width="225" height="282"/>
+	<SubTexture name="left0014" x="1872" y="295" width="225" height="282"/>
+	<SubTexture name="left0015" x="1872" y="295" width="225" height="282"/>
+	<SubTexture name="left0016" x="2105" y="295" width="225" height="282"/>
+	<SubTexture name="left0017" x="2338" y="295" width="225" height="282"/>
+	<SubTexture name="left0018" x="2571" y="295" width="225" height="282"/>
+	<SubTexture name="left0019" x="2571" y="295" width="225" height="282"/>
+	<SubTexture name="left0020" x="2804" y="295" width="225" height="282"/>
+	<SubTexture name="left0021" x="2804" y="295" width="225" height="282"/>
+	<SubTexture name="left0022" x="3037" y="295" width="225" height="282"/>
+	<SubTexture name="left0023" x="3037" y="295" width="225" height="282"/>
+	<SubTexture name="left0024" x="3270" y="295" width="225" height="282"/>
+	<SubTexture name="left0025" x="3503" y="295" width="225" height="282"/>
+	<SubTexture name="left hold0000" x="8" y="8" width="50" height="44"/>
+	<SubTexture name="left hold end0000" x="66" y="8" width="50" height="64"/>
+	<SubTexture name="left20000" x="8" y="295" width="225" height="282"/>
+	<SubTexture name="left20001" x="8" y="295" width="225" height="282"/>
+	<SubTexture name="left20002" x="241" y="295" width="225" height="282"/>
+	<SubTexture name="left20003" x="241" y="295" width="225" height="282"/>
+	<SubTexture name="left20004" x="474" y="295" width="225" height="282"/>
+	<SubTexture name="left20005" x="474" y="295" width="225" height="282"/>
+	<SubTexture name="left20006" x="707" y="295" width="225" height="282"/>
+	<SubTexture name="left20007" x="707" y="295" width="225" height="282"/>
+	<SubTexture name="left20008" x="940" y="295" width="225" height="282"/>
+	<SubTexture name="left20009" x="1173" y="295" width="225" height="282"/>
+	<SubTexture name="left20010" x="1406" y="295" width="225" height="282"/>
+	<SubTexture name="left20011" x="1406" y="295" width="225" height="282"/>
+	<SubTexture name="left2 hold0000" x="8" y="8" width="50" height="44"/>
+	<SubTexture name="left2 hold end0000" x="66" y="8" width="50" height="64"/>
+	<SubTexture name="right0000" x="3736" y="295" width="225" height="282"/>
+	<SubTexture name="right0001" x="3736" y="295" width="225" height="282"/>
+	<SubTexture name="right0002" x="8" y="585" width="225" height="282"/>
+	<SubTexture name="right0003" x="8" y="585" width="225" height="282"/>
+	<SubTexture name="right0004" x="241" y="585" width="225" height="282"/>
+	<SubTexture name="right0005" x="241" y="585" width="225" height="282"/>
+	<SubTexture name="right0006" x="474" y="585" width="225" height="282"/>
+	<SubTexture name="right0007" x="474" y="585" width="225" height="282"/>
+	<SubTexture name="right0008" x="707" y="585" width="225" height="282"/>
+	<SubTexture name="right0009" x="940" y="585" width="225" height="282"/>
+	<SubTexture name="right0010" x="1173" y="585" width="225" height="282"/>
+	<SubTexture name="right0011" x="1173" y="585" width="225" height="282"/>
+	<SubTexture name="right0012" x="1406" y="585" width="225" height="282"/>
+	<SubTexture name="right0013" x="1406" y="585" width="225" height="282"/>
+	<SubTexture name="right0014" x="1639" y="585" width="225" height="282"/>
+	<SubTexture name="right0015" x="1639" y="585" width="225" height="282"/>
+	<SubTexture name="right0016" x="1872" y="585" width="225" height="282"/>
+	<SubTexture name="right0017" x="2105" y="585" width="225" height="282"/>
+	<SubTexture name="right0018" x="2338" y="585" width="225" height="282"/>
+	<SubTexture name="right0019" x="2338" y="585" width="225" height="282"/>
+	<SubTexture name="right0020" x="2571" y="585" width="225" height="282"/>
+	<SubTexture name="right0021" x="2571" y="585" width="225" height="282"/>
+	<SubTexture name="right0022" x="2804" y="585" width="225" height="282"/>
+	<SubTexture name="right0023" x="2804" y="585" width="225" height="282"/>
+	<SubTexture name="right0024" x="3037" y="585" width="225" height="282"/>
+	<SubTexture name="right0025" x="3270" y="585" width="225" height="282"/>
+	<SubTexture name="right hold0000" x="8" y="8" width="50" height="44"/>
+	<SubTexture name="right hold end0000" x="66" y="8" width="50" height="64"/>
+	<SubTexture name="right20000" x="3736" y="295" width="225" height="282"/>
+	<SubTexture name="right20001" x="3736" y="295" width="225" height="282"/>
+	<SubTexture name="right20002" x="8" y="585" width="225" height="282"/>
+	<SubTexture name="right20003" x="8" y="585" width="225" height="282"/>
+	<SubTexture name="right20004" x="241" y="585" width="225" height="282"/>
+	<SubTexture name="right20005" x="241" y="585" width="225" height="282"/>
+	<SubTexture name="right20006" x="474" y="585" width="225" height="282"/>
+	<SubTexture name="right20007" x="474" y="585" width="225" height="282"/>
+	<SubTexture name="right20008" x="707" y="585" width="225" height="282"/>
+	<SubTexture name="right20009" x="940" y="585" width="225" height="282"/>
+	<SubTexture name="right20010" x="1173" y="585" width="225" height="282"/>
+	<SubTexture name="right20011" x="1173" y="585" width="225" height="282"/>
+	<SubTexture name="right2 hold0000" x="8" y="8" width="50" height="44"/>
+	<SubTexture name="right2 hold end0000" x="66" y="8" width="50" height="64"/>
+	<SubTexture name="square0000" x="3503" y="585" width="240" height="292"/>
+	<SubTexture name="square0001" x="3503" y="585" width="240" height="292"/>
+	<SubTexture name="square0002" x="3751" y="585" width="240" height="292"/>
+	<SubTexture name="square0003" x="3751" y="585" width="240" height="292"/>
+	<SubTexture name="square0004" x="8" y="885" width="240" height="292"/>
+	<SubTexture name="square0005" x="8" y="885" width="240" height="292"/>
+	<SubTexture name="square0006" x="256" y="885" width="240" height="292"/>
+	<SubTexture name="square0007" x="256" y="885" width="240" height="292"/>
+	<SubTexture name="square0008" x="504" y="885" width="240" height="292"/>
+	<SubTexture name="square0009" x="752" y="885" width="240" height="292"/>
+	<SubTexture name="square0010" x="1000" y="885" width="240" height="292"/>
+	<SubTexture name="square0011" x="1000" y="885" width="240" height="292"/>
+	<SubTexture name="square0012" x="1248" y="885" width="240" height="292"/>
+	<SubTexture name="square0013" x="1248" y="885" width="240" height="292"/>
+	<SubTexture name="square0014" x="1496" y="885" width="240" height="292"/>
+	<SubTexture name="square0015" x="1496" y="885" width="240" height="292"/>
+	<SubTexture name="square0016" x="1744" y="885" width="240" height="292"/>
+	<SubTexture name="square0017" x="1992" y="885" width="240" height="292"/>
+	<SubTexture name="square0018" x="2240" y="885" width="240" height="292"/>
+	<SubTexture name="square0019" x="2240" y="885" width="240" height="292"/>
+	<SubTexture name="square0020" x="2488" y="885" width="240" height="292"/>
+	<SubTexture name="square0021" x="2488" y="885" width="240" height="292"/>
+	<SubTexture name="square0022" x="2736" y="885" width="240" height="292"/>
+	<SubTexture name="square0023" x="2736" y="885" width="240" height="292"/>
+	<SubTexture name="square0024" x="2984" y="885" width="240" height="292"/>
+	<SubTexture name="square0025" x="3232" y="885" width="240" height="292"/>
+	<SubTexture name="square hold0000" x="8" y="8" width="50" height="44"/>
+	<SubTexture name="square hold end0000" x="66" y="8" width="50" height="64"/>
+	<SubTexture name="up0000" x="3480" y="885" width="228" height="279"/>
+	<SubTexture name="up0001" x="3480" y="885" width="228" height="279"/>
+	<SubTexture name="up0002" x="3716" y="885" width="228" height="279"/>
+	<SubTexture name="up0003" x="3716" y="885" width="228" height="279"/>
+	<SubTexture name="up0004" x="8" y="1185" width="228" height="279"/>
+	<SubTexture name="up0005" x="8" y="1185" width="228" height="279"/>
+	<SubTexture name="up0006" x="244" y="1185" width="228" height="279"/>
+	<SubTexture name="up0007" x="244" y="1185" width="228" height="279"/>
+	<SubTexture name="up0008" x="480" y="1185" width="228" height="279"/>
+	<SubTexture name="up0009" x="716" y="1185" width="228" height="279"/>
+	<SubTexture name="up0010" x="952" y="1185" width="228" height="279"/>
+	<SubTexture name="up0011" x="952" y="1185" width="228" height="279"/>
+	<SubTexture name="up0012" x="1188" y="1185" width="228" height="279"/>
+	<SubTexture name="up0013" x="1188" y="1185" width="228" height="279"/>
+	<SubTexture name="up0014" x="1424" y="1185" width="228" height="279"/>
+	<SubTexture name="up0015" x="1424" y="1185" width="228" height="279"/>
+	<SubTexture name="up0016" x="1660" y="1185" width="228" height="279"/>
+	<SubTexture name="up0017" x="1896" y="1185" width="228" height="279"/>
+	<SubTexture name="up0018" x="2132" y="1185" width="228" height="279"/>
+	<SubTexture name="up0019" x="2132" y="1185" width="228" height="279"/>
+	<SubTexture name="up0020" x="2368" y="1185" width="228" height="279"/>
+	<SubTexture name="up0021" x="2368" y="1185" width="228" height="279"/>
+	<SubTexture name="up0022" x="2604" y="1185" width="228" height="279"/>
+	<SubTexture name="up0023" x="2604" y="1185" width="228" height="279"/>
+	<SubTexture name="up0024" x="2840" y="1185" width="228" height="279"/>
+	<SubTexture name="up0025" x="3076" y="1185" width="228" height="279"/>
+	<SubTexture name="up hold0000" x="8" y="8" width="50" height="44"/>
+	<SubTexture name="up hold end0000" x="66" y="8" width="50" height="64"/>
+	<SubTexture name="up20000" x="3480" y="885" width="228" height="279"/>
+	<SubTexture name="up20001" x="3480" y="885" width="228" height="279"/>
+	<SubTexture name="up20002" x="3716" y="885" width="228" height="279"/>
+	<SubTexture name="up20003" x="3716" y="885" width="228" height="279"/>
+	<SubTexture name="up20004" x="8" y="1185" width="228" height="279"/>
+	<SubTexture name="up20005" x="8" y="1185" width="228" height="279"/>
+	<SubTexture name="up20006" x="244" y="1185" width="228" height="279"/>
+	<SubTexture name="up20007" x="244" y="1185" width="228" height="279"/>
+	<SubTexture name="up20008" x="480" y="1185" width="228" height="279"/>
+	<SubTexture name="up20009" x="716" y="1185" width="228" height="279"/>
+	<SubTexture name="up20010" x="952" y="1185" width="228" height="279"/>
+	<SubTexture name="up20011" x="952" y="1185" width="228" height="279"/>
+	<SubTexture name="up2 hold0000" x="8" y="8" width="50" height="44"/>
+	<SubTexture name="up2 hold end0000" x="66" y="8" width="50" height="64"/>
+</TextureAtlas>

@@ -1,0 +1,57 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Power Blue Shaggy.png">
+	<!-- Created with Adobe Animate version 22.0.7.214 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="pshaggy_down0000" x="0" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_down0001" x="555" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_down0002" x="1110" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_down0003" x="1665" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_down0004" x="2220" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_down0005" x="2220" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_down0006" x="2220" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_down0007" x="2220" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_down0008" x="2220" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_down0009" x="2220" y="0" width="550" height="691"/>
+	<SubTexture name="pshaggy_idle0000" x="2775" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0001" x="2775" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0002" x="3064" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0003" x="3064" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0004" x="3353" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0005" x="3353" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0006" x="3642" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0007" x="3642" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0008" x="3642" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0009" x="3642" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0010" x="3642" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_idle0011" x="3642" y="0" width="284" height="785"/>
+	<SubTexture name="pshaggy_left0000" x="0" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_left0001" x="344" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_left0002" x="688" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_left0003" x="1032" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_left0004" x="1032" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_left0005" x="1032" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_left0006" x="1032" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_left0007" x="1032" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_left0008" x="1032" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_left0009" x="1032" y="790" width="339" height="773"/>
+	<SubTexture name="pshaggy_right0000" x="1376" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_right0001" x="1811" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_right0002" x="2246" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_right0003" x="2681" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_right0004" x="2681" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_right0005" x="2681" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_right0006" x="2681" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_right0007" x="2681" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_right0008" x="2681" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_right0009" x="2681" y="790" width="430" height="783"/>
+	<SubTexture name="pshaggy_up0000" x="3116" y="790" width="483" height="896"/>
+	<SubTexture name="pshaggy_up0001" x="3604" y="790" width="483" height="896"/>
+	<SubTexture name="pshaggy_up0002" x="0" y="1691" width="483" height="896"/>
+	<SubTexture name="pshaggy_up0003" x="488" y="1691" width="483" height="896"/>
+	<SubTexture name="pshaggy_up0004" x="488" y="1691" width="483" height="896"/>
+	<SubTexture name="pshaggy_up0005" x="976" y="1691" width="483" height="896"/>
+	<SubTexture name="pshaggy_up0006" x="976" y="1691" width="483" height="896"/>
+	<SubTexture name="pshaggy_up0007" x="1464" y="1691" width="483" height="896"/>
+	<SubTexture name="pshaggy_up0008" x="1952" y="1691" width="483" height="896"/>
+	<SubTexture name="pshaggy_up0009" x="1952" y="1691" width="483" height="896"/>
+</TextureAtlas>

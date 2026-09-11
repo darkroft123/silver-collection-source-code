@@ -1,0 +1,13 @@
+{
+	
+	"outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#850890",
+	"midBorderBot": "#ec492a",
+	"innerBorderTop": "#221d23",
+	"innerBorderBot": "#221d23",
+
+	"sobelStrength": 0.5,
+	"sobelIntensity": 1.0,
+	"outerBorderSize": 10
+}

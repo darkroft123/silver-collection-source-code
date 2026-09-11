@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Created with Funkin Packer v0.1.3 https://neeeoo.github.io/funkin-packer/
+-->
+<TextureAtlas imagePath="God Red Shaggy.png" width="2335" height="2865">
+	<SubTexture name="shaggy_down0000.png" x="1368" y="2157" width="436" height="557" frameX="-0" frameY="-30" frameWidth="438" frameHeight="587"/>
+	<SubTexture name="shaggy_down0001.png" x="1817" y="2012" width="434" height="561" frameX="-2" frameY="-26" frameWidth="438" frameHeight="587"/>
+	<SubTexture name="shaggy_down0002.png" x="933" y="2244" width="432" height="570" frameX="-6" frameY="-17" frameWidth="438" frameHeight="587"/>
+	<SubTexture name="shaggy_down0003.png" x="933" y="2244" width="432" height="570" frameX="-6" frameY="-17" frameWidth="438" frameHeight="587"/>
+	<SubTexture name="shaggy_idle0000.png" x="651" y="1540" width="326" height="701" frameX="-0" frameY="-52" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0001.png" x="651" y="1540" width="326" height="701" frameX="-0" frameY="-52" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0002.png" x="1" y="1541" width="323" height="703" frameX="-4" frameY="-50" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0003.png" x="1522" y="1" width="330" height="712" frameX="-6" frameY="-42" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0004.png" x="1522" y="1" width="330" height="712" frameX="-6" frameY="-42" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0005.png" x="1181" y="1" width="338" height="726" frameX="-11" frameY="-28" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0006.png" x="1181" y="1" width="338" height="726" frameX="-11" frameY="-28" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0007.png" x="840" y="1" width="338" height="753" frameX="-14" frameY="-1" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0008.png" x="840" y="1" width="338" height="753" frameX="-14" frameY="-1" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0009.png" x="840" y="1" width="338" height="753" frameX="-14" frameY="-1" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0010.png" x="840" y="1" width="338" height="753" frameX="-14" frameY="-1" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0011.png" x="1" y="784" width="341" height="754" frameX="-13" frameY="-0" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0012.png" x="1" y="784" width="341" height="754" frameX="-13" frameY="-0" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0013.png" x="1" y="784" width="341" height="754" frameX="-13" frameY="-0" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle0014.png" x="1" y="784" width="341" height="754" frameX="-13" frameY="-0" frameWidth="354" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20000.png" x="1488" y="1428" width="326" height="701" frameX="-0" frameY="-52" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20001.png" x="1488" y="1428" width="326" height="701" frameX="-0" frameY="-52" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20002.png" x="327" y="1541" width="321" height="702" frameX="-1" frameY="-51" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20003.png" x="1522" y="716" width="318" height="709" frameX="-2" frameY="-44" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20004.png" x="1522" y="716" width="318" height="709" frameX="-2" frameY="-44" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20005.png" x="1181" y="730" width="304" height="725" frameX="-9" frameY="-29" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20006.png" x="1181" y="730" width="304" height="725" frameX="-9" frameY="-29" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20007.png" x="656" y="777" width="292" height="752" frameX="-16" frameY="-2" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20008.png" x="656" y="777" width="292" height="752" frameX="-16" frameY="-2" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20009.png" x="656" y="777" width="292" height="752" frameX="-16" frameY="-2" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20010.png" x="656" y="777" width="292" height="752" frameX="-16" frameY="-2" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20011.png" x="345" y="783" width="308" height="754" frameX="-18" frameY="-0" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20012.png" x="345" y="783" width="308" height="754" frameX="-18" frameY="-0" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20013.png" x="345" y="783" width="308" height="754" frameX="-18" frameY="-0" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_idle20014.png" x="345" y="783" width="308" height="754" frameX="-18" frameY="-0" frameWidth="326" frameHeight="755"/>
+	<SubTexture name="shaggy_left0000.png" x="1" y="2247" width="464" height="617" frameX="-0" frameY="-17" frameWidth="465" frameHeight="635"/>
+	<SubTexture name="shaggy_left0001.png" x="468" y="2246" width="462" height="617" frameX="-3" frameY="-17" frameWidth="465" frameHeight="635"/>
+	<SubTexture name="shaggy_left0002.png" x="1843" y="1386" width="454" height="623" frameX="-11" frameY="-11" frameWidth="465" frameHeight="635"/>
+	<SubTexture name="shaggy_left0003.png" x="1843" y="1386" width="454" height="623" frameX="-11" frameY="-11" frameWidth="465" frameHeight="635"/>
+	<SubTexture name="shaggy_right0000.png" x="980" y="1458" width="479" height="696" frameX="-0" frameY="-13" frameWidth="479" frameHeight="709"/>
+	<SubTexture name="shaggy_right0001.png" x="1855" y="1" width="479" height="693" frameX="-0" frameY="-16" frameWidth="479" frameHeight="709"/>
+	<SubTexture name="shaggy_right0002.png" x="1855" y="697" width="471" height="686" frameX="-2" frameY="-23" frameWidth="479" frameHeight="709"/>
+	<SubTexture name="shaggy_right0003.png" x="1855" y="697" width="471" height="686" frameX="-2" frameY="-23" frameWidth="479" frameHeight="709"/>
+	<SubTexture name="shaggy_up0000.png" x="1" y="1" width="275" height="780" frameX="-8" frameY="-0" frameWidth="298" frameHeight="780"/>
+	<SubTexture name="shaggy_up0001.png" x="279" y="1" width="276" height="779" frameX="-8" frameY="-1" frameWidth="298" frameHeight="780"/>
+	<SubTexture name="shaggy_up0002.png" x="558" y="1" width="279" height="773" frameX="-8" frameY="-7" frameWidth="298" frameHeight="780"/>
+	<SubTexture name="shaggy_up0003.png" x="558" y="1" width="279" height="773" frameX="-8" frameY="-7" frameWidth="298" frameHeight="780"/>
+</TextureAtlas>

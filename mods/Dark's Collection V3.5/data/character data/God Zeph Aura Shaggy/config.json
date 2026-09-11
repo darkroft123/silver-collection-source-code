@@ -1,0 +1,40 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+    "imagePath": "God Zeph Aura Shaggy",
+    "healthIcon": "spamton-god",
+    "spritesheetType": "SPARROW",
+    "barColor": [80,0,220],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "phantom_idle0",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "phantom_left",
+            "fps": 60,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "phantom_down",
+            "fps": 60,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "phantom_up",
+            "fps": 60,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "phantom_right",
+            "fps": 60,
+            "looped": false
+        }
+    ]
+}

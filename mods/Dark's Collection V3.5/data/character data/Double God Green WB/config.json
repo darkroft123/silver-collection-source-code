@@ -1,0 +1,39 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+    "imagePath": "Double God WB",
+    "spritesheetType": "SPARROW",
+    "barColor": [86,214,41],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "b_Idle",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "b_Left",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "b_Down",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singUP",
+            "animation_name": "b_Up",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "b_Right",
+            "fps": 60,
+            "looped": true
+        }
+    ]
+}

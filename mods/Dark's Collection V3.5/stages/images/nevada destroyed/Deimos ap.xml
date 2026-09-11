@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Deimos ap.png">
+	<!-- Created using the Spritesheet and XML generator -->
+	<!-- https://uncertainprod.github.io/FNF-Spritesheet-XML-generator-Web -->
+	<SubTexture name="idle0000" x="392" y="0" width="193" height="229" frameX="-194" frameY="-118" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0001" x="198" y="0" width="194" height="228" frameX="-193" frameY="-119" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0002" x="0" y="227" width="195" height="228" frameX="-192" frameY="-119" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0003" x="585" y="0" width="195" height="225" frameX="-192" frameY="-122" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0004" x="585" y="225" width="194" height="223" frameX="-194" frameY="-125" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0005" x="0" y="0" width="198" height="227" frameX="-190" frameY="-121" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0006" x="198" y="0" width="194" height="228" frameX="-193" frameY="-119" frameWidth="640" frameHeight="480"/>
+</TextureAtlas>

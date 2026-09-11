@@ -1,0 +1,23 @@
+{
+    "cameraOffset": [0, -300],
+    "barColor": [255, 108, 0],
+    "healthIcon": "Synergy-icons",
+    "characters": [
+        {
+            "name": "Red Shaggy",
+            "positionOffset": [250,0]
+        },
+        {
+            "name": "Duck",
+            "positionOffset": [100,0]
+        },
+	{
+            "name": "Blue Matt",
+            "positionOffset": [-50,50]
+	},
+        {
+            "name": "Scooby",
+            "positionOffset": [-400,75]
+        }
+    ]
+}

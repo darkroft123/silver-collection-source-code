@@ -1,0 +1,133 @@
+{
+	"rtxData": {
+		"overlay": "0x4F0000",
+		"overlayAlpha": 0.185567010309278,
+		"inner": "0x980D00",
+		"innerAlpha": 0.391752577319588,
+		"innerAngle": 256.082474226804,
+		"lightX": 0,
+		"lightY": 0,
+		"satinAlpha": 0.144329896907216,
+		"innerDistance": 14.8453608247423,
+		"pointLight": false,
+		"satin": "0xDF7C00"
+	},
+	"character_Positions": [
+		[
+			944,
+			623
+		],
+		[
+			250,
+			660
+		],
+		[
+			604,
+			497
+		]
+	],
+	"objects": [
+		{
+			"is_Animated": false,
+			"position": [
+				-950,
+				-500
+			],
+			"scroll_Factor": [
+				0.05,
+				0.05
+			],
+			"antialiased": true,
+			"scale": 1,
+			"file_Name": "akiro6"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-750,
+				-475
+			],
+			"scroll_Factor": [
+				0.15,
+				0.15
+			],
+			"antialiased": true,
+			"scale": 1,
+			"file_Name": "akiro5"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-750,
+				-475
+			],
+			"scroll_Factor": [
+				0.5,
+				0.5
+			],
+			"antialiased": true,
+			"scale": 1,
+			"file_Name": "akiro4"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-900,
+				-575
+			],
+			"scroll_Factor": [
+				0.75,
+				0.75
+			],
+			"antialiased": true,
+			"scale": 1,
+			"file_Name": "akiro3"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-900,
+				-475
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1,
+			"file_Name": "akiro2"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-900,
+				-550
+			],
+			"scroll_Factor": [
+				1.25,
+				1.25
+			],
+			"layer": "foreground",
+			"antialiased": true,
+			"scale": 1,
+			"file_Name": "akiro1"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-900,
+				-600
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"layer": "foreground",
+			"antialiased": true,
+			"scale": 1,
+			"file_Name": "filter"
+		}
+	],
+	"camera_Zoom": 0.534,
+	"scriptName": "Corrupted Akiro"
+}

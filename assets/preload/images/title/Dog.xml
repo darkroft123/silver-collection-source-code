@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Dog.png">
+	<!-- Created using the Spritesheet and XML generator -->
+	<!-- https://uncertainprod.github.io/FNF-Spritesheet-XML-generator-Web -->
+	<SubTexture name="bump0000" x="564" y="0" width="564" height="564" frameX="2" frameY="2" frameWidth="560" frameHeight="560"/>
+	<SubTexture name="bump0001" x="1128" y="0" width="564" height="564" frameX="2" frameY="2" frameWidth="560" frameHeight="560"/>
+	<SubTexture name="bump0002" x="1692" y="0" width="564" height="564" frameX="2" frameY="2" frameWidth="560" frameHeight="560"/>
+	<SubTexture name="bump0003" x="1692" y="564" width="564" height="564" frameX="2" frameY="2" frameWidth="560" frameHeight="560"/>
+	<SubTexture name="bump0004" x="1128" y="564" width="564" height="564" frameX="2" frameY="2" frameWidth="560" frameHeight="560"/>
+	<SubTexture name="bump0005" x="0" y="564" width="564" height="564" frameX="2" frameY="2" frameWidth="560" frameHeight="560"/>
+	<SubTexture name="bump0006" x="564" y="564" width="564" height="564" frameX="2" frameY="2" frameWidth="560" frameHeight="560"/>
+	<SubTexture name="bump0007" x="0" y="0" width="564" height="564" frameX="2" frameY="2" frameWidth="560" frameHeight="560"/>
+</TextureAtlas>

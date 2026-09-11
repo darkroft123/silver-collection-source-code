@@ -1,0 +1,13 @@
+
+{
+	"songFont": "KINGERRegular.otf",
+
+	"outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#ea16f0",
+	"midBorderBot": "#d9c8d8",
+	"innerBorderTop": "#2c0f48",
+	"innerBorderBot": "#250f3c",
+	 
+	"mixGap": 2.5
+}

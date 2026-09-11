@@ -1,0 +1,84 @@
+{
+	"character_Scrolls": [
+		1,
+		1,
+		1
+	],
+	"character_Positions": [
+		[
+			1123,
+			693
+		],
+		[
+			349,
+			698
+		],
+		[
+			507,
+			-748
+		]
+	],
+	"objects": [
+		{
+			"is_Animated": false,
+			"position": [
+				-820,
+				-584
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1,
+			"file_Name": "bg"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				775,
+				-83
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1.05,
+			"file_Name": "ring"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-821,
+				-584
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1.35,
+			"file_Name": "backwhite",
+			"object_Name": "backwhite",
+			"alpha": 0
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-821,
+				-586
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1.35,
+			"file_Name": "floorblack",
+			"object_Name": "floorblack",
+			"alpha": 0
+		}
+	],
+	"camera_Zoom": 0.66
+}

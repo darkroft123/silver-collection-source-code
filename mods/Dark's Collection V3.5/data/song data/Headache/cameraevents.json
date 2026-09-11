@@ -1,0 +1,472 @@
+{
+	"songStart": {
+		"ease": "linear",
+		"duration": 1,
+		"eventName": "cameracenter",
+		"modifierRef": "cameracenter",
+		"value": 1,
+		"type": "set"
+	},
+	"modifiers": [
+		{
+			"modifier": "cameraZoom",
+			"value": 1,
+			"name": "zoom",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraPosY",
+			"value": 0,
+			"name": "y",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraPosX",
+			"value": 0,
+			"name": "f",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraPosX",
+			"value": 0,
+			"name": "cameraPosX",
+			"type": "tween"
+		},
+		{
+			"modifier": "cameraBump",
+			"value": 0,
+			"name": "bump",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraZoom",
+			"value": 1,
+			"name": "cameraZoom",
+			"type": "tween"
+		},
+		{
+			"modifier": "trackSingDirections",
+			"value": 0,
+			"name": "td",
+			"type": "set"
+		}
+	],
+	"placements": [
+		{
+			"ease": "bounceIn",
+			"duration": 1,
+			"modifierRef": "cameraPosY",
+			"value": -1100,
+			"beat": 0,
+			"type": "set"
+		},
+		{
+			"ease": "bounceIn",
+			"duration": 1,
+			"modifierRef": "cameraPosX",
+			"value": 550,
+			"beat": 0,
+			"type": "set"
+		},
+		{
+			"ease": "linear",
+			"duration": 0.2,
+			"modifierRef": "cameraZoom",
+			"value": 3,
+			"beat": 0,
+			"type": "set"
+		},
+		{
+			"ease": "quintInOut",
+			"duration": 15,
+			"modifierRef": "cameraPosY",
+			"value": 0,
+			"beat": 1,
+			"type": "tween"
+		},
+		{
+			"ease": "quintInOut",
+			"duration": 15,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 1,
+			"type": "tween"
+		},
+		{
+			"ease": "circOut",
+			"duration": 12,
+			"modifierRef": "cameraZoom",
+			"value": 1,
+			"beat": 1,
+			"type": "tween"
+		},
+		{
+			"ease": "linear",
+			"duration": 1,
+			"modifierRef": "trackSingDirections",
+			"value": 1,
+			"beat": 3,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraZoom",
+			"value": 2,
+			"beat": 15,
+			"type": "tween"
+		},
+		{
+			"ease": "backOut",
+			"duration": 1,
+			"modifierRef": "cameraPosX",
+			"value": -350,
+			"beat": 16,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 250,
+			"beat": 23,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": -350,
+			"beat": 30,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 4,
+			"modifierRef": "cameraPosX",
+			"value": 200,
+			"beat": 33,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 38,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 1.5,
+			"modifierRef": "cameraPosX",
+			"value": -350,
+			"beat": 43,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 350,
+			"beat": 47,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": -350,
+			"beat": 50,
+			"type": "tween"
+		},
+		{
+			"ease": "quintOut",
+			"duration": 3,
+			"modifierRef": "cameraPosX",
+			"value": 350,
+			"beat": 55,
+			"type": "tween"
+		},
+		{
+			"ease": "quintOut",
+			"duration": 3,
+			"modifierRef": "cameraPosX",
+			"value": -450,
+			"beat": 64,
+			"type": "set"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 3,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 70,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 0.5,
+			"modifierRef": "cameraPosX",
+			"value": -450,
+			"beat": 79,
+			"type": "set"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 0.5,
+			"modifierRef": "cameraPosX",
+			"value": 400,
+			"beat": 79.5,
+			"type": "set"
+		},
+		{
+			"ease": "expoOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 80,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 400,
+			"beat": 86.5,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": -400,
+			"beat": 95,
+			"type": "tween"
+		},
+		{
+			"ease": "classic",
+			"duration": 1,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 104,
+			"type": "tween"
+		},
+		{
+			"ease": "classic",
+			"duration": 0.2,
+			"modifierRef": "cameraPosX",
+			"value": 350,
+			"beat": 111,
+			"type": "set"
+		},
+		{
+			"ease": "classic",
+			"duration": 0.2,
+			"modifierRef": "cameraPosX",
+			"value": -350,
+			"beat": 111.5,
+			"type": "set"
+		},
+		{
+			"ease": "classic",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 112,
+			"type": "tween"
+		},
+		{
+			"ease": "classic",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 250,
+			"beat": 119,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": -450,
+			"beat": 127,
+			"type": "tween"
+		},
+		{
+			"ease": "quintIn",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 450,
+			"beat": 134,
+			"type": "tween"
+		},
+		{
+			"ease": "classic",
+			"duration": 0.2,
+			"modifierRef": "cameraPosX",
+			"value": -350,
+			"beat": 142,
+			"type": "set"
+		},
+		{
+			"ease": "classic",
+			"duration": 0.2,
+			"modifierRef": "cameraPosX",
+			"value": 350,
+			"beat": 143,
+			"type": "set"
+		},
+		{
+			"ease": "backOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 2,
+			"beat": 144,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 350,
+			"beat": 151,
+			"type": "tween"
+		},
+		{
+			"ease": "bounceIn",
+			"duration": 0.2,
+			"modifierRef": "cameraPosX",
+			"value": -450,
+			"beat": 158,
+			"type": "set"
+		},
+		{
+			"ease": "backIn",
+			"duration": 1,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 159,
+			"type": "tween"
+		},
+		{
+			"ease": "bounceIn",
+			"duration": 0.5,
+			"modifierRef": "cameraPosX",
+			"value": -450,
+			"beat": 166.5,
+			"type": "set"
+		},
+		{
+			"ease": "bounceIn",
+			"duration": 0.5,
+			"modifierRef": "cameraPosX",
+			"value": 450,
+			"beat": 167,
+			"type": "set"
+		},
+		{
+			"ease": "classic",
+			"duration": 1,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 168,
+			"type": "tween"
+		},
+		{
+			"ease": "classic",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 350,
+			"beat": 176,
+			"type": "set"
+		},
+		{
+			"ease": "classic",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": -350,
+			"beat": 180,
+			"type": "set"
+		},
+		{
+			"ease": "cubeInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 350,
+			"beat": 183,
+			"type": "tween"
+		},
+		{
+			"ease": "cubeInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": -350,
+			"beat": 187,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 350,
+			"beat": 191,
+			"type": "set"
+		},
+		{
+			"ease": "backOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 192,
+			"type": "tween"
+		},
+		{
+			"ease": "cubeInOut",
+			"duration": 2,
+			"modifierRef": "cameraPosX",
+			"value": -350,
+			"beat": 195,
+			"type": "tween"
+		},
+		{
+			"ease": "cubeInOut",
+			"duration": 1,
+			"modifierRef": "cameraPosX",
+			"value": 350,
+			"beat": 200,
+			"type": "set"
+		},
+		{
+			"ease": "cubeInOut",
+			"duration": 1,
+			"modifierRef": "cameraPosX",
+			"value": -600,
+			"beat": 202,
+			"type": "set"
+		},
+		{
+			"ease": "cubeInOut",
+			"duration": 1,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 204,
+			"type": "set"
+		},
+		{
+			"ease": "backIn",
+			"duration": 6,
+			"modifierRef": "cameraPosY",
+			"value": -950,
+			"beat": 210,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 4,
+			"modifierRef": "cameraPosX",
+			"value": 200,
+			"beat": 210,
+			"type": "tween"
+		}
+	]
+}

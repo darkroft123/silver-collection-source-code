@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="lava.png">
+	<!-- Created with Adobe Animate version 24.0.0.305 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="lava0000" x="0" y="0" width="3239" height="547" frameX="-39" frameY="0" frameWidth="3292" frameHeight="547"/>
+	<SubTexture name="lava0001" x="0" y="0" width="3239" height="547" frameX="-39" frameY="0" frameWidth="3292" frameHeight="547"/>
+	<SubTexture name="lava0002" x="0" y="547" width="3222" height="547" frameX="-67" frameY="0" frameWidth="3292" frameHeight="547"/>
+	<SubTexture name="lava0003" x="0" y="547" width="3222" height="547" frameX="-67" frameY="0" frameWidth="3292" frameHeight="547"/>
+	<SubTexture name="lava0004" x="0" y="1094" width="3177" height="547" frameX="-115" frameY="0" frameWidth="3292" frameHeight="547"/>
+	<SubTexture name="lava0005" x="0" y="1094" width="3177" height="547" frameX="-115" frameY="0" frameWidth="3292" frameHeight="547"/>
+	<SubTexture name="lava0006" x="0" y="1641" width="3291" height="547" frameX="0" frameY="0" frameWidth="3292" frameHeight="547"/>
+	<SubTexture name="lava0007" x="0" y="1641" width="3291" height="547" frameX="0" frameY="0" frameWidth="3292" frameHeight="547"/>
+	<SubTexture name="lava0008" x="0" y="2188" width="3176" height="547" frameX="-105" frameY="0" frameWidth="3292" frameHeight="547"/>
+	<SubTexture name="lava0009" x="0" y="2188" width="3176" height="547" frameX="-105" frameY="0" frameWidth="3292" frameHeight="547"/>
+</TextureAtlas>

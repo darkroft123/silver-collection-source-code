@@ -1,0 +1,24 @@
+{
+	
+	"outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#7108ff",
+	"midBorderBot": "#0ddb08",
+	"innerBorderTop": "#142332",
+	"innerBorderBot": "#142332",
+
+    "songFont":"Modern Thrash Demo.ttf",
+	"songFontSize": 85,
+
+	"sobelStrength": 0.25,
+	"sobelIntensity": 1.0,
+	"mixGap": 2.0,
+ "vipText": "VIP",
+	"midBorderTopVIP": "#6beee9",
+	"midBorderBotVIP": "#e61222",
+	"innerBorderTopVIP": "#ffffff",
+	"innerBorderBotVIP": "#eff2f7",
+	"songFontVIP": "Onslaughter.otf",
+	"songFontSizeVIP": 70,
+	"outerBorderSize": 10
+}

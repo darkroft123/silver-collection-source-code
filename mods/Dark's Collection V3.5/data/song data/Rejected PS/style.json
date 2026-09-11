@@ -1,0 +1,16 @@
+{
+
+	
+
+	"outerBorderTopVIP": "#ffffff",
+	"outerBorderBotVIP": "#ffffff",
+	"midBorderTopVIP": "#000000",
+	"midBorderBotVIP": "#000000",
+	"innerBorderTopVIP": "#02d1f7",
+	"innerBorderBotVIP": "#6a4cff",
+	"createVipText": "UNT0lD",
+	"songFontVIP": "Doctor Glitch.otf",
+	"vipLetterSpacing": 0,
+	"songFontSizeVIP": 70,
+            "vipOffsetY": 20
+}

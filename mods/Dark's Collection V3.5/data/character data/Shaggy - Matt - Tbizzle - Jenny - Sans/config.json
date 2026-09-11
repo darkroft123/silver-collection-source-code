@@ -1,0 +1,22 @@
+{
+    "cameraOffset": [-100, -490],
+    "barColor": [255, 108, 0],
+    "characters": [
+        {
+            "name": "HD3 Jenny",
+            "positionOffset": [-25,-150]
+        },
+        {
+            "name": "RTX Shaggy",
+            "positionOffset": [300,-50]
+        },
+	{
+            "name": "tbizzl",
+            "positionOffset": [-350,-50]
+        },
+        {
+            "name": "HD3 Matt",
+            "positionOffset": [-75,100]
+        }
+    ]
+}

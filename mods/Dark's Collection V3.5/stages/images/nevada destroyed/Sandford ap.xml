@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Sandford ap.png">
+	<!-- Created using the Spritesheet and XML generator -->
+	<!-- https://uncertainprod.github.io/FNF-Spritesheet-XML-generator-Web -->
+	<SubTexture name="idle0000" x="678" y="0" width="161" height="242" frameX="-252" frameY="-106" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0001" x="515" y="0" width="163" height="242" frameX="-252" frameY="-107" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0002" x="349" y="0" width="166" height="240" frameX="-252" frameY="-109" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0003" x="0" y="235" width="174" height="236" frameX="-247" frameY="-113" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0004" x="0" y="0" width="177" height="235" frameX="-243" frameY="-114" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0005" x="177" y="0" width="172" height="238" frameX="-246" frameY="-111" frameWidth="640" frameHeight="480"/>
+	<SubTexture name="idle0006" x="515" y="0" width="163" height="242" frameX="-252" frameY="-107" frameWidth="640" frameHeight="480"/>
+</TextureAtlas>

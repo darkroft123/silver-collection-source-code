@@ -1,0 +1,44 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+	"trail": true,
+    "trailLength": 30,
+    "trailDelay": 10,
+    "trailStalpha": 0.3,
+    "trailDiff": 0.025,
+    "imagePath": "Power Yellow Shaggy",
+    "spritesheetType": "SPARROW",
+    "barColor": [246, 255, 0],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "pshaggy_idle",
+            "fps": 7,
+            "looped": false
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "pshaggy_left",
+            "fps": 28,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "pshaggy_down",
+            "fps": 28,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "pshaggy_up",
+            "fps": 28,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "pshaggy_right",
+            "fps": 28,
+            "looped": false
+        }
+    ]
+}

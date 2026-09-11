@@ -1,0 +1,13 @@
+
+{
+	"songFont": "Darkmode demo-Regular.ttf",
+	"songFontSize": 135,
+	"outerBorderTop": "#ff9900",
+	"outerBorderBot": "#ff9900",
+	"midBorderTop": "#000000",
+	"midBorderBot": "#000000",
+	"innerBorderTop": "#ffffff",
+	"innerBorderBot": "#ffffff",
+	 	"outerBorderSize":4,
+	"mixGap": 2.5
+}

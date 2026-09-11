@@ -1,0 +1,16 @@
+[
+    
+    {
+        "name": "FINAL DESTINATION PS",
+        "diffs": [
+            {
+                "name": "GOD",
+                "practices": [
+                    { "label": "DROP 1", "startTime": 71340, "endTime": 85140 },
+                    { "label": "DROP 2", "startTime": 152790, "endTime": 165870 },
+                    { "label": "FINAL DROP", "startTime": 190580, "endTime": 240050 }
+                ]
+            }
+        ]
+    }
+]

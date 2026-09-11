@@ -1,0 +1,25 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": true,
+    "imagePath": "BF - GF/girlfriend-roblox",
+    "spritesheetType": "SPARROW",
+	"barColor": [165, 0, 77],
+     "graphicSize": 1.15,
+	"healthIcon": "GF",
+    "animations": [
+        {
+            "name": "danceLeft",
+            "animation_name": "left-bf",
+            "fps": 24,
+            "looped": false,
+            "indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,15]
+        },
+        {
+            "name": "danceRight",
+            "animation_name": "right-bf",
+            "fps": 24,
+            "looped": false,
+            "indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,15]
+        }
+    ]
+}

@@ -1,0 +1,126 @@
+{
+	"songStart": {
+		"ease": "linear",
+		"duration": 1,
+		"eventName": "cameracenter",
+		"modifierRef": "cameracenter",
+		"value": 1,
+		"type": "set"
+	},
+	"modifiers": [
+		{
+			"modifier": "cameraZoom",
+			"value": 1,
+			"name": "zoom",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraPosX",
+			"value": 0,
+			"name": "x",
+			"type": "set"
+		},
+		{
+			"modifier": "trackSingDirections_bf",
+			"value": 0,
+			"name": "d",
+			"type": "set"
+		},
+		{
+			"modifier": "trackSingDirections",
+			"value": 0,
+			"name": "s",
+			"type": "set"
+		}
+	],
+	"placements": [
+		{
+			"ease": "linear",
+			"duration": 1,
+			"modifierRef": "trackSingDirections_bf",
+			"value": 1,
+			"beat": 17,
+			"type": "tween"
+		},
+		{
+			"ease": "linear",
+			"duration": 1,
+			"modifierRef": "trackSingDirections",
+			"value": 1,
+			"beat": 17,
+			"type": "tween"
+		},
+		{
+			"ease": "linear",
+			"duration": 1,
+			"modifierRef": "trackSingDirections",
+			"value": 1,
+			"beat": 70,
+			"type": "tween"
+		},
+		{
+			"ease": "bounceIn",
+			"duration": 1,
+			"modifierRef": "trackSingDirections_bf",
+			"value": 1,
+			"beat": 83,
+			"type": "set"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 4,
+			"modifierRef": "cameraZoom",
+			"value": 2,
+			"beat": 124,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 4,
+			"modifierRef": "cameraPosX",
+			"value": -650,
+			"beat": 124,
+			"type": "tween"
+		},
+		{
+			"ease": "backIn",
+			"duration": 2,
+			"modifierRef": "cameraZoom",
+			"value": 1.5,
+			"beat": 128,
+			"type": "tween"
+		},
+		{
+			"ease": "backOut",
+			"duration": 2,
+			"modifierRef": "cameraZoom",
+			"value": 1,
+			"beat": 130,
+			"type": "tween"
+		},
+		{
+			"ease": "backIn",
+			"duration": 2,
+			"modifierRef": "cameraZoom",
+			"value": 2,
+			"beat": 132,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 3,
+			"modifierRef": "cameraPosX",
+			"value": 0,
+			"beat": 134,
+			"type": "tween"
+		},
+		{
+			"ease": "backInOut",
+			"duration": 3,
+			"modifierRef": "cameraZoom",
+			"value": 1,
+			"beat": 134,
+			"type": "tween"
+		}
+	]
+}

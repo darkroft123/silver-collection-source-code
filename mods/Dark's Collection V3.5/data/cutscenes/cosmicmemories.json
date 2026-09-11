@@ -1,0 +1,6 @@
+{
+    "type": "script",
+    "scriptPath": "scripts-cosmics/cosmicmemories",
+    "cutsceneAfter": "test"
+}
+  

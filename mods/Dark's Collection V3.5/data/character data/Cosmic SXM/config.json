@@ -1,0 +1,16 @@
+{
+    "cameraOffset": [340, -320],
+    "barColor": [107, 57, 88],
+    "healthIcon": "VoiidSXM-god",
+    "followAllCharacter": true,
+    "characters": [
+        {
+            "name": "Cosmic Shaggy",
+            "positionOffset": [150,60]
+        },
+        {
+            "name": "Cosmic Matt",
+            "positionOffset": [-100,150]
+        }
+    ]
+}

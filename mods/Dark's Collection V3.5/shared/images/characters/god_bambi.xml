@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Created with Funkin Packer v0.1.3 https://neeeoo.github.io/funkin-packer/
+-->
+<TextureAtlas imagePath="god_bambi.png" width="1888" height="1688">
+	<SubTexture name="a_bambi down0000" x="360" y="1361" width="391" height="264" frameX="-0" frameY="-28" frameWidth="391" frameHeight="293"/>
+	<SubTexture name="a_bambi down0001" x="360" y="1361" width="391" height="264" frameX="-0" frameY="-28" frameWidth="391" frameHeight="293"/>
+	<SubTexture name="a_bambi down0002" x="1202" y="640" width="363" height="285" frameX="-10" frameY="-8" frameWidth="391" frameHeight="293"/>
+	<SubTexture name="a_bambi down0003" x="1202" y="640" width="363" height="285" frameX="-10" frameY="-8" frameWidth="391" frameHeight="293"/>
+	<SubTexture name="a_bambi idle0000" x="1" y="1118" width="359" height="299" frameX="-5" frameY="-21" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0001" x="1" y="1118" width="359" height="299" frameX="-5" frameY="-21" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0002" x="827" y="745" width="375" height="310" frameX="-5" frameY="-10" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0003" x="827" y="745" width="375" height="310" frameX="-5" frameY="-10" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0004" x="1" y="802" width="370" height="316" frameX="-5" frameY="-4" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0005" x="1" y="802" width="370" height="316" frameX="-5" frameY="-4" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0006" x="456" y="745" width="371" height="317" frameX="-2" frameY="-2" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0007" x="456" y="745" width="371" height="317" frameX="-2" frameY="-2" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0008" x="900" y="1" width="367" height="319" frameX="-1" frameY="-1" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0009" x="900" y="1" width="367" height="319" frameX="-1" frameY="-1" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0010" x="827" y="1055" width="364" height="319" frameX="-1" frameY="-0" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0011" x="827" y="1055" width="364" height="319" frameX="-1" frameY="-0" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0012" x="915" y="320" width="363" height="320" frameX="-0" frameY="-0" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi idle0013" x="915" y="320" width="363" height="320" frameX="-0" frameY="-0" frameWidth="381" frameHeight="320"/>
+	<SubTexture name="a_bambi left0000" x="1191" y="1055" width="375" height="284" frameX="-22" frameY="-28" frameWidth="397" frameHeight="314"/>
+	<SubTexture name="a_bambi left0001" x="1191" y="1055" width="375" height="284" frameX="-22" frameY="-28" frameWidth="397" frameHeight="314"/>
+	<SubTexture name="a_bambi left0002" x="371" y="1062" width="371" height="299" frameX="-10" frameY="-14" frameWidth="397" frameHeight="314"/>
+	<SubTexture name="a_bambi left0003" x="371" y="1062" width="371" height="299" frameX="-10" frameY="-14" frameWidth="397" frameHeight="314"/>
+	<SubTexture name="a_bambi phone0000" x="1" y="422" width="455" height="380" frameX="-0" frameY="-42" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0001" x="1" y="1" width="483" height="421" frameX="-17" frameY="-2" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0002" x="1267" y="1" width="349" height="307" frameX="-151" frameY="-116" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0003" x="1565" y="640" width="322" height="304" frameX="-153" frameY="-118" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0004" x="1565" y="640" width="322" height="304" frameX="-153" frameY="-118" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0005" x="1509" y="1339" width="317" height="311" frameX="-155" frameY="-111" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0006" x="1509" y="1339" width="317" height="311" frameX="-155" frameY="-111" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0007" x="751" y="1374" width="317" height="313" frameX="-155" frameY="-109" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0008" x="751" y="1374" width="317" height="313" frameX="-155" frameY="-109" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0009" x="1191" y="1339" width="318" height="315" frameX="-154" frameY="-107" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0010" x="1191" y="1339" width="318" height="315" frameX="-154" frameY="-107" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0011" x="1191" y="1339" width="318" height="315" frameX="-154" frameY="-107" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0012" x="1191" y="1339" width="318" height="315" frameX="-154" frameY="-107" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0013" x="1191" y="1339" width="318" height="315" frameX="-154" frameY="-107" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0014" x="1191" y="1339" width="318" height="315" frameX="-154" frameY="-107" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi phone0015" x="1191" y="1339" width="318" height="315" frameX="-154" frameY="-107" frameWidth="500" frameHeight="423"/>
+	<SubTexture name="a_bambi right0000" x="456" y="422" width="459" height="323" frameX="-0" frameY="-0" frameWidth="459" frameHeight="323"/>
+	<SubTexture name="a_bambi right0001" x="456" y="422" width="459" height="323" frameX="-0" frameY="-0" frameWidth="459" frameHeight="323"/>
+	<SubTexture name="a_bambi right0002" x="484" y="1" width="416" height="310" frameX="-11" frameY="-13" frameWidth="459" frameHeight="323"/>
+	<SubTexture name="a_bambi right0003" x="484" y="1" width="416" height="310" frameX="-11" frameY="-13" frameWidth="459" frameHeight="323"/>
+	<SubTexture name="a_bambi up0000" x="1566" y="944" width="253" height="362" frameX="-43" frameY="-0" frameWidth="315" frameHeight="362"/>
+	<SubTexture name="a_bambi up0001" x="1566" y="944" width="253" height="362" frameX="-43" frameY="-0" frameWidth="315" frameHeight="362"/>
+	<SubTexture name="a_bambi up0002" x="1278" y="308" width="304" height="332" frameX="-6" frameY="-29" frameWidth="315" frameHeight="362"/>
+	<SubTexture name="a_bambi up0003" x="1278" y="308" width="304" height="332" frameX="-6" frameY="-29" frameWidth="315" frameHeight="362"/>
+</TextureAtlas>

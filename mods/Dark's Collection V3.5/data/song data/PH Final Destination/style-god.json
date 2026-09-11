@@ -1,0 +1,22 @@
+{
+
+	"songFont": "Martyric.ttf",
+	"outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#b5ffff",
+	"midBorderBot": "#7845e5",
+	"innerBorderTop": "#261e42",
+	"innerBorderBot": "#241c3f",
+	
+	"songFontVIP": "Martyric.ttf",
+	  "vipLetterSpacing": 0,
+	"createVipText": "GOD MODE",
+	   "vipOffsetY": 20,
+	"outerBorderTopVIP": "#000000",
+	"outerBorderBotVIP": "#000000",
+	"midBorderTopVIP": "#6d11a5",
+	"midBorderBotVIP": "#d9197f",
+	"innerBorderTopVIP": "#000700",
+	"innerBorderBotVIP": "#000700",
+	"mixGap": 2.5
+}

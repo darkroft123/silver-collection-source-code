@@ -1,0 +1,45 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+    "imagePath": "Yellow Jenny",
+    "spritesheetType": "SPARROW",
+    "barColor":  [255, 255, 255],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "Jenny Idle0",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "Jenny Left0",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "Jenny Down0",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "Jenny Up0",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "Jenny Right0",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "hey",
+            "animation_name": "Jenny Peace Sign",
+            "fps": 24,
+            "looped": false
+        }
+    ]
+}

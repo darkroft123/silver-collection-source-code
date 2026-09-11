@@ -1,0 +1,78 @@
+{
+	"songStart": {
+		"ease": "linear",
+		"duration": 1,
+		"eventName": "cameracenter",
+		"modifierRef": "cameracenter",
+		"value": 1,
+		"type": "set"
+	},
+	"modifiers": [
+		{
+			"modifier": "cameraZoom",
+			"value": 1,
+			"name": "zoom",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraPosX",
+			"value": 0,
+			"name": "x",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraPosY",
+			"value": 0,
+			"name": "y",
+			"type": "set"
+		},
+		{
+			"modifier": "trackSingDirections",
+			"value": 0,
+			"name": "td",
+			"type": "set"
+		}
+	],
+	"placements": [
+		{
+			"ease": "bounceIn",
+			"duration": 0.2,
+			"modifierRef": "cameraZoom",
+			"value": 3,
+			"beat": 0,
+			"type": "set"
+		},
+		{
+			"ease": "bounceIn",
+			"duration": 0.2,
+			"modifierRef": "cameraPosY",
+			"value": -500,
+			"beat": 0,
+			"type": "tween"
+		},
+		{
+			"ease": "quadInOut",
+			"duration": 32,
+			"modifierRef": "cameraZoom",
+			"value": 1,
+			"beat": 0.25,
+			"type": "tween"
+		},
+		{
+			"ease": "sineInOut",
+			"duration": 22,
+			"modifierRef": "cameraPosY",
+			"value": 0,
+			"beat": 0.25,
+			"type": "tween"
+		},
+		{
+			"ease": "bounceIn",
+			"duration": 22,
+			"modifierRef": "trackSingDirections",
+			"value": 1,
+			"beat": 60,
+			"type": "set"
+		}
+	]
+}

@@ -1,0 +1,13 @@
+
+{
+"songFont":"Schluber.otf",
+    "songFontSize": 120,
+   	"outerBorderTop": "#ffffff",
+	"outerBorderBot": "#ffffff",
+	"midBorderTop": "#000000",
+	"midBorderBot": "#000000",
+	"innerBorderTop": "#0344d5",
+	"innerBorderBot": "#2d68ff",
+    "mixGap": -4,
+	"outerBorderSize": 6
+}

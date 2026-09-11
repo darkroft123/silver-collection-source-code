@@ -1,0 +1,12 @@
+0:BG_0:dumbnerd.ttf:110
+1:BG_2:Schluber.otf:105
+2:BG_1:Moviecal Demo.ttf:105
+3:BG_3:dumbnerd.ttf:125
+4:BG_4:KINGERRegular.otf:135
+5:BG_5:Darkmode demo-Regular.ttf:135
+6:BG_6:Cyberway Riders.otf:135
+7:BG_7:Darkmode demo-Regular.ttf:135
+8:BG_10:Darkmode demo-Regular.ttf:135
+9:BG_8:Darkmode demo-Regular.ttf:135
+10:BG_9:Darkmode demo-Regular.ttf:135
+11:BG_11:Darkmode demo-Regular.ttf:135

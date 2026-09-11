@@ -1,0 +1,21 @@
+{
+    "cameraOffset": [650, -350],
+    "barColor": [32, 34, 45],
+            "healthIcon": ["Corrupted Tommy 2", "Corrupted Matt 2"],
+
+    "icons": [
+        { "offset": [50, -70] },
+        { "offset": [-50, 70] }
+    ],
+
+    "characters": [
+        {
+            "name": "Corrupted Tommy 2",
+            "positionOffset": [20,-50]
+        },
+        {
+            "name": "Corrupted Matt 2",
+            "positionOffset": [-120,50]
+        }
+    ]
+}

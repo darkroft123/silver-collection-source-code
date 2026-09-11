@@ -1,0 +1,5 @@
+idle 0 0
+singRIGHT 27 -35
+singDOWN 9 -196
+singLEFT 223 -11
+singUP -16 10

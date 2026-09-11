@@ -1,0 +1,23 @@
+{
+	
+	"outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#f211f3",
+	"midBorderBot": "#02fdf6",
+	"innerBorderTop": "#142332",
+	"innerBorderBot": "#142332",
+
+
+	"mixGap": 3.0,
+	 "vipText": "vip",
+		"sobelStrength": 1.15,
+	"sobelIntensity": 0.80,
+	"outerBorderSize": 10,
+      "vipLetterSpacing": 30,
+	"midBorderTopVIP": "#f7e1ee",
+	"midBorderBotVIP": "#6a23c9",
+"innerBorderTopVIP": "#142332",
+	"innerBorderBotVIP": "#000000",
+	"songFontVIP": "Onslaughter.otf",
+	"songFontSizeVIP": 70
+}

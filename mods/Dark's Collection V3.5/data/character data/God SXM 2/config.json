@@ -1,0 +1,17 @@
+{
+    "cameraOffset": [120, -310],
+    "barColor": [21,21,21],
+    "healthIcon": "SXM-god",
+    "characters": [
+        {
+            "name": "God Matt2",
+            "positionOffset": [-325,150],
+            "layer": 1
+        },
+        {
+            "name": "God Shaggy2",
+            "positionOffset": [20,-50],
+            "layer": 0
+        }
+    ]
+}

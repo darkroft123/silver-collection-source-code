@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Created with Funkin Packer v0.1.3 https://neeeoo.github.io/funkin-packer/
+-->
+<TextureAtlas imagePath="Green Tbizzle.png" width="3946" height="5340">
+	<SubTexture name="tbizzl down0000" x="2520" y="3965" width="1123" height="863" rotated="true" frameX="-111" frameY="-377" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0001" x="2520" y="3965" width="1123" height="863" rotated="true" frameX="-111" frameY="-377" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0002" x="0" y="4520" width="1199" height="811" rotated="true" frameX="-137" frameY="-301" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0003" x="0" y="4520" width="1199" height="811" rotated="true" frameX="-137" frameY="-301" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0004" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0005" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0006" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0007" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0008" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0009" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0010" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0011" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0012" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0013" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down0014" x="1282" y="4518" width="1234" height="822" rotated="true" frameX="-146" frameY="-266" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down miss0000" x="2520" y="3965" width="1123" height="863" rotated="true" frameX="-273" frameY="-377" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl down miss0001" x="2520" y="3965" width="1123" height="863" rotated="true" frameX="-273" frameY="-377" frameWidth="1371" frameHeight="1529"/>
+	<SubTexture name="tbizzl idle0000" x="1282" y="3597" width="1237" height="920" rotated="true" frameX="-111" frameY="-261" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0001" x="1282" y="3597" width="1237" height="920" rotated="true" frameX="-111" frameY="-261" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0002" x="2576" y="3068" width="1263" height="896" rotated="true" frameX="-129" frameY="-238" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0003" x="2576" y="3068" width="1263" height="896" rotated="true" frameX="-129" frameY="-238" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0004" x="1292" y="2724" width="1283" height="872" rotated="true" frameX="-151" frameY="-218" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0005" x="1292" y="2724" width="1283" height="872" rotated="true" frameX="-151" frameY="-218" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0006" x="0" y="2712" width="1291" height="861" rotated="true" frameX="-161" frameY="-210" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0007" x="0" y="2712" width="1291" height="861" rotated="true" frameX="-161" frameY="-210" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0008" x="1310" y="1852" width="1299" height="871" rotated="true" frameX="-153" frameY="-202" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0009" x="1310" y="1852" width="1299" height="871" rotated="true" frameX="-153" frameY="-202" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0010" x="1310" y="1852" width="1299" height="871" rotated="true" frameX="-153" frameY="-202" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0011" x="1310" y="1852" width="1299" height="871" rotated="true" frameX="-153" frameY="-202" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0012" x="1310" y="1852" width="1299" height="871" rotated="true" frameX="-153" frameY="-202" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0013" x="1310" y="1852" width="1299" height="871" rotated="true" frameX="-153" frameY="-202" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl idle0014" x="1310" y="1852" width="1299" height="871" rotated="true" frameX="-153" frameY="-202" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0000" x="2884" y="0" width="1029" height="1281" frameX="-180" frameY="-216" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0001" x="2884" y="0" width="1029" height="1281" frameX="-180" frameY="-216" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0002" x="0" y="3574" width="1281" height="945" rotated="true" frameX="-162" frameY="-216" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0003" x="0" y="3574" width="1281" height="945" rotated="true" frameX="-162" frameY="-216" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0004" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0005" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0006" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0007" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0008" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0009" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0010" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0011" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0012" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0013" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left0014" x="2610" y="2129" width="1285" height="938" rotated="true" frameX="-169" frameY="-214" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl left miss0000" x="2884" y="0" width="1029" height="1281" frameX="-326" frameY="-216" frameWidth="1355" frameHeight="1526"/>
+	<SubTexture name="tbizzl left miss0001" x="2884" y="0" width="1029" height="1281" frameX="-326" frameY="-216" frameWidth="1355" frameHeight="1526"/>
+	<SubTexture name="tbizzl right0000" x="0" y="1822" width="1309" height="889" rotated="true" frameX="-0" frameY="-198" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0001" x="0" y="1822" width="1309" height="889" rotated="true" frameX="-0" frameY="-198" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0002" x="1327" y="935" width="1312" height="916" rotated="true" frameX="-69" frameY="-196" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0003" x="1327" y="935" width="1312" height="916" rotated="true" frameX="-69" frameY="-196" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0004" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0005" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0006" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0007" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0008" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0009" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0010" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0011" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0012" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0013" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right0014" x="2640" y="1282" width="1306" height="846" rotated="true" frameX="-114" frameY="-201" frameWidth="1209" frameHeight="1509"/>
+	<SubTexture name="tbizzl right miss0000" x="0" y="1822" width="1309" height="889" rotated="true" frameX="-163" frameY="-198" frameWidth="1372" frameHeight="1534"/>
+	<SubTexture name="tbizzl right miss0001" x="0" y="1822" width="1309" height="889" rotated="true" frameX="-163" frameY="-198" frameWidth="1372" frameHeight="1534"/>
+	<SubTexture name="tbizzl up0000" x="0" y="0" width="1500" height="908" rotated="true" frameX="-151" frameY="-0" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0001" x="0" y="0" width="1500" height="908" rotated="true" frameX="-151" frameY="-0" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0002" x="1501" y="0" width="1382" height="934" rotated="true" frameX="-138" frameY="-118" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0003" x="1501" y="0" width="1382" height="934" rotated="true" frameX="-138" frameY="-118" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0004" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0005" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0006" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0007" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0008" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0009" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0010" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0011" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0012" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0013" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up0014" x="0" y="909" width="1326" height="912" rotated="true" frameX="-145" frameY="-175" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up miss0000" x="0" y="0" width="1500" height="908" rotated="true" frameX="-314" frameY="-0" frameWidth="1372" frameHeight="1523"/>
+	<SubTexture name="tbizzl up miss0001" x="0" y="0" width="1500" height="908" rotated="true" frameX="-314" frameY="-0" frameWidth="1372" frameHeight="1523"/>
+</TextureAtlas>

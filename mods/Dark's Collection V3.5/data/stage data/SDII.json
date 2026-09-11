@@ -1,0 +1,151 @@
+{
+	"rtxData": {
+		"overlay": "0x002018",
+		"overlayAlpha": 0.443298969072165,
+		"inner": "0x03D5AB",
+		"innerAlpha": 0.43298969072165,
+		"innerAngle": 274.639175257732,
+		
+		"satinAlpha": 0.45360824742268,
+		"hue": 0,
+		
+		"innerDistance": 24.7422680412371,
+	
+		"satin": "0x20796E"
+	},
+	"character_Positions": [
+		[
+			2000,
+			1350
+		],
+		[
+			1050,
+			1350
+		],
+		[
+			1268,
+			911
+		]
+	],
+	"objects": [
+		{
+			"is_Animated": false,
+			"position": [
+				-550,
+				-450
+			],
+			"scroll_Factor": [
+				0.2,
+				0.2
+			],
+			"antialiased": true,
+			"scale": 1.25,
+			"file_Name": "6",
+			"scaleY": 1.25
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-500,
+				-300
+			],
+			"scroll_Factor": [
+				0.3,
+				0.3
+			],
+			"antialiased": true,
+			"scale": 1.25,
+			"file_Name": "5",
+			"scaleY": 1.25
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-300,
+				-200
+			],
+			"scroll_Factor": [
+				0.6,
+				0.6
+			],
+			"antialiased": true,
+			"scale": 1.25,
+			"file_Name": "4",
+			"scaleY": 1.25
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-300,
+				-200
+			],
+			"scroll_Factor": [
+				0.6,
+				0.6
+			],
+			"antialiased": true,
+			"scale": 1.25,
+			"file_Name": "3",
+			"scaleY": 1.25
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				0,
+				0
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1.25,
+			"file_Name": "2",
+			"scaleY": 1.25
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-150,
+				-150
+			],
+			"scroll_Factor": [
+				0.8,
+				0.8
+			],
+			"antialiased": true,
+			"layer": "foreground",
+			"scale": 1.25,
+			"file_Name": "1",
+			"scaleY": 1.25
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-150,
+				-150
+			],
+			"scroll_Factor": [
+				0.8,
+				0.8
+			],
+			"antialiased": true,
+			"layer": "foreground",
+			"scale": 1.25,
+			"file_Name": "1.1",
+			"scaleY": 1.25
+		}
+	],
+	"camera_Zoom": 0.485,
+	"scriptName": "SDII",
+	"camera_Offsets": [
+		[
+			100,
+			0
+		],
+		[
+			450,
+			-20
+		]
+	]
+}

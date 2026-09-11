@@ -1,0 +1,6 @@
+idle 40 51
+singDOWN -24 66
+singRIGHT -33 61
+singUP 34 67
+destrans 30 52
+singLEFT 4 67

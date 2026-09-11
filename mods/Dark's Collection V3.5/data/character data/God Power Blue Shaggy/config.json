@@ -1,0 +1,46 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+	"trail": true,
+    "trailLength": 30,
+    "trailDelay": 10,
+    "trailStalpha": 0.3,
+    "trailDiff": 0.025,
+    "imagePath": "God Power Blue Shaggy",
+    "spritesheetType": "SPARROW",
+    "barColor": [0, 102, 204],
+	"positionOffset": [0,-350],
+	"cameraOffset": [0, 150],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "pshaggy_idle",
+            "fps": 75,
+            "looped": true
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "pshaggy_left",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "pshaggy_down",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singUP",
+            "animation_name": "pshaggy_up",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "pshaggy_right",
+            "fps": 60,
+            "looped": true
+        }
+    ]
+}

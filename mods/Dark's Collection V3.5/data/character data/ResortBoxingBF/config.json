@@ -1,0 +1,47 @@
+{
+  "defaultFlipX": true,
+  "dancesLeftAndRight": false,
+    "cameraOffset": [-75, -50],
+  "imagePath": "ResortBoxingBF",
+  "barColor": [49, 179, 209],
+  "offsetsFlipWhenEnemy": false,
+  "offsetsFlipWhenPlayer": true,
+  "animations": [
+    {
+      "name": "idle",
+      "animation_name": "idle",
+      "fps": 24,
+      "looped": false
+    },
+    {
+      "name": "singLEFT",
+      "animation_name": "right",
+      "fps": 24,
+      "looped": false
+    },
+    {
+      "name": "singDOWN",
+      "animation_name": "down",
+      "fps": 24,
+      "looped": false
+    },
+    {
+      "name": "singUP",
+      "animation_name": "up",
+      "fps": 24,
+      "looped": false
+    },
+    {
+      "name": "singRIGHT",
+      "animation_name": "left",
+      "fps": 24,
+      "looped": false
+    },
+    {
+      "name": "dodge",
+      "animation_name": "block",
+      "fps": 24,
+      "looped": false
+    }
+  ]
+}

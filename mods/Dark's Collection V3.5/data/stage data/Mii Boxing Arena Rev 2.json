@@ -1,0 +1,80 @@
+{
+	"rtxData": {
+		"overlay": "0x3C0000",
+		"overlayAlpha": 0.34020618556701,
+		"inner": "0x866171",
+		"innerAlpha": 0.77319587628866,
+		"innerAngle": 204.123711340206,
+		"saturation": -1.03092783505154,
+		"satinAlpha": 0.680412371134021,
+		"hue": 0,
+		"contrast": 1.03092783505154,
+		"innerDistance": 37.6288659793814,
+		"brightness": 2.62886597938143,
+		"satin": "0x640003"
+	},
+	"objects": [
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"scroll_Factor": [
+				0.5,
+				0.5
+			],
+			"position": [
+				-440,
+				24
+			],
+			"file_Name": "BG",
+			"scale": 0.9,
+			"scaleY": 0.9
+		},
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"position": [
+				-580,
+				84
+			],
+			"file_Name": "Arena",
+			"scale": 1,
+			"scaleY": 1
+		},
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"layer": "foreground",
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"position": [
+				-170,
+				509
+			],
+			"file_Name": "Glow",
+			"scale": 0.7,
+			"scaleY": 0.7
+		}
+	],
+	"character_Positions": [
+		[
+			1303,
+			1364
+		],
+		[
+			-22,
+			1324
+		],
+		[
+			908,
+			-600
+		]
+	],
+	"camera_Zoom": 0.75,
+	"scriptName": "Mii Boxing Arena Rev 2"
+}

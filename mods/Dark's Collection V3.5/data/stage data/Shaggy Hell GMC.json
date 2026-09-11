@@ -1,0 +1,109 @@
+{
+	"character_Positions": [
+		[
+			1343,
+			394
+		],
+		[
+			-265,
+			329
+		],
+		[
+			651,
+			243
+		]
+	],
+	"objects": [
+		{
+			"is_Animated": false,
+			"position": [
+				-2816,
+				-2215
+			],
+			"scroll_Factor": [
+				0.5,
+				0.5
+			],
+			"antialiased": true,
+			"scale": 1.55,
+			"file_Name": "la misma wea esa del fondo pero con un sol ql o una luna ql naranja",
+			"scaleY": 1.55
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-2156,
+				84
+			],
+			"scroll_Factor": [
+				0.55,
+				0.55
+			],
+			"antialiased": true,
+			"scale": 1.75,
+			"file_Name": "lava denueo",
+			"scaleY": 1.75
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				54,
+				-325
+			],
+			"scroll_Factor": [
+				0.6,
+				0.6
+			],
+			"antialiased": true,
+			"scale": 1.75,
+			"file_Name": "pinchos ql de mierda del fondo",
+			"scaleY": 1.75
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-1676,
+				-635
+			],
+			"scroll_Factor": [
+				0.8,
+				0.8
+			],
+			"antialiased": true,
+			"scale": 1.6,
+			"file_Name": "otros pinchos ql la wea es geometry dash o qwea",
+			"scaleY": 1.6
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-1275,
+				-25
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1.4,
+			"file_Name": "PISO NO WEI OTRO PISO MAS PO",
+			"scaleY": 1.4
+		}
+	],
+	"rtxData": {
+		"overlay": "0x984200",
+		"overlayAlpha": 0.0721649484536082,
+		"inner": "0xA68600",
+		"innerAlpha": 0.639175257731959,
+		"innerAngle": 263.505154639175,
+		"saturation": -17.5257731958763,
+		"satinAlpha": 0.711340206185567,
+		"hue": 0.0103092783505155,
+		"contrast": 0,
+		"innerDistance": 31.4432989690722,
+		"brightness": -7.88659793814432,
+		"satin": "0xDA5700"
+	},
+	"camera_Zoom": 0.35,
+	"scriptName": "Shaggy Hell GMC"
+}

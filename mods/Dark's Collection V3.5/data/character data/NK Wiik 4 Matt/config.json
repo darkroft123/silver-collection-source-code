@@ -1,0 +1,41 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+    "imagePath": "NK Wiik 4 Matt",
+    "healthIcon": "Final Round Matt",
+    "spritesheetType": "SPARROW",
+    "cameraOffset": [290, 25],
+    "barColor": [30, 3, 60],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "matt idle",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "matt left note",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "matt down note",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "matt up note",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "matt right note",
+            "fps": 24,
+            "looped": false
+        }
+    ]
+}

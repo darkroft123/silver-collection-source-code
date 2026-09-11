@@ -1,0 +1,76 @@
+{
+	"objects": [
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"scroll_Factor": [
+				1.1,
+				1.1
+			],
+			"position": [
+				0,
+				0
+			],
+			"file_Name": "sky",
+			"scale": 1.35,
+			"scaleY": 1.35
+		},
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"position": [
+				0,
+				0
+			],
+			"file_Name": "grounds",
+			"scale": 1.35,
+			"scaleY": 1.35
+		},
+		{
+			"is_Animated": false,
+			"antialiased": true,
+			"layer": "foreground",
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"position": [
+				0,
+				0
+			],
+			"file_Name": "overlay",
+			"scale": 1.35,
+			"scaleY": 1.35
+		}
+	],
+	"character_Positions": [
+		[
+			1700,
+			1150
+		],
+		[
+			900,
+			1100
+		],
+		[
+			1094,
+			747
+		]
+	],
+	"rtxData": {
+		"overlay": "0x863F00",
+		"overlayAlpha": 0.123711340206186,
+		"inner": "0x938300",
+		"innerAlpha": 0.731958762886598,
+		"innerAngle": 233.814432989691,
+		"satinAlpha": 0.206185567010309,
+		"innerDistance": 14.020618556701,
+		"satin": "0x712A00"
+	},
+	"camera_Zoom": 0.65,
+	"scriptName": "Corrupted Tommy BG"
+}

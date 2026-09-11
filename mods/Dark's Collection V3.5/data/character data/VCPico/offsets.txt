@@ -1,0 +1,8 @@
+idle 0 0
+idle-Alt 41 -14
+singRIGHT 112 -11
+shootRIGHT 547 46
+singDOWN 126 -81
+singLEFT -41 6
+shootLEFT 400 60
+dodge 95 14

@@ -1,0 +1,63 @@
+{
+	
+	"character_Positions": [
+		[
+			2473,
+			863
+		],
+		[
+			1158,
+			843
+		],
+		[
+			1713,
+			683
+		]
+	],
+	"objects": [
+		{
+			"is_Animated": false,
+			"position": [
+				-786,
+				-554
+			],
+			"scroll_Factor": [
+				0.3,
+				0.3
+			],
+			"antialiased": true,
+			"scale": 1.5,
+			"file_Name": "tommy0003"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				349,
+				-524
+			],
+			"scroll_Factor": [
+				0.7,
+				0.7
+			],
+			"antialiased": true,
+			"scale": 1.5,
+			"file_Name": "tommy0002"
+		},
+		{
+			"is_Animated": false,
+			"position": [
+				-540,
+				-609
+			],
+			"scroll_Factor": [
+				1,
+				1
+			],
+			"antialiased": true,
+			"scale": 1.5,
+			"file_Name": "tommy0001"
+		}
+	],
+	"camera_Zoom": 0.4,
+	"scriptName": "Corrupted Tommy BG"
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="WhiteMattSlash.png">
+	<!-- Created using the Spritesheet and XML generator -->
+	<!-- https://uncertainprod.github.io/FNF-Spritesheet-XML-generator-Web -->
+	<SubTexture name="mattslash0000" x="1218" y="1664" width="608" height="456" frameX="-4" frameY="-128" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0001" x="1838" y="1108" width="610" height="456" frameX="-3" frameY="-128" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0002" x="0" y="1664" width="609" height="456" frameX="-4" frameY="-128" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0003" x="609" y="1664" width="609" height="456" frameX="-4" frameY="-128" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0004" x="1838" y="554" width="608" height="554" frameX="-5" frameY="-29" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0005" x="1838" y="0" width="625" height="554" frameX="-5" frameY="-29" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0006" x="0" y="0" width="914" height="606" frameX="-185" frameY="2" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0007" x="0" y="0" width="914" height="606" frameX="-185" frameY="2" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0008" x="914" y="0" width="924" height="560" frameX="-186" frameY="-36" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0009" x="914" y="0" width="924" height="560" frameX="-186" frameY="-36" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0010" x="0" y="606" width="922" height="554" frameX="-188" frameY="-41" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0011" x="922" y="606" width="909" height="554" frameX="-188" frameY="-41" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0012" x="0" y="1160" width="803" height="504" frameX="-288" frameY="-91" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0013" x="0" y="1160" width="803" height="504" frameX="-288" frameY="-91" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0014" x="803" y="1160" width="699" height="443" frameX="-391" frameY="-153" frameWidth="1109" frameHeight="602"/>
+	<SubTexture name="mattslash0015" x="803" y="1160" width="699" height="443" frameX="-391" frameY="-153" frameWidth="1109" frameHeight="602"/>
+</TextureAtlas>

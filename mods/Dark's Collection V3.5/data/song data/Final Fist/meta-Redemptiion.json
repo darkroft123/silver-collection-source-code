@@ -1,0 +1,28 @@
+{
+	"customValues": {
+		"unlockRequirements": "punch",
+		"rating": 5,
+		"events": "Miles",
+		"renderArt": {
+			"offsetY": -60,
+			"offsetX": 0,
+			"art": "matt_portrait"
+		},
+		"category": "remixes",
+		"artist": "Invalid(ft.Delta}",
+		"charter": "Walker + Dizzy",
+		"noteSkin": "redemption"
+	},
+	"color": "#9271FD",
+	"opponentModeAllowed": false,
+	"difficulties": [
+		"normal"
+	],
+	"icon": "matt-redemption",
+	"coopAllowed": false,
+	"stepsPerBeat": 4,
+	"displayName": "Final Fist",
+	"needsVoices": true,
+	"beatsPerMeasure": 4,
+	"bpm": 270
+}

@@ -1,0 +1,16 @@
+{
+    "cameraOffset": [280, -200],
+    "barColor": [41, 55, 82],
+    "healthIcon": ["PH Shaggy","PH Matt"],
+    "followAllCharacter": false,
+    "characters": [
+        {
+            "name": "PH Shaggy",
+            "positionOffset": [200,0]
+        },
+        {
+            "name": "PH Matt",
+            "positionOffset": [-100,100]
+        }
+    ]
+}

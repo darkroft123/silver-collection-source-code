@@ -1,0 +1,70 @@
+{
+	"songStart": {
+		"ease": "linear",
+		"duration": 1,
+		"eventName": "cameracenter",
+		"modifierRef": "cameracenter",
+		"value": 1,
+		"type": "set"
+	},
+	"modifiers": [
+		{
+			"modifier": "cameraBumpAngle",
+			"value": 0,
+			"name": "ang",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraBumpY",
+			"value": 0,
+			"name": "y",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraBumpX",
+			"value": 0,
+			"name": "df",
+			"type": "set"
+		},
+		{
+			"modifier": "cameraBump",
+			"value": 0,
+			"name": "d",
+			"type": "set"
+		}
+	],
+	"placements": [
+		{
+			"ease": "linear",
+			"duration": 1,
+			"modifierRef": "cameraBumpAngle",
+			"value": 5,
+			"beat": 48,
+			"type": "tween"
+		},
+		{
+			"ease": "linear",
+			"duration": 1,
+			"modifierRef": "cameraBumpY",
+			"value": 50,
+			"beat": 49,
+			"type": "tween"
+		},
+		{
+			"ease": "cubeOut",
+			"duration": 1,
+			"modifierRef": "cameraBumpX",
+			"value": 50,
+			"beat": 50,
+			"type": "tween"
+		},
+		{
+			"ease": "cubeOut",
+			"duration": 1,
+			"modifierRef": "cameraBump",
+			"value": 0.2,
+			"beat": 51,
+			"type": "tween"
+		}
+	]
+}

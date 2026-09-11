@@ -1,0 +1,14 @@
+{
+    "cameraOffset": [0, -310],
+    "barColor": [255, 0, 0],
+    "characters": [
+        {
+            "name": "Purple Shaggy",
+            "positionOffset": [0,0]
+        },
+        {
+            "name": "Orange Shaggy",
+            "positionOffset": [-325,0]
+        }
+    ]
+}

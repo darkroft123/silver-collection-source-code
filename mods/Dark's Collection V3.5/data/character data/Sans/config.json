@@ -1,0 +1,48 @@
+{
+    "defaultFlipX": false,
+    "cameraOffset": [-110, -60],
+    "dancesLeftAndRight": false,
+    "imagePath": "Sans",
+    "healthIcon": "God Sans",
+    "trail": true,
+    "trailLength": 30,
+    "trailDelay": 10,
+    "trailStalpha": 0.3,
+    "trailDiff": 0.025,
+    "spritesheetType": "SPARROW",
+    "barColor": [115,132,255],
+    "positionOffset": [0, 0],
+    "graphicSize": 1,
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "SANS IDLE",
+            "fps": 24,
+            "looped": true
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "SANS LEFT",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "SANS DOWN",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "SANS UP",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "SANS RIGHT",
+            "fps": 24,
+            "looped": false
+        }
+    ]
+}

@@ -1,0 +1,222 @@
+BFMII:BF - GF
+GFMII:BF - GF
+BFMII ALT:BF - GF
+BF-ALT2:BF - GF
+GF VELMA:BF - GF
+BF Remake:BF - GF
+BF Kendo:BF - GF
+
+
+VCShaggy:VC
+VCSuperShaggy:VC
+VCShaggy - Trans:VC
+VCMattWiik2:VC
+VCMattWiik3:VC
+VCMattWiik4:VC
+VCMattWiik4Greed:VC
+VCMattWiik100:VC
+VCBF:VC
+VCBFWiik3:VC
+VCBFVIP:VC
+VCBFVIP2:VC
+VCBFGOD:VC
+VCGF:VC
+VCMattWiik2GOD:VC
+VCMattWiik2VIP:VC
+VCMattWiik2FLYVIP:VC
+VCMattWiik3VIP:VC
+VCMattWiik4VIP:VC
+VCSuperShaggyGOD:VC
+VCShaggyVIPGOD:VC
+VCShaggy - Trans GOD:VC
+VCRejected:VC
+VCRejectedVIP:VC
+VCTricky:VC
+VCGFWiik100:VC
+VCPico:VC
+SDII2-Matt:VC
+
+Shaggy:SXM
+Super Shaggy:SXM
+Shaggy - NEW:SXM
+Power Blue Shaggy:SXM
+Power Red Shaggy:SXM
+Power Yellow Shaggy:SXM
+Power Shaggy:SXM
+Matt:SXM
+Matt Wiik 2:SXM
+Matt Wiik 2 Fly:SXM
+Matt Wiik 3:SXM
+Matt Wiik 4:SXM
+Matt Wiik 4-old:SXM
+MVPMatt:SXM
+PACIO Matt:SXM
+Yellow Matt:SXM
+Gray Shaggy:sXM
+Red Shaggy:SXM
+Power Red Shaggy:SXM
+Blue Shaggy:SXM
+Power Blue Shaggy:SXM
+Zeph Blue Shaggy:SXM
+Blue Matt:SXM
+Blue Matt 2:SXM
+
+Infinite Mode Kaio-Ken Shaggy:SXM
+Infinite Mode Shaggy:SXM
+multi_shaggy:SXM
+Scooby:SXM
+Duck:GROUP
+Zeph:SXM
+
+Singular Shaggy:SXM
+Singular Matt:SXM
+
+
+NK Wiik 4 Matt:SXM
+
+
+VCBFVIP (Group):GROUP
+SXM:GROUP
+GOD SXM 2:GROUP
+RBSXM:GROUP
+Red - Green - Blue - Orange SXM:GROUP
+4 WBs:GROUP
+VCBF&Rev:GROUP
+VC BF & VC Pico:GROUP
+VCSXM:GROUP
+VCSXMGOD:GROUP
+God Power Shaggy - God Power Red Shaggy - God Power Blue Shaggy - God Power Yellow Shaggy:GROUP
+Power Shaggy - Power Red Shaggy - Power Blue Shaggy - Power Yellow Shaggy:GROUP
+
+4 BFS:GROUP
+VCSXMVIPGOD:GROUP
+Cosmic SXM:GROUP
+VCSXT:GROUP
+PSSXM:GROUP
+PSSXMGOD:GROUP
+MagSXM:GROUP
+REVSXM:GROUP
+REVSXMGOD:GROUP
+Singular SXM:GROUP
+SWOLESXM:GROUP
+Warriors:GROUP
+Rev Ballin:GROUP
+Corrupted Akiro & Tommy:GROUP
+Corrupted Matt & Akiro:GROUP
+Synergy:GROUP
+Synergy2:GROUP
+Shaggy - Velma:GROUP
+Shaggy - Matt - Tbizzle - Jenny - Sans:GROUP
+
+PSBF:PS
+PSMatt:PS
+PSMattGOD:PS
+PSShaggy:PS
+PSShaggyGOD:PS
+Wiik 3 Paper Matt:PS
+PSMattWiik100:PS
+
+MagShaggy:MAG
+MagMatt:MAG
+
+REVBF:REV
+REVGF:REV
+REVMattWiik1:REV
+REVMattWiik2:REV
+REVMattWiik4:REV
+REVShaggy:REV
+REVShaggyGOD:REV
+REV God Matt:REV
+
+Phbf:PhSides
+PH Matt:PhSides
+PH Shaggy:PhSides
+PH SXM:PhSides
+PH God SXM:PhSides
+
+Disco BF:Sported Out
+Disco Matt:Sported Out
+Matt Cleverness:Sported Out
+
+Corrupted Matt:Corruption
+Corrupted Matt 2:Corruption
+CorruptedMatt4:Corruption
+Corrupted Akiro:Corruption
+Corrupted Tommy:Corruption
+Corrupted Tommy 2:Corruption
+Corrupted Tommy NEW:Corruption
+Corrupted Tommy 2 NEW:Corruption
+Corrupted Alex:Corruption
+Corrupted BF:Corruption
+Corrupted GF:Corruption
+Corrupted GF No Speaker:Corruption
+Corupted Matt - Defected:Corruption
+Corrupted Matt 2 & Tommy 2:Corruption
+DemonMatt:Sported Out
+
+BF ROBLOX:ROBLOX
+GF ROBLOX:ROBLOX
+MATT ROBLOX:ROBLOX
+
+God Shaggy:GOD SXM
+God Matt:GOD SXM
+God Shaggy2:GOD SXM
+God Matt2:GOD SXM
+God Red Shaggy:GOD SXM
+God Blue Matt:GOD SXM
+Double God Shaggy:GOD SXM
+Double God Matt:GOD SXM
+Double God Red Shaggy:GOD SXM
+Double God Blue Matt:GOD SXM
+Triple God Matt:GOD SXM
+Triple God Red Shaggy:GOD SXM
+Triple God Blue Matt:GOD SXM
+God Power Blue Shaggy:GOD SXM
+God Power Red Shaggy:GOD SXM
+God Power Yellow Shaggy:GOD SXM
+God Power Shaggy:GOD SXM
+
+God Zeph Aura Shaggy:GOD SXM
+
+
+Ron Double God Matt:GOD SXM
+Ron Double God Matt:GOD SXM
+
+God SXM:GOD SXM
+Double God SXM:GOD SXM
+God RBSXM:GOD SXM
+Double God RBSXM:GOD SXM
+Triple God RBSXM:GOD SXM
+
+B-Side Shaggy GOD:GOD SXM
+B-Side Matt GOD:GOD SXM
+B-Side Tricky GOD:GOD SXM
+B-Side Zardy GOD:GOD SXM
+
+AK Matt God:GOD SXM
+AK Shaggy God:GOD SXM
+AK Shaggy God God:GOD SXM
+
+God RBSXMVC:GOD SXM
+God RGSXS:GOD SXM
+B-Side SXMXTXZ GOD:GOD SXM
+
+BFSword:RESORT
+MattSwordFight:RESORT
+BFMiiWiiPico:RESORT
+defectedboth:RESORT
+speaker:RESORT
+picobasketball:RESORT
+ResortBoxingMatt:RESORT
+ResortBoxingBF:RESORT
+ResortGF:RESORT
+
+Pico Retake:PICO
+Alex:Alex
+Velma:Velma
+tricky:EXCLOWN
+EXCLOWN:EXCLOWN
+
+BOYFRIIED:perroxd
+perroxd:perroxd
+mat:perroxd

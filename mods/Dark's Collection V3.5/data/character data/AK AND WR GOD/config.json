@@ -1,0 +1,21 @@
+{
+    "cameraOffset": [-50, -300],
+    "barColor": [67, 58, 111],
+    "characters": [
+        {
+            "name": "WR Shaggy God God",
+            "positionOffset": [75,0]
+        },
+        {
+            "name": "WR Matt God God",
+            "positionOffset": [-175,40]
+        },        {
+            "name": "AK Matt God",
+            "positionOffset": [-400,60]
+        },
+        {
+            "name": "AK Shaggy God God",
+            "positionOffset": [-675,80]
+        }
+    ]
+}

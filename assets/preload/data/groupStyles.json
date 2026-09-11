@@ -1,0 +1,143 @@
+{
+  "0": {
+    "bordersize": 2,
+    "songFont":"dumbnerd.ttf",
+    "songFontSize": 120,
+    "outerBorderTop": "#000000",
+      "outerBorderBot": "#000000",
+      "midBorderTop": "#c735ff",
+      "midBorderBot": "#6414ea",
+      "innerBorderTop": "#3f3f3f",
+      "innerBorderBot": "#121617"
+  },
+"1": {
+    "bordersize": 2,
+    "songFont":"Schluber.otf",
+    "songFontSize": 120,
+   	"outerBorderTop": "#ffffff",
+	"outerBorderBot": "#ffffff",
+	"midBorderTop": "#000000",
+	"midBorderBot": "#000000",
+	"innerBorderTop": "#0344d5",
+	"innerBorderBot": "#2d68ff",
+    "mixGap": -4,
+	"outerBorderSize": 6
+
+  },
+"2": {
+    "bordersize": 2,
+    "songFont":"moviecal Demo.ttf",
+    "songFontSize": 120,
+    "outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#68d94d",
+	"midBorderBot": "#ec6142",
+	"innerBorderTop": "#0e0508",
+	"innerBorderBot": "#2b292a"
+  },
+    "3": {
+    "bordersize": 2,
+    "songFont":"dumbnerd.ttf",
+    "songFontSize": 120,
+    "outerBorderTop": "#000000",
+      "outerBorderBot": "#000000",
+      "midBorderTop": "#c735ff",
+      "midBorderBot": "#6414ea",
+      "innerBorderTop": "#3f3f3f",
+      "innerBorderBot": "#121617"
+  },
+   "4": {
+    "bordersize": 2,
+    "songFont":"KINGERRegular.otf",
+    "songFontSize": 120,
+    "outerBorderTop": "#000000",
+      "outerBorderBot": "#000000",
+      "midBorderTop": "#dceefc",
+      "midBorderBot": "#1490e8",
+      "innerBorderTop": "#090871",
+      "innerBorderBot": "#060535"
+  },
+  "5": {
+    "bordersize": 2,
+    "songFont":"Darkmode demo-Regular.ttf",
+    "songFontSize": 140,
+    "outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#ff2f33",
+	"midBorderBot": "#fffcfc",
+	"innerBorderTop": "#000000",
+	"innerBorderBot": "#000000"
+  },
+   "6": {
+    "bordersize": 2,
+    "songFont":"Cyberway Riders.otf",
+    "songFontSize": 80,
+    "mixGap": 2,
+    "outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#00e2ae",
+	"midBorderBot": "#0d51fc",
+	"innerBorderTop": "#000000",
+	"innerBorderBot": "#000000"
+  },
+  "7": {
+    "bordersize": 2,
+    "songFont":"Contb___.ttf",
+    "songFontSize": 80,
+    "mixGap": 3,
+    "outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#3bbd0e",
+	"midBorderBot": "#ff8503",
+	"innerBorderTop": "#0e0508",
+	"innerBorderBot": "#2b292a"
+  },
+
+  "8": {
+    "bordersize": 2,
+    "songFont":"Contb___.ttf",
+    "songFontSize": 80,
+    "mixGap": 3,
+    "outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#3bbd0e",
+	"midBorderBot": "#04582c",
+	"innerBorderTop": "#2b292a",
+	"innerBorderBot": "#0e0508"
+  },
+  "9": {
+    "bordersize": 2,
+    "songFont":"contm.ttf",
+    "songFontSize": 100,
+    "mixGap": 3,
+    "outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#ff8503",
+	"midBorderBot": "#a8610d",
+	"innerBorderTop": "#2b292a",
+	"innerBorderBot": "#0e0508"
+  },
+  "10": {
+    "bordersize": 2,
+    "songFont":"Doctor Glitch.otf",
+    "songFontSize": 60,
+    "mixGap": 3,
+    "outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#ebff09",
+	"midBorderBot": "#ff7109",
+	"innerBorderTop": "#2b292a",
+	"innerBorderBot": "#0e0508"
+  },
+    "11": {
+    "bordersize": 2,
+    "songFont":"digitalix.ttf",
+    "songFontSize": 60,
+    "outerBorderTop": "#000000",
+      "outerBorderBot": "#000000",
+      "midBorderTop": "#ffffe0",
+      "midBorderBot": "#b5210e",
+      "innerBorderTop": "#1a0523",
+      "innerBorderBot": "#1a0523"
+  }
+}

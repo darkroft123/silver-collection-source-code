@@ -1,0 +1,39 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+    "imagePath": "Ron Double God Matt",
+    "spritesheetType": "SPARROW",
+    "barColor": [209, 26, 26],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "matt idle",
+            "fps": 60,
+            "looped": false
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "matt left note",
+            "fps": 60,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "matt down note",
+            "fps": 60,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "matt up note",
+            "fps": 60,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "matt right note",
+            "fps": 60,
+            "looped": false
+        }
+    ]
+}

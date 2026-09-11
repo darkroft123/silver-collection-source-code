@@ -1,0 +1,45 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+    "imagePath": "God Mart",
+    "spritesheetType": "SPARROW",
+    "barColor": [255, 255, 255],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "mart idle",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "mart left",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "mart down",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singUP",
+            "animation_name": "mart up",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "mart right",
+            "fps": 60,
+            "looped": true
+        },
+        {
+            "name": "troll",
+            "animation_name": "mart troll",
+            "fps": 24,
+            "looped": false
+        }
+    ]
+}

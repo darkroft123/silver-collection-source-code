@@ -1,0 +1,6 @@
+idle 1 -2
+trans 225 230
+singRIGHT 49 -62
+singDOWN -12 -62
+singLEFT 86 -40
+singUP 32 0

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Duck.png">
+	<!-- Created using the Spritesheet and XML generator -->
+	<!-- https://uncertainprod.github.io/FNF-Spritesheet-XML-generator-Web -->
+	<SubTexture name="BF NOTE DOWN0000" x="0" y="255" width="237" height="178" frameX="2" frameY="-17" frameWidth="239" frameHeight="193"/>
+	<SubTexture name="BF NOTE DOWN0001" x="0" y="255" width="237" height="178" frameX="2" frameY="-17" frameWidth="239" frameHeight="193"/>
+	<SubTexture name="BF NOTE DOWN0002" x="409" y="0" width="234" height="196" frameX="-5" frameY="1" frameWidth="239" frameHeight="193"/>
+	<SubTexture name="BF NOTE DOWN0003" x="409" y="0" width="234" height="196" frameX="-5" frameY="1" frameWidth="239" frameHeight="193"/>
+	<SubTexture name="BF NOTE LEFT0000" x="0" y="433" width="206" height="196" frameX="2" frameY="1" frameWidth="206" frameHeight="193"/>
+	<SubTexture name="BF NOTE LEFT0001" x="0" y="433" width="206" height="196" frameX="2" frameY="1" frameWidth="206" frameHeight="193"/>
+	<SubTexture name="BF NOTE LEFT0002" x="206" y="433" width="201" height="196" frameX="-7" frameY="1" frameWidth="206" frameHeight="193"/>
+	<SubTexture name="BF NOTE LEFT0003" x="206" y="433" width="201" height="196" frameX="-7" frameY="1" frameWidth="206" frameHeight="193"/>
+	<SubTexture name="BF NOTE RIGHT0000" x="0" y="629" width="158" height="196" frameX="-21" frameY="1" frameWidth="177" frameHeight="193"/>
+	<SubTexture name="BF NOTE RIGHT0001" x="0" y="629" width="158" height="196" frameX="-21" frameY="1" frameWidth="177" frameHeight="193"/>
+	<SubTexture name="BF NOTE RIGHT0002" x="643" y="390" width="170" height="196" frameX="2" frameY="1" frameWidth="177" frameHeight="193"/>
+	<SubTexture name="BF NOTE RIGHT0003" x="643" y="390" width="170" height="196" frameX="2" frameY="1" frameWidth="177" frameHeight="193"/>
+	<SubTexture name="BF NOTE UP0000" x="0" y="0" width="197" height="255" frameX="-19" frameY="2" frameWidth="214" frameHeight="251"/>
+	<SubTexture name="BF NOTE UP0001" x="0" y="0" width="197" height="255" frameX="-19" frameY="2" frameWidth="214" frameHeight="251"/>
+	<SubTexture name="BF NOTE UP0002" x="197" y="0" width="212" height="235" frameX="2" frameY="-18" frameWidth="214" frameHeight="251"/>
+	<SubTexture name="BF NOTE UP0003" x="197" y="0" width="212" height="235" frameX="2" frameY="-18" frameWidth="214" frameHeight="251"/>
+	<SubTexture name="BF idle dance0000" x="643" y="0" width="195" height="194" frameX="2" frameY="-1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0001" x="407" y="433" width="194" height="196" frameX="2" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0002" x="407" y="433" width="194" height="196" frameX="2" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0003" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0004" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0005" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0006" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0007" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0008" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0009" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0010" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0011" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+	<SubTexture name="BF idle dance0012" x="643" y="194" width="192" height="196" frameX="1" frameY="1" frameWidth="192" frameHeight="193"/>
+</TextureAtlas>

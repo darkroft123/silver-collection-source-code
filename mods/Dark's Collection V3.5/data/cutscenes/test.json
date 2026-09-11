@@ -1,0 +1,226 @@
+{
+  "type": "dialogue",
+  "cutsceneAfter": "test2",
+
+  "scriptPath": "",
+  "videoPath": "",
+  "videoExt": "",
+
+  "bgFade": true,
+  "bgColor": "#000000",
+  "bgFadeTime": 0.5,
+  "dialogueMusic": "cosmicmemories/lava",
+  
+  "dialogueBoxSize": 1.2,
+  "dialogueBoxFlips": true,
+
+    "animations": true,
+ "dialogueSections": [
+  {
+    "side": "left",
+   
+    "dialogueBoxLeft": "cosmicS",
+    "box_OffsetLeft": [600, 250],
+    "leftPortrait": { "sprite": "cosmic", "x": -50, "y": -100, "scale": 0.87, "antialiased": true, "animated": false, "anim_Name": "", "fps": null },
+    
+    "dialogue": {
+      "text": "It's been some time \nsince I last saw you...",
+    "font": "Ethnocentric-Regular.otf",
+    "sound": "TextShaggy",
+      "color": "#ffffff",
+      "shadowColor": "#000000",
+      "hasShadow": true,
+      "shadowOffset": 5,
+      "size": 32,
+       "offset": [120,-30],
+      "bold": false,
+      "text_Delay": 0.03
+    }
+  },
+
+  {
+    "side": "right",
+   
+    "rightPortrait": { "sprite": "bf", "x": 800, "y": 100, "scale": 1, "antialiased": true, "animated": false, "anim_Name": "", "fps": null },
+    
+    
+       "dialogueBoxRight": "cosmicB",
+       "box_OffsetRight": [50, 250],
+    "dialogue": {
+      "text": "Yeah. It's quiet now… \nIt’s different… \nbut not really my fault, you know?",
+    "font": "Ethnocentric-Regular.otf",
+      "sound": "TextBf",
+      "color": "#ffffff",
+      "shadowColor": "#000000",
+      "hasShadow": true,
+      "shadowOffset": 5,
+      "size": 32,
+       "offset": [-130,-50],
+      
+      "bold": false,
+      "text_Delay": 0.03
+    }
+  },
+
+  {
+    "side": "left",
+   
+    "dialogueBoxLeft": "cosmicS",
+    "box_OffsetLeft": [600, 250],
+    "leftPortrait": { "sprite": "cosmic", "x": -50, "y": -100, "scale": 0.87, "antialiased": true, "animated": false, "anim_Name": "", "fps": null },
+    
+    "dialogue": {
+      "text": "Still… I feel like Matt\n wasn’t entirely wrong to doubt us.",
+    "font": "Ethnocentric-Regular.otf",
+     "sound": "TextShaggy",
+      "color": "#ffffff",
+      "shadowColor": "#000000",
+      "hasShadow": true,
+      "shadowOffset": 5,
+      "size": 32,
+            "offset": [120,-50],
+      
+      "bold": false,
+      "text_Delay": 0.03
+    }
+  },
+
+  {
+    "side": "left",
+    "dialogueBoxLeft": "cosmicS",
+    "box_OffsetLeft": [600, 250],
+    "leftPortrait": { "sprite": "cosmic", "x": -50, "y": -100, "scale": 0.87, "antialiased": true, "animated": false, "anim_Name": "", "fps": null },
+    "dialogue": {
+      "text": "He was losing himself,\n Taro. His doubts,\n his pain, they consumed him.",
+      "font": "Ethnocentric-Regular.otf",
+      "sound": "TextShaggy",
+      "color": "#ffffff",
+      "shadowColor": "#000000",
+      "hasShadow": true,
+      "shadowOffset": 5,
+      "size": 32,
+       "offset": [120,-65],
+      
+      "bold": false,
+      "text_Delay": 0.03
+    }
+  },
+
+  {
+    "side": "right",
+   
+     "rightPortrait": { "sprite": "bf", "x": 800, "y": 100, "scale": 1, "antialiased": true, "animated": false, "anim_Name": "", "fps": null },
+  
+       "dialogueBoxRight": "cosmicB",
+       "box_OffsetRight": [50, 250],
+    "dialogue": {
+      "text": "So, what now?\n We just pretend like\n none of this happened?",
+    "font": "Ethnocentric-Regular.otf",
+            "sound": "TextBf",
+      "color": "#ffffff",
+      "shadowColor": "#000000",
+      "hasShadow": true,
+      "shadowOffset": 5,
+      "size": 32,
+   
+             "offset": [-120,-50],
+      "bold": false,
+      "text_Delay": 0.03
+    }
+  },
+
+  {
+    "side": "left",
+   
+    "dialogueBoxLeft": "cosmicS",
+    "box_OffsetLeft": [600, 250],
+    "leftPortrait": { "sprite": "cosmic", "x": -50, "y": -100, "scale": 0.87, "antialiased": true, "animated": false, "anim_Name": "", "fps": null },
+    
+    "dialogue": {
+      "text": "Maybe. Just maybe.\nThere’s still a way…\na place.",
+    "font": "Ethnocentric-Regular.otf",
+     "sound": "TextShaggy",
+      "color": "#ffffff",
+      "shadowColor": "#000000",
+      "hasShadow": true,
+      "shadowOffset": 5,
+      "size": 32,
+       "offset": [120,-50],
+      
+      "bold": false,
+      "text_Delay": 0.03
+    }
+  },
+
+  {
+    "side": "left",
+   
+   "dialogueBoxLeft": "cosmicS",
+    "box_OffsetLeft": [600, 250],
+    "leftPortrait": { "sprite": "cosmic", "x": -50, "y": -100, "scale": 0.87, "antialiased": true, "animated": false, "anim_Name": "", "fps": null },
+    
+    "dialogue": {
+      "text": "A world not\n meant for us,\n but one we have to reach.",
+    "font": "Ethnocentric-Regular.otf",
+    "sound": "TextShaggy",
+      "color": "#ffffff",
+      "shadowColor": "#000000",
+      "hasShadow": true,
+      "shadowOffset": 5,
+      "size": 32,
+       "offset": [120,-65],
+      
+      "bold": false,
+      "text_Delay": 0.03
+    }
+  },
+
+  {
+    "side": "right",
+   
+         "rightPortrait": { "sprite": "bf", "x": 800, "y": 100, "scale": 1, "antialiased": true, "animated": false, "anim_Name": "", "fps": null },
+  
+       "dialogueBoxRight": "cosmicB",
+       "box_OffsetRight": [50, 250],
+    "dialogue": {
+      "text": "You're not dragging me\ninto another cryptic mission,\nare you?",
+    "font": "Ethnocentric-Regular.otf",
+            "sound": "TextBf",
+      "color": "#ffffff",
+      "shadowColor": "#000000",
+      "hasShadow": true,
+      "shadowOffset": 5,
+      "size": 32,
+   
+          "offset": [-120,-60],
+      "bold": false,
+      "text_Delay": 0.03
+    }
+  },
+
+  {
+    "side": "left",
+   
+   "dialogueBoxLeft": "cosmicS",
+    "box_OffsetLeft": [600, 250],
+    "leftPortrait": { "sprite": "cosmic", "x": -50, "y": -100, "scale": 0.87, "antialiased": true, "animated": false, "anim_Name": "", "fps": null },
+    
+    "dialogue": {
+      "text": "Heh, actually... yeah.\nEven with all my power,\nbreaking through the chains of reality\nis something I can't do entirely by myself.",
+    "font": "Ethnocentric-Regular.otf",
+  "sound": "TextShaggy",
+      "color": "#ffffff",
+      "shadowColor": "#000000",
+      "hasShadow": true,
+      "shadowOffset": 5,
+      "size": 26,
+         
+          "offset": [120,-65],
+      
+      "bold": false,
+      "text_Delay": 0.03
+    }
+  }
+]
+
+}

@@ -1,0 +1,7 @@
+idle -0 0
+HEY -7 3
+singDOWN -8 -45
+singRIGHT 62 9
+singUP -3 32
+singLEFT 7 -1
+dodge -14 -27

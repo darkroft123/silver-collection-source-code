@@ -1,0 +1,13 @@
+
+{
+	"songFont": "dumbnerd.ttf",
+	"songFontSize": 125,
+	"outerBorderTop": "#000000",
+	"outerBorderBot": "#000000",
+	"midBorderTop": "#fc973d",
+	"midBorderBot": "#ff1868",
+	"innerBorderTop": "#0b0708",
+	"innerBorderBot": "#0b0708",
+
+	"mixGap": 2.5
+}

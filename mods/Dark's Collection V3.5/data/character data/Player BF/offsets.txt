@@ -1,0 +1,12 @@
+scared -4 0
+12 24 0
+singRIGHTmiss 12 24
+singDOWN -10 -35
+singLEFTmiss -30 21
+singUP -29 -3
+hey 7 4
+idle -5 0
+singDOWNmiss -11 -19
+singRIGHT -8 -14
+singLEFT -52 1
+singUPmiss -29 7

@@ -1,0 +1,47 @@
+{
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+    "imagePath": "matt_tko",
+    "spritesheetType": "SPARROW",
+    "barColor": [255, 140, 0],
+    "healthIcon": "matt no sports",
+    "graphicSize": 1.05,
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "Mart ChillIdle",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "Mart ChillLeft",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "Mart ChillDown",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "Mart ChillUp",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "Mart ChillRight",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "Snap",
+            "animation_name": "Mart ChillSnap",
+            "fps": 24,
+            "looped": false
+        }
+    ]
+}

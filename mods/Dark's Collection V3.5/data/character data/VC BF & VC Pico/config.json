@@ -1,0 +1,15 @@
+{
+    "cameraOffset": [0, -150],
+    "barColor": [255, 175, 175],
+	"healthIcon": "VC BF & VC Pico",
+    "characters": [
+        {
+            "name": "VCBF",
+            "positionOffset": [50,0]
+        },
+        {
+            "name": "VCPico",
+            "positionOffset": [330,-100]
+        }
+    ]
+}

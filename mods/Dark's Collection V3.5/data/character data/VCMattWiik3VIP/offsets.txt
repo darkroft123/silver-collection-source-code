@@ -1,0 +1,15 @@
+singLEFT-mic 172 -28
+blockUP -2 7
+danceRight -4 -3
+singDOWN -5 -7
+singUP -4 -3
+danceLeft -1 -6
+singDOWN-mic 68 -79
+blockLEFT -2 -12
+singUP-mic 78 109
+singRIGHT -4 -11
+idle-mic 33 64
+singLEFT 15 -10
+singRIGHT-mic 29 -12
+blockRIGHT -3 -8
+blockDOWN -2 -13

@@ -1,0 +1,22 @@
+{
+    "cameraOffset": [0, -200],
+    "barColor": [49, 176, 209],
+    "healthIcon": ["Alex" , "Matt"],
+      "icons": [
+        { "offset": [0, 0] },
+        { "offset": [-50, -50] }
+    ],
+    "followAllCharacter": true,
+    "characters": [
+        {
+            "name": "Alex",
+            "positionOffset": [-50, 0]
+           
+        },
+        {
+            "name": "Matt Wiik 2",
+            "positionOffset": [-200, 70]
+
+        }
+    ]
+}

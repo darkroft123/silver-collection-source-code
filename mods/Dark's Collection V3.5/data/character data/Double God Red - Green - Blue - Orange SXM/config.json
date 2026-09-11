@@ -1,0 +1,22 @@
+{
+    "cameraOffset": [-40, -250],
+    "barColor": [209, 26, 26],
+    "characters": [
+        {
+            "name": "Double God Shaggy",
+            "positionOffset": [-30,20]
+        },
+        {
+            "name": "Double God Matt",
+            "positionOffset": [200,50]
+        },
+        {
+            "name": "Double God Red Shaggy",
+            "positionOffset": [-375,35]
+        },
+        {
+            "name": "Double God Blue Matt",
+            "positionOffset": [-120,120]
+        }
+    ]
+}

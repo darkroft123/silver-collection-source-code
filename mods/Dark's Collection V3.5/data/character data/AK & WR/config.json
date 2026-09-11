@@ -1,0 +1,22 @@
+{
+    "cameraOffset": [-50, -300],
+    "barColor": [67, 58, 111],
+    "healthIcon": "AK & WR-god",
+    "characters": [
+        {
+            "name": "WR Shaggy God",
+            "positionOffset": [75,0]
+        },
+        {
+            "name": "WR Matt God",
+            "positionOffset": [-175,40]
+        },        {
+            "name": "AK Matt God",
+            "positionOffset": [-400,60]
+        },
+        {
+            "name": "AK Shaggy God",
+            "positionOffset": [-675,80]
+        }
+    ]
+}

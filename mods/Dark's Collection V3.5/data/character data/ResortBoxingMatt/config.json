@@ -1,0 +1,40 @@
+{
+    "defaultFlipX": false,
+    "cameraOffset": [500, 150],
+    "dancesLeftAndRight": false,
+    "imagePath": "ResortBoxingMatt",
+    "spritesheetType": "SPARROW",
+    "barColor": [236, 145, 0],
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "Matt Idle",
+            "fps": 24,
+            "looped": true
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "Matt Left",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "Matt Down",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "Matt Up",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "Matt Right",
+            "fps": 24,
+            "looped": false
+        }
+    ]
+}

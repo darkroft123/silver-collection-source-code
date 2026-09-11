@@ -1,0 +1,22 @@
+{
+    "cameraOffset": [0, -350],
+    "barColor": [32, 34, 45],
+            "healthIcon": ["Corrupted Akiro", "Corrupted"],
+
+    "icons": [
+        { "offset": [50, -70] },
+        { "offset": [-50, 70] }
+    ],
+
+    "followAllCharacter": true,
+    "characters": [
+        {
+            "name": "Corrupted Akiro",
+            "positionOffset": [20,-10]
+        },
+        {
+            "name": "Corrupted Matt",
+            "positionOffset": [-200,50]
+        }
+    ]
+}

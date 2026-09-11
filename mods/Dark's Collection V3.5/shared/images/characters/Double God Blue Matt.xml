@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Double God Blue Matt.png">
+	<!-- Created using the Spritesheet and XML generator -->
+	<!-- https://uncertainprod.github.io/FNF-Spritesheet-XML-generator-Web -->
+	<SubTexture name="matt down miss0000" x="1266" y="1160" width="448" height="430" frameX="2" frameY="-13" frameWidth="444" frameHeight="441"/>
+	<SubTexture name="matt down new0000" x="1270" y="1641" width="448" height="354" frameX="2" frameY="-97" frameWidth="444" frameHeight="449"/>
+	<SubTexture name="matt down new0001" x="833" y="1641" width="437" height="433" frameX="2" frameY="-18" frameWidth="444" frameHeight="449"/>
+	<SubTexture name="matt down new0002" x="829" y="1160" width="437" height="447" frameX="2" frameY="-4" frameWidth="444" frameHeight="449"/>
+	<SubTexture name="matt down new0003" x="411" y="1641" width="422" height="450" frameX="2" frameY="-1" frameWidth="444" frameHeight="449"/>
+	<SubTexture name="matt idle new0000" x="2122" y="1083" width="300" height="518" frameX="2" frameY="-17" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0001" x="2122" y="1083" width="300" height="518" frameX="2" frameY="-17" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0002" x="2432" y="0" width="296" height="520" frameX="-1" frameY="-14" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0003" x="2432" y="0" width="296" height="520" frameX="-1" frameY="-14" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0004" x="2432" y="520" width="289" height="526" frameX="-3" frameY="-9" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0005" x="2432" y="1046" width="282" height="533" frameX="-5" frameY="-2" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0006" x="0" y="2114" width="275" height="537" frameX="-7" frameY="2" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0007" x="2122" y="546" width="290" height="537" frameX="-8" frameY="2" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0008" x="2122" y="546" width="290" height="537" frameX="-8" frameY="2" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0009" x="2122" y="546" width="290" height="537" frameX="-8" frameY="2" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0010" x="2122" y="546" width="290" height="537" frameX="-8" frameY="2" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt idle new0011" x="2122" y="546" width="290" height="537" frameX="-8" frameY="2" frameWidth="296" frameHeight="533"/>
+	<SubTexture name="matt left miss0000" x="1288" y="466" width="423" height="472" frameX="2" frameY="-10" frameWidth="438" frameHeight="481"/>
+	<SubTexture name="matt left new0000" x="0" y="0" width="451" height="499" frameX="2" frameY="2" frameWidth="466" frameHeight="495"/>
+	<SubTexture name="matt left new0001" x="451" y="0" width="419" height="497" frameX="-35" frameY="0" frameWidth="466" frameHeight="495"/>
+	<SubTexture name="matt left new0002" x="310" y="499" width="419" height="488" frameX="-35" frameY="-9" frameWidth="466" frameHeight="495"/>
+	<SubTexture name="matt left new0003" x="870" y="0" width="418" height="485" frameX="-47" frameY="-12" frameWidth="466" frameHeight="495"/>
+	<SubTexture name="matt right miss0000" x="411" y="1160" width="418" height="472" frameX="2" frameY="-10" frameWidth="414" frameHeight="481"/>
+	<SubTexture name="matt right new0000" x="1288" y="0" width="429" height="466" frameX="2" frameY="-14" frameWidth="425" frameHeight="478"/>
+	<SubTexture name="matt right new0001" x="0" y="1641" width="411" height="473" frameX="2" frameY="-7" frameWidth="425" frameHeight="478"/>
+	<SubTexture name="matt right new0002" x="0" y="1160" width="411" height="481" frameX="2" frameY="1" frameWidth="425" frameHeight="478"/>
+	<SubTexture name="matt right new0003" x="1717" y="0" width="405" height="482" frameX="2" frameY="2" frameWidth="425" frameHeight="478"/>
+	<SubTexture name="matt up miss0000" x="2122" y="0" width="310" height="546" frameX="-1" frameY="2" frameWidth="311" frameHeight="542"/>
+	<SubTexture name="matt up new0000" x="0" y="499" width="310" height="661" frameX="-1" frameY="2" frameWidth="311" frameHeight="657"/>
+	<SubTexture name="matt up new0001" x="870" y="485" width="314" height="640" frameX="2" frameY="-19" frameWidth="311" frameHeight="657"/>
+	<SubTexture name="matt up new0002" x="1717" y="482" width="315" height="593" frameX="2" frameY="-66" frameWidth="311" frameHeight="657"/>
+	<SubTexture name="matt up new0003" x="1717" y="1075" width="315" height="544" frameX="2" frameY="-115" frameWidth="311" frameHeight="657"/>
+</TextureAtlas>

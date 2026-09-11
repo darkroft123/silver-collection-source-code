@@ -1,0 +1,18 @@
+{
+    "cameraOffset": [50, -250],
+    "barColor": [40, 40, 43],
+    "healthIcon": "Voiid Shaggy - Voiid Tricky",
+    "characters": [
+        {
+            "name": "VCShaggy - Trans",
+            "positionOffset": [100,0],
+            "layer": 1
+        },
+        {
+
+            "name": "VCTricky",
+            "positionOffset": [-500,250],
+             "layer": 0
+        }
+    ]
+}

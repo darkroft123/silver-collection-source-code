@@ -1,0 +1,9 @@
+blockUP -52 33
+singDOWN 32 179
+singUP 194 36
+blockLEFT -52 6
+idle 50 0
+singRIGHT 86 16
+singLEFT 350 -53
+blockRIGHT -50 8
+blockDOWN -49 -17

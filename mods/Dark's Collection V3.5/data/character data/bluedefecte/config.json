@@ -1,0 +1,43 @@
+{
+    "positionOffset": [50, -100],
+    "cameraOffset": [0, -20],
+    "defaultFlipX": false,
+    "dancesLeftAndRight": false,
+    "imagePath": "bluedefecte",
+    "spritesheetType": "SPARROW",
+    "barColor": [52, 53, 203],
+    "healthIcon": "bluedefect",
+    
+    "animations": [
+        {
+            "name": "idle",
+            "animation_name": "bluedefecte idle",
+            "fps": 24,
+            "looped": true
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "bluedefecte left",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "bluedefecte down",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "bluedefecte up",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "bluedefecte right",
+            "fps": 24,
+            "looped": false
+        }
+    ]
+}

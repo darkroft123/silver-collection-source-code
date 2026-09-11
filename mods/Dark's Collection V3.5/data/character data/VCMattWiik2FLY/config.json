@@ -1,0 +1,42 @@
+{
+    "defaultFlipX": false,
+    "cameraOffset": [250, -100],
+    "dancesLeftAndRight": false,
+    "imagePath": "VCMattWiik2",
+    "healthIcon":"Wiik2VoiidMatt-icons",
+    "spritesheetType": "SPARROW",
+    "barColor": [73,69,78],
+    "positionOffset": [-30, 0],
+    "animations": [
+		{
+            "name": "idle",
+            "animation_name": "idlegod0",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singLEFT",
+            "animation_name": "leftgod0",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singDOWN",
+            "animation_name": "downgod0",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singUP",
+            "animation_name": "upgod0",
+            "fps": 24,
+            "looped": false
+        },
+        {
+            "name": "singRIGHT",
+            "animation_name": "rightgod0",
+            "fps": 24,
+            "looped": false
+        }
+    ]
+}

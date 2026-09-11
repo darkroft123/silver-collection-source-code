@@ -1,0 +1,16 @@
+{
+    "cameraOffset": [0, -400],
+    "barColor": [120, 76, 135],
+    "healthIcon": "icon-bothdefect",
+    "followAllCharacter": true,
+    "characters": [
+        {
+            "name": "defected",
+            "positionOffset": [50, -25]
+        },
+        {
+            "name": "bluedefecte",
+            "positionOffset": [-250, 50]
+        }
+    ]
+}
