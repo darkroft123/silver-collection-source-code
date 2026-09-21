@@ -107,63 +107,30 @@ class PlaytestSubState extends FlxSubState {
 
 		var uiSkin:String = (_song != null && _song.ui_Skin != null && _song.ui_Skin != "") ? _song.ui_Skin : "default";
 		strumLineGroups = [];
+		opponentStrums = new FlxTypedGroup<StrumNote>();
+		playerStrums = new FlxTypedGroup<StrumNote>();
+		add(opponentStrums);
+		add(playerStrums);
+		strumLineGroups.push(opponentStrums);
+		strumLineGroups.push(playerStrums);
 
-		if (_song != null && _song.strumLines != null && _song.strumLines.length > 0) {
-			for (stIdx in 0..._song.strumLines.length) {
-				var st = _song.strumLines[stIdx];
-				var kCount:Int = (st != null && st.keyCount != null && st.keyCount > 0) ? Std.int(st.keyCount) : 4;
-				var stScale:Float = (st != null && st.scale != null) ? Std.parseFloat(Std.string(st.scale)) : ((st != null && st.strumScale != null) ? Std.parseFloat(Std.string(st.strumScale)) : 1.0);
-				if (stScale <= 0) stScale = 1.0;
-				var stSpacing:Float = (st != null && st.strumSpacing != null) ? Std.parseFloat(Std.string(st.strumSpacing)) : 1.0;
-				if (stSpacing <= 0) stSpacing = 1.0;
+		var keyCountP2:Int = (_song != null && _song.keyCount > 0) ? _song.keyCount : 4;
+		var keyCountP1:Int = (_song != null && _song.playerKeyCount > 0) ? _song.playerKeyCount : 4;
 
-				var stGroup = new FlxTypedGroup<StrumNote>();
-				add(stGroup);
-				strumLineGroups.push(stGroup);
+		var startOpponentX:Float = 100;
+		var startPlayerX:Float = FlxG.width / 2 + 100;
 
-				var posFrac:Float = (st != null && st.position != null) ? Std.parseFloat(Std.string(st.position)) : (stIdx == 0 ? 0.25 : 0.75);
-				var noteSpacing:Float = 105 * stScale * stSpacing;
-				var groupWidth:Float = kCount * noteSpacing;
-				var startX:Float = (FlxG.width * posFrac) - (groupWidth / 2);
-
-				for (i in 0...kCount) {
-					var strum:StrumNote = new StrumNote(startX + i * noteSpacing, strumY, i, uiSkin, null, null, kCount, stIdx);
-					strum.scale.set(strum.scale.x * stScale, strum.scale.y * stScale);
-					strum.updateHitbox();
-					#if MODCHARTING_TOOLS
-					strum.z = (1.0 - stScale) * 200;
-					#end
-					strum.scrollFactor.set(0, 0);
-					strum.y = strumY - (strum.height / 2);
-					stGroup.add(strum);
-				}
-			}
-		} else {
-			opponentStrums = new FlxTypedGroup<StrumNote>();
-			playerStrums = new FlxTypedGroup<StrumNote>();
-			add(opponentStrums);
-			add(playerStrums);
-			strumLineGroups.push(opponentStrums);
-			strumLineGroups.push(playerStrums);
-
-			var keyCountP2:Int = (_song != null && _song.keyCount > 0) ? _song.keyCount : 4;
-			var keyCountP1:Int = (_song != null && _song.playerKeyCount > 0) ? _song.playerKeyCount : 4;
-
-			var startOpponentX:Float = 100;
-			var startPlayerX:Float = FlxG.width / 2 + 100;
-
-			for (i in 0...keyCountP2) {
-				var strum:StrumNote = new StrumNote(startOpponentX + i * 105, strumY, i, uiSkin, null, null, keyCountP2, 0);
-				strum.scrollFactor.set(0, 0);
-				strum.y = strumY - (strum.height / 2);
-				opponentStrums.add(strum);
-			}
-			for (i in 0...keyCountP1) {
-				var strum:StrumNote = new StrumNote(startPlayerX + i * 105, strumY, i, uiSkin, null, null, keyCountP1, 1);
-				strum.scrollFactor.set(0, 0);
-				strum.y = strumY - (strum.height / 2);
-				playerStrums.add(strum);
-			}
+		for (i in 0...keyCountP2) {
+			var strum:StrumNote = new StrumNote(startOpponentX + i * 105, strumY, i, uiSkin, null, null, keyCountP2, 0);
+			strum.scrollFactor.set(0, 0);
+			strum.y = strumY - (strum.height / 2);
+			opponentStrums.add(strum);
+		}
+		for (i in 0...keyCountP1) {
+			var strum:StrumNote = new StrumNote(startPlayerX + i * 105, strumY, i, uiSkin, null, null, keyCountP1, 1);
+			strum.scrollFactor.set(0, 0);
+			strum.y = strumY - (strum.height / 2);
+			playerStrums.add(strum);
 		}
 
 		setupStrumlineTargeting();
@@ -264,16 +231,6 @@ class PlaytestSubState extends FlxSubState {
 		var targetType:Int = playAsOpponent ? 0 : 1;
 		var foundIdx:Int = playAsOpponent ? 0 : (strumLineGroups.length > 1 ? 1 : 0);
 
-		if (_song != null && _song.strumLines != null && _song.strumLines.length > 0) {
-			for (stIdx in 0..._song.strumLines.length) {
-				var st = _song.strumLines[stIdx];
-				if (st != null && st.type == targetType) {
-					foundIdx = stIdx;
-					break;
-				}
-			}
-		}
-
 		playerStrumlineID = foundIdx;
 
 		if (strumLineGroups != null && strumLineGroups.length > 0) {
@@ -358,28 +315,16 @@ class PlaytestSubState extends FlxSubState {
 				var noteInfo:Int = n[1];
 				var daSus:Float = n[2];
 				var daType:String = (n.length > 4 && n[4] != null) ? n[4] : "default";
-				var stID:Int = (n.length > 5 && n[5] != null) ? Std.int(n[5]) : -1;
-				var kCount:Int = 4;
-				if (stID >= 0 && _song.strumLines != null && stID < _song.strumLines.length) {
-					var st = _song.strumLines[stID];
-					if (st != null && st.keyCount != null && st.keyCount > 0) kCount = Std.int(st.keyCount);
-				}
-
 				var gottaHitNote = resolveMustPress(section, noteInfo, keyCnt1, keyCnt2);
 				var noteData = Std.int(noteInfo % (keyCnt2 + keyCnt1));
 
-				if (stID >= 0 && _song.strumLines != null && stID < _song.strumLines.length) {
-					gottaHitNote = (_song.strumLines[stID].type == 1);
-					noteData = Std.int(noteInfo % kCount);
-				} else {
-					if (section.mustHitSection && noteData >= keyCnt1) {
-						noteData = (noteData - keyCnt1) % keyCnt2;
-					} else if (!section.mustHitSection && noteData >= keyCnt2) {
-						noteData = (noteData - keyCnt2) % keyCnt1;
-					}
+				if (section.mustHitSection && noteData >= keyCnt1) {
+					noteData = (noteData - keyCnt1) % keyCnt2;
+				} else if (!section.mustHitSection && noteData >= keyCnt2) {
+					noteData = (noteData - keyCnt2) % keyCnt1;
 				}
 
-				var parentNote:Note = new Note(daStrumTime, noteData, null, false, 0, daType, _song, [0], gottaHitNote, false, stID);
+				var parentNote:Note = new Note(daStrumTime, noteData, null, false, 0, daType, _song, [0], gottaHitNote, false, -1);
 				parentNote.sustainLength = daSus;
 				parentNote.scrollFactor.set(0, 0);
 				unspawnNotes.push(parentNote);
@@ -401,7 +346,7 @@ class PlaytestSubState extends FlxSubState {
 						[0],
 						gottaHitNote,
 						false,
-						stID
+						-1
 					);
 
 					sustainNote.scrollFactor.set(0, 0);

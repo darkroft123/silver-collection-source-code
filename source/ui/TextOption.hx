@@ -9,7 +9,7 @@ class TextOption extends BaseTypedText
 		var fontSize:Int = 34;
 		super(x, y, text, bold, typed, fontSize);
 
-		setFormat(Paths.font("Ethnocentric-Regular.otf"), fontSize, color, "center");
+		setFormat(Paths.font("vcr.ttf"), fontSize, color, "center");
 	}
 
 	override function update(elapsed:Float)

@@ -1,3 +1,0 @@
-danceLeft 0 2
-cheer -10 15
-danceRight 0 1

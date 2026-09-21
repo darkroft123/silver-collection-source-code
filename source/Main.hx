@@ -98,12 +98,6 @@ class Main extends Sprite
 		logsOverlay.visible = false;
 		addChild(logsOverlay);
 
-		if (utilities.DevList.isDevVersion() && utilities.DevList.isCurrentUserDev()) {
-			if (Options.getData("showDevWatermark") != false) {
-				ui.DevWatermark.show(Options.currentUser);
-			}
-		}
-
 		ResizeShaders.init();
 		MusicTransition.init();
 		init();
@@ -142,7 +136,7 @@ class Main extends Sprite
 
 		#if HXCPP_TRACY
 		Lib.current.stage.addEventListener(Event.EXIT_FRAME, (_:Event) -> cpp.vm.tracy.TracyProfiler.frameMark());
-		cpp.vm.tracy.TracyProfiler.messageAppInfo('Darks Collection');
+		cpp.vm.tracy.TracyProfiler.messageAppInfo('Silver Collection');
 		cpp.vm.tracy.TracyProfiler.setThreadName('main');
 		#end
 

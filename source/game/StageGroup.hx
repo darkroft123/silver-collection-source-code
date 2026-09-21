@@ -68,6 +68,218 @@ class StageGroup extends FlxGroup {
 	public var rgbKeyboardMode:Bool = false;
 	public var useAbsolutePositions:Bool = false;
 
+	/**
+	 * Detects if a parsed JSON is in Psych Engine stage format.
+	 * Psych format has "boyfriend", "opponent", "girlfriend" keys at top level.
+	 * Our format uses "character_Positions" instead.
+	 */
+	public static function isPsychStage(json:Dynamic):Bool {
+		// Psych format is identified by having "boyfriend"/"opponent" as character positions
+		// AND NOT having our "character_Positions" key
+		var hasPsychChars:Bool = Reflect.hasField(json, "boyfriend") || Reflect.hasField(json, "opponent");
+		var hasOurs:Bool = Reflect.hasField(json, "character_Positions");
+		return hasPsychChars && !hasOurs;
+	}
+
+	/**
+	 * Converts a Psych Engine stage JSON into our internal StageData format.
+	 */
+	public static function parsePsychStage(json:Dynamic):StageData {
+		// Character positions: Psych uses separate "boyfriend", "girlfriend", "opponent" arrays
+		var bfPos:Array<Float> = json.boyfriend != null ? cast json.boyfriend : [770, 450];
+		var gfPos:Array<Float> = json.girlfriend != null ? cast json.girlfriend : [400, 130];
+		var dadPos:Array<Float> = json.opponent != null ? cast json.opponent : [100, 100];
+
+		// Our order is [bf, dad, gf]
+		var charPositions:Array<Array<Float>> = [
+			[bfPos[0], bfPos[1]],
+			[dadPos[0], dadPos[1]],
+			[gfPos[0], gfPos[1]]
+		];
+
+		// Camera offsets: Psych has per-character camera offsets
+		var camP1:Array<Float> = json.camera_boyfriend != null ? cast json.camera_boyfriend : [0, 0];
+		var camP2:Array<Float> = json.camera_opponent != null ? cast json.camera_opponent : [0, 0];
+		var camGf:Array<Float> = json.camera_girlfriend != null ? cast json.camera_girlfriend : [0, 0];
+
+		var cameraOffsets:Array<Array<Float>> = [
+			[camP1[0], camP1[1]],
+			[camP2[0], camP2[1]],
+			[camGf[0], camGf[1]]
+		];
+
+		// Convert Psych objects array to our StageObject format
+		var objects:Array<StageObject> = [];
+		var psychObjects:Array<Dynamic> = json.objects != null ? cast json.objects : [];
+
+		for (po in psychObjects) {
+			var pType:String = po.type != null ? po.type : "sprite";
+
+			// Character placeholder types define render order, skip as sprite objects
+			if (pType == "gf" || pType == "gfGroup" || pType == "dad" || pType == "dadGroup"
+				|| pType == "boyfriend" || pType == "boyfriendGroup") {
+				continue;
+			}
+
+			var obj:StageObject = {
+				position: [0, 0],
+				scale: 1,
+				scaleY: null,
+				antialiased: true,
+				scroll_Factor: [1, 1],
+				file_Name: "",
+				is_Animated: pType == "animatedSprite",
+				animations: [],
+				start_Animation: "",
+				object_Name: null,
+				layer: null,
+				alpha: 1.0,
+				zIndex: null,
+				blend: null,
+				color: null,
+				flipX: false,
+				flipY: false,
+				angle: 0,
+				dances: false,
+				updateHitbox: true
+			};
+
+			// Position
+			obj.position = [po.x != null ? po.x : 0, po.y != null ? po.y : 0];
+
+			// Scale: Psych uses [x, y] array, we use single float + optional scaleY
+			if (po.scale != null) {
+				if (Std.isOfType(po.scale, Array)) {
+					var s:Array<Dynamic> = cast po.scale;
+					obj.scale = s[0] != null ? s[0] : 1;
+					obj.scaleY = s[1] != null ? s[1] : obj.scale;
+				} else {
+					obj.scale = po.scale;
+					obj.scaleY = po.scale;
+				}
+			}
+
+			// Scroll factor: Psych uses [x, y] array
+			if (po.scroll != null) {
+				var sc:Array<Dynamic> = cast po.scroll;
+				obj.scroll_Factor = [sc[0] != null ? sc[0] : 1, sc[1] != null ? sc[1] : 1];
+			}
+
+			// Image/name
+			obj.file_Name = po.image != null ? po.image : (po.name != null ? po.name : "");
+			obj.object_Name = po.name != null ? po.name : null;
+
+			// Alpha
+			obj.alpha = po.alpha != null ? po.alpha : 1.0;
+
+			// Antialiasing
+			obj.antialiased = po.antialiasing != null ? po.antialiasing : true;
+
+			// Flip
+			obj.flipX = po.flipX != null ? po.flipX : false;
+			obj.flipY = po.flipY != null ? po.flipY : false;
+
+			// Angle
+			obj.angle = po.angle != null ? po.angle : 0;
+
+			// Color tint: Psych uses hex string "#FFFFFF"
+			if (po.color != null) {
+				var colorStr:String = po.color;
+				if (colorStr.startsWith("#"))
+					colorStr = colorStr.substring(1);
+				var colorInt:Null<Int> = Std.parseInt("0x" + colorStr);
+				if (colorInt != null) {
+					var r:Int = (colorInt >> 16) & 0xFF;
+					var g:Int = (colorInt >> 8) & 0xFF;
+					var b:Int = colorInt & 0xFF;
+					obj.color = [r, g, b];
+				}
+			}
+
+			// Blend mode
+			obj.blend = po.blend != null ? po.blend : null;
+
+			// Beat dance: Psych uses "danceEvery" float
+			if (po.danceEvery != null && po.danceEvery > 0) {
+				obj.dances = true;
+			}
+
+			// Animations: Psych format has "anim", "name", "fps", "loop", "indices", "offsets"
+			if (po.animations != null) {
+				var psychAnims:Array<Dynamic> = cast po.animations;
+				for (pa in psychAnims) {
+					var anim:CharacterAnimation = {
+						name: pa.anim != null ? pa.anim : "",
+						animation_name: pa.name != null ? pa.name : "",
+						fps: pa.fps != null ? pa.fps : 24,
+						looped: pa.loop != null ? pa.loop : false,
+						indices: pa.indices != null ? cast pa.indices : null
+					};
+					obj.animations.push(anim);
+				}
+			}
+
+			// First animation to play
+			obj.start_Animation = po.firstAnimation != null ? po.firstAnimation : "";
+
+			// Layer: Psych objects after character placeholders are foreground
+			obj.layer = null;
+
+			objects.push(obj);
+		}
+
+		// Determine layer placement for objects based on character placeholder order
+		// Psych renders objects in array order, with gf/dad/bf placeholders defining render breaks
+		// We need to place objects before "gf" as BG, between gf and dad as infrontofgf, after bf as fg
+		var charOrder:Array<String> = [];
+		for (po in psychObjects) {
+			var pType:String = po.type != null ? po.type : "";
+			if (pType == "gf" || pType == "gfGroup") charOrder.push("gf");
+			else if (pType == "dad" || pType == "dadGroup") charOrder.push("dad");
+			else if (pType == "boyfriend" || pType == "boyfriendGroup") charOrder.push("bf");
+		}
+
+		// Simple heuristic: if bf comes after gf, objects before gf are BG, after bf are FG
+		var gfIdx:Int = charOrder.indexOf("gf");
+		var bfIdx:Int = charOrder.indexOf("bf");
+		if (gfIdx >= 0 && bfIdx > gfIdx && objects.length > 0) {
+			// Objects rendered after the last character placeholder are foreground
+			var lastCharIdx:Int = -1;
+			var spriteIdx:Int = 0;
+			for (po in psychObjects) {
+				var pType:String = po.type != null ? po.type : "";
+				if (pType == "gf" || pType == "gfGroup" || pType == "dad" || pType == "dadGroup"
+					|| pType == "boyfriend" || pType == "boyfriendGroup") {
+					lastCharIdx = spriteIdx;
+				} else {
+					if (lastCharIdx >= 0 && spriteIdx > lastCharIdx) {
+						// This sprite is after the last character → foreground
+						var objIdx:Int = spriteIdx - (spriteIdx - lastCharIdx - 1) - 1;
+						// Count actual sprite objects before this character
+					}
+				}
+				spriteIdx++;
+			}
+		}
+
+		// Background color
+		var bgColor:Null<String> = json.backgroundColor != null ? json.backgroundColor : "#000000";
+
+		return {
+			character_Positions: charPositions,
+			character_Scrolls: [1, 1, 0.95],
+			characterZIndices: [0, 0, 0],
+			character_Scales: (cast [null, null, null] : Array<Null<Float>>),
+			camera_Zoom: json.defaultZoom != null ? json.defaultZoom : 0.9,
+			camera_Offsets: cameraOffsets,
+			objects: objects,
+			scriptName: null,
+			backgroundColor: bgColor,
+			imageDirectory: json.directory != null && json.directory != "" ? json.directory : null,
+			useAbsolutePositions: false,
+			rtxData: null
+		};
+	}
 
 	public function updateStage(?newStage:String) {
 	if (newStage != null)
@@ -81,7 +293,15 @@ class StageGroup extends FlxGroup {
 		var rawXml:String = #if sys (sys.FileSystem.exists(stageXmlPath) ? sys.io.File.getContent(stageXmlPath) : Assets.getText(stageXmlPath)) #else Assets.getText(stageXmlPath) #end;
 		stageData = utilities.PorteadorXml.parseCodenameStage(rawXml, stage);
 	} else if (stage != "" && Assets.exists(stageJsonPath)) {
-		stageData = cast Json.parse(Assets.getText(stageJsonPath).trim());
+		var rawJson:String = Assets.getText(stageJsonPath).trim();
+		var parsedJson:Dynamic = Json.parse(rawJson);
+
+		// Detect Psych Engine format and convert
+		if (isPsychStage(parsedJson)) {
+			stageData = parsePsychStage(parsedJson);
+		} else {
+			stageData = cast parsedJson;
+		}
 	} else {
 		if (stage == "") {
 			stageData = {
@@ -761,7 +981,7 @@ typedef StageData = {
 	var character_Positions:Array<Array<Float>>;
 	var character_Scrolls:Array<Float>;
 	var characterZIndices:Array<Int>;
-	var character_Scales:Array<Float>;
+	var character_Scales:Array<Null<Float>>;
 	var camera_Zoom:Float;
 	var camera_Offsets:Array<Array<Float>>;
 	var objects:Array<StageObject>;

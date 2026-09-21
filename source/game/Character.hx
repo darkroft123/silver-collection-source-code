@@ -1,7 +1,7 @@
 package game;
 
 import toolbox.CharacterCreator;
-import flxanimate.frames.FlxAnimateFrames;
+import flxanimate.FlxAnimateFrames;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.FlxG;
 import flixel.FlxSprite;
@@ -36,6 +36,12 @@ class Character extends ReflectedSprite {
 	public var curCharacter:String = 'bf';
 
 	public var holdTimer:Float = 0;
+	public var isHoldingNote:Bool = false;
+
+	public var lastAnimContext:String = "none";
+	public var lastHit:Float = Math.NEGATIVE_INFINITY;
+	public var holdTime:Float = 4;
+	public var __lockAnimThisFrame:Bool = false;
 
 	public var animationNotes:Array<Dynamic> = [];
 
@@ -316,11 +322,11 @@ class Character extends ReflectedSprite {
 			return;
 		}
 		if (atlasMode && atlas != null && visible) {
-			// thanks cne for this shits lol
 			atlas.cameras = cameras;
-			atlas.scrollFactor = scrollFactor;
-			atlas.scale = scale;
-			atlas.offset = offset;
+			atlas.scrollFactor.set(scrollFactor.x, scrollFactor.y);
+			atlas.scale.set(scale.x, scale.y);
+			atlas.offset.set(offset.x, offset.y);
+			atlas.origin.set(origin.x, origin.y);
 			atlas.x = x;
 			atlas.y = y;
 			atlas.angle = angle;
@@ -441,6 +447,8 @@ class Character extends ReflectedSprite {
 			for (selected_animation in config.animations)
 			{
 				var hasIndices = selected_animation.indices != null && selected_animation.indices.length > 0;
+				var isSingAnim = selected_animation.name.startsWith('sing');
+				var shouldLoop = selected_animation.looped || isSingAnim;
 
 				if (!atlasMode)
 				{
@@ -452,7 +460,7 @@ class Character extends ReflectedSprite {
 							selected_animation.indices,
 							"",
 							selected_animation.fps,
-							selected_animation.looped
+							shouldLoop
 						);
 					}
 					else
@@ -461,7 +469,7 @@ class Character extends ReflectedSprite {
 							selected_animation.name,
 							selected_animation.animation_name,
 							selected_animation.fps,
-							selected_animation.looped
+							shouldLoop
 						);
 					}
 				}
@@ -474,7 +482,7 @@ class Character extends ReflectedSprite {
 							selected_animation.animation_name,
 							selected_animation.indices,
 							selected_animation.fps,
-							selected_animation.looped
+							shouldLoop
 						);
 					}
 					else
@@ -483,7 +491,7 @@ class Character extends ReflectedSprite {
 							selected_animation.name,
 							selected_animation.animation_name,
 							selected_animation.fps,
-							selected_animation.looped
+							shouldLoop
 						);
 					}
 				}
@@ -533,8 +541,11 @@ class Character extends ReflectedSprite {
 			else if (isBF)
 				swapLeftAndRightSingPlayer = false;
 
-			if (config.singDuration != null)
+		if (config.singDuration != null)
+			{
 				singDuration = config.singDuration;
+				holdTime = config.singDuration;
+			}
 		}
 		else
 		{
@@ -641,6 +652,25 @@ class Character extends ReflectedSprite {
 		animation.addByPrefix(animName, animPrefix, 24, false);
 	}
 
+	public function tryDance() {
+		#if HSCRIPT_ALLOWED
+		script?.call("onTryDance", []);
+		#end
+
+		if (lastAnimContext == "sing" || lastAnimContext == "miss") {
+			if (lastHit + (Conductor.stepCrochet * holdTime) < Conductor.songPosition)
+				dance();
+		} else if (lastAnimContext == "dance") {
+			dance();
+		} else if (lastAnimContext == "lock") {
+			if (curAnimName() == null)
+				dance();
+		} else {
+			if (curAnimName() == null || curAnimFinished())
+				dance();
+		}
+	}
+
 	public inline function updateHoldTimer(animName:String, elapsed:Float):Void
 	{
 		if (animName != null && animName.startsWith('sing'))
@@ -673,16 +703,10 @@ class Character extends ReflectedSprite {
 			dance('');
 		}
 
-		if (!isPlayer || forceAutoDance)
-		{
-			updateHoldTimer(animName, elapsed);
+		if (!__lockAnimThisFrame && lastAnimContext != "dance")
+			tryDance();
 
-			if (holdTimer >= Conductor.stepCrochet * singDuration * 0.001)
-			{
-				dance(mostRecentAlt);
-				holdTimer = 0;
-			}
-		}
+		__lockAnimThisFrame = false;
 
 		if (animName == 'hairFall' && animFinished)
 			playAnim('danceRight');
@@ -736,7 +760,7 @@ class Character extends ReflectedSprite {
 	public inline function curAnimLooped():Bool {
 		@:privateAccess
 		return (!atlasMode && animation.curAnim != null && animation.curAnim.looped)
-			|| (atlasMode && atlas.anim.loopType == flxanimate.data.AnimationData.Loop.Loop);
+			|| (atlasMode && atlas.anim.loopType == 0);
 	}
 
 	public inline function curAnimFinished():Bool {
@@ -938,6 +962,20 @@ public function playAnim(AnimName:String, Force:Bool = false, Reversed:Bool = fa
 		}
 		lastHitStrumTime = justHitStrumTime;
 
+		if (finalAnim.contains("sing") || finalAnim.startsWith("sing")) {
+			lastAnimContext = "sing";
+			lastHit = Conductor.songPosition;
+		}
+		else if (finalAnim.contains("miss")) {
+			lastAnimContext = "miss";
+			lastHit = Conductor.songPosition;
+		}
+		else if (finalAnim == "idle" || finalAnim.startsWith("danceLeft") || finalAnim.startsWith("danceRight")) {
+			lastAnimContext = "dance";
+		}
+		else {
+			lastAnimContext = "lock";
+		}
 
 	if (atlasMode && atlas != null)
 		atlas.anim.play(finalAnim, Force, Reversed, Frame);
@@ -969,7 +1007,7 @@ public function addOffset(name:String, x:Float = 0, y:Float = 0)
 
 override function set_flipX(Value:Bool):Bool
 {
-	if (flipX != Value)
+	if (flipX != Value && !_drawingFlipped)
 	{
 		drawFlipped = !drawFlipped;
 		var curAnim = curAnimName();
@@ -1046,8 +1084,11 @@ class ReflectedSprite extends FlxSprite
 			super.draw();
 	}
 
+	private var _drawingFlipped:Bool = false;
+
 	private function drawFlippedSprite():Void
 	{
+		_drawingFlipped = true;
 		flipX = !flipX;
 		scale.x = -scale.x;
 
@@ -1055,6 +1096,7 @@ class ReflectedSprite extends FlxSprite
 
 		flipX = !flipX;
 		scale.x = -scale.x;
+		_drawingFlipped = false;
 	}
 
 	private function drawReflectionSprite():Void

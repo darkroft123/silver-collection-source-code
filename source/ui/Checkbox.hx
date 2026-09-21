@@ -77,6 +77,12 @@ class Checkbox extends FlxSprite
             y = spriteTracker.y + (spriteTracker.height - height) / 2 + manualOffsetY;
         }
 
+        if (FlxG.mouse.justPressed && visible && overlapsPoint(FlxG.mouse.getScreenPosition()))
+        {
+            checked = !checked;
+            FlxG.sound.play(Paths.sound("scrollMenu"), 0.5);
+        }
+
         if (checked && (animation.curAnim == null || animation.curAnim.name != "checkOn"))
             animation.play("checkOn", true);
         else if (!checked && (animation.curAnim == null || animation.curAnim.name != "checkOff"))

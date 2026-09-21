@@ -5,6 +5,7 @@
   "barColor": [81, 201, 219],
   "offsetsFlipWhenEnemy": true,
   "offsetsFlipWhenPlayer": false,
+  "extraSheets": ["BFCheer"],
   "animations": [
     {
       "name": "idle",
@@ -38,31 +39,37 @@
     },
     {
       "name": "singLEFTmiss",
-      "animation_name": "BF NOTE LEFT MISS0",
+      "animation_name": "BF NOTE LEFT MISS",
       "fps": 24,
       "looped": false
     },
     {
       "name": "singDOWNmiss",
-      "animation_name": "BF NOTE DOWN MISS0",
+      "animation_name": "BF NOTE DOWN MISS",
       "fps": 24,
       "looped": false
     },
     {
       "name": "singUPmiss",
-      "animation_name": "BF NOTE UP MISS0",
+      "animation_name": "BF NOTE UP MISS",
       "fps": 24,
       "looped": false
     },
     {
       "name": "singRIGHTmiss",
-      "animation_name": "BF NOTE RIGHT MISS0",
+      "animation_name": "BF NOTE RIGHT MISS",
       "fps": 24,
       "looped": false
     },
     {
       "name": "hey",
       "animation_name": "BF HEY",
+      "fps": 24,
+      "looped": false
+    },
+    {
+      "name": "cheer",
+      "animation_name": "Cheer",
       "fps": 24,
       "looped": false
     },

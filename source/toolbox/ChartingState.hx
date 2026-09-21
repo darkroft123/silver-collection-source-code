@@ -100,20 +100,13 @@ class ChartingState extends MusicBeatState {
 	var curRenderedNotes:FlxTypedGroup<Note>;
 	var curRenderedIds:FlxTypedGroup<FlxSprite>;
 	var curRenderedEvents:FlxTypedGroup<EventSprite>;
+	var strumlineReceptors:FlxTypedGroup<FlxSprite>;
 
 	var gridBG:FlxSprite;
 	var gridBGNext:FlxSprite;
 	var _song:SongData;
 
-	var strumlineReceptors:FlxTypedGroup<FlxSprite>;
-	var strumlineIndexStepper:FlxUINumericStepper;
-	var strumlineCharDropDown:FlxScrollableDropDownMenu;
-	var strumlinePosXStepper:FlxUINumericStepper;
-	var strumlineKeysStepper:FlxUINumericStepper;
-	var strumlineScaleStepper:FlxUINumericStepper;
-	var strumlineSpacingStepper:FlxUINumericStepper;
-	var strumlineTypeStepper:FlxUINumericStepper;
-	var strumlineTypeDescLabel:FlxText;
+
 
 	var difficulty:String = 'normal';
 
@@ -271,9 +264,8 @@ class ChartingState extends MusicBeatState {
 
 	override function create() {
 		GRID_SIZE = GRID_SIZE_DEFAULT;
-		var isWhitelistedDev:Bool = utilities.DevList.isCurrentUserDev();
-		if (PlayState.SONG != null && !isWhitelistedDev && ui.BlockedSongComponent.authoritativeBlockedSongs.contains(PlayState.SONG.song.toLowerCase())) {
-			FlxG.switchState(new states.FreeplayState(states.GroupSelectState.groupID, states.GroupSelectState.groupSongs));
+		if (PlayState.SONG != null && ui.BlockedSongComponent.authoritativeBlockedSongs.contains(PlayState.SONG.song.toLowerCase())) {
+			FlxG.switchState(() -> new states.FreeplayState());
 			return;
 		}
 
@@ -489,8 +481,7 @@ class ChartingState extends MusicBeatState {
 			{name: "Art", label: 'Art'},
 			{name: "Chart", label: 'Chart'},
 			{name: "Events", label: "Events"},
-			{name: "Song", label: 'Song'},
-			{name: "Strumlines", label: 'Strumlines'}
+			{name: "Song", label: 'Song'}
 		];
 
 		for (event in CoolUtil.coolTextFile(Paths.txt("eventList"))) {
@@ -516,7 +507,6 @@ class ChartingState extends MusicBeatState {
 		addSectionUI();
 		addNoteUI();
 		addEventUI();
-		addStrumlinesUI();
 		updateHeads();
 		updateGrid();
 
@@ -983,266 +973,6 @@ class ChartingState extends MusicBeatState {
 		UI_box.scrollFactor.set();
 	}
 
-	function addStrumlinesUI():Void {
-		var tab_group_strumlines = new FlxUI(null, UI_box);
-		tab_group_strumlines.name = "Strumlines";
-
-		var titleTxt = new FlxText(10, 10, 200, "Strumline Configuration", 10);
-		titleTxt.setFormat(Paths.font("vcr.ttf"), 10, FlxColor.WHITE, LEFT, OUTLINE, FlxColor.BLACK);
-
-		var strumlineIdxLabel = new FlxText(10, 32, 100, "Strumline #:", 9);
-		strumlineIndexStepper = new FlxUINumericStepper(10, 47, 1, 0, 0, 10, 0);
-		strumlineIndexStepper.name = "strumline_index_stepper";
-
-		var charLabel = new FlxText(10, 75, 100, "Character:", 9);
-		strumlineCharDropDown = new FlxScrollableDropDownMenu(10, 90, FlxScrollableDropDownMenu.makeStrIdLabelArray(arrayCharacters, true), function(character:String) {
-			var idx:Int = Std.parseInt(character);
-			if (idx >= 0 && idx < arrayCharacters.length) {
-				strumlineCharDropDown.selectedLabel = arrayCharacters[idx];
-				saveCurrentStrumlineConfig();
-			}
-		});
-		strumlineCharDropDown.selectedLabel = "bf";
-		blockPressWhileScrolling.push(strumlineCharDropDown);
-
-		var hudPosLabel = new FlxText(10, 120, 100, "HUD Pos X:", 9);
-		strumlinePosXStepper = new FlxUINumericStepper(10, 135, 0.05, 0.25, 0, 1, 2);
-		strumlinePosXStepper.name = "strumline_pos_stepper";
-
-		var keysLabel = new FlxText(120, 120, 100, "Keys:", 9);
-		strumlineKeysStepper = new FlxUINumericStepper(120, 135, 1, 4, 1, 18, 0);
-		strumlineKeysStepper.name = "strumline_keys_stepper";
-
-		var scaleLabel = new FlxText(10, 160, 100, "Scale (Z-depth):", 9);
-		strumlineScaleStepper = new FlxUINumericStepper(10, 175, 0.05, 1.0, 0.1, 3.0, 2);
-		strumlineScaleStepper.name = "strumline_scale_stepper";
-
-		var spacingLabel = new FlxText(120, 160, 100, "Spacing:", 9);
-		strumlineSpacingStepper = new FlxUINumericStepper(120, 175, 0.05, 1.0, 0.1, 3.0, 2);
-		strumlineSpacingStepper.name = "strumline_spacing_stepper";
-
-		var typeLabel = new FlxText(170, 75, 60, "Type:", 9);
-		strumlineTypeStepper = new FlxUINumericStepper(170, 90, 1, 0, 0, 10, 0);
-		strumlineTypeStepper.name = "strumline_type_stepper";
-
-		strumlineTypeDescLabel = new FlxText(170, 112, 110, "0: Opponent", 8);
-		strumlineTypeDescLabel.color = FlxColor.YELLOW;
-
-		var saveStrumBtn = new FlxButton(10, 210, "Save Strumline", function() {
-			saveCurrentStrumlineConfig();
-		});
-
-		var addStrumBtn = new FlxButton(10, 245, "Add Strumline", function() {
-			addNewStrumline();
-		});
-
-		var delStrumBtn = new FlxButton(95, 245, "Del Strumline", function() {
-			deleteCurrentStrumline();
-		});
-
-		tab_group_strumlines.add(titleTxt);
-		tab_group_strumlines.add(strumlineIdxLabel);
-		tab_group_strumlines.add(strumlineIndexStepper);
-		tab_group_strumlines.add(charLabel);
-		tab_group_strumlines.add(strumlineCharDropDown);
-		tab_group_strumlines.add(typeLabel);
-		tab_group_strumlines.add(strumlineTypeStepper);
-		tab_group_strumlines.add(strumlineTypeDescLabel);
-		tab_group_strumlines.add(hudPosLabel);
-		tab_group_strumlines.add(strumlinePosXStepper);
-		tab_group_strumlines.add(keysLabel);
-		tab_group_strumlines.add(strumlineKeysStepper);
-		tab_group_strumlines.add(scaleLabel);
-		tab_group_strumlines.add(strumlineScaleStepper);
-		tab_group_strumlines.add(spacingLabel);
-		tab_group_strumlines.add(strumlineSpacingStepper);
-		tab_group_strumlines.add(saveStrumBtn);
-		tab_group_strumlines.add(addStrumBtn);
-		tab_group_strumlines.add(delStrumBtn);
-
-		UI_box.addGroup(tab_group_strumlines);
-		UI_box.scrollFactor.set();
-
-		if (_song != null) {
-			if (_song.strumLines != null && _song.strumLines.length > 0) {
-				strumlineIndexStepper.max = Math.max(0, _song.strumLines.length - 1);
-				loadStrumlineConfig(0);
-			} else {
-				var p1Char:String = (_song.player1 != null && _song.player1 != "") ? _song.player1 : "bf";
-				var p2Char:String = (_song.player2 != null && _song.player2 != "") ? _song.player2 : "dad";
-				var p1Keys:Int = (_song.playerKeyCount != null && _song.playerKeyCount > 0) ? _song.playerKeyCount : ((_song.keyCount != null && _song.keyCount > 0) ? _song.keyCount : (_song.mania != null ? _song.mania + 1 : 4));
-				var p2Keys:Int = (_song.keyCount != null && _song.keyCount > 0) ? _song.keyCount : (_song.mania != null ? _song.mania + 1 : 4);
-				_song.strumLines = [
-					{
-						characters: [p2Char],
-						type: 0,
-						keyCount: p2Keys,
-						position: 0.25
-					},
-					{
-						characters: [p1Char],
-						type: 1,
-						keyCount: p1Keys,
-						position: 0.75
-					}
-				];
-				strumlineIndexStepper.max = 1;
-				loadStrumlineConfig(0);
-			}
-		}
-	}
-
-	function updateStrumlineTypeDesc():Void {
-		if (strumlineTypeDescLabel == null || strumlineTypeStepper == null) return;
-		var val:Int = Std.int(strumlineTypeStepper.value);
-		switch (val) {
-			case 0:
-				strumlineTypeDescLabel.text = "0: Opponent";
-			case 1:
-				strumlineTypeDescLabel.text = "1: Player (BF)";
-			case 2:
-				strumlineTypeDescLabel.text = "2: GF (CPU)";
-			default:
-				strumlineTypeDescLabel.text = '$val: Extra (CPU)';
-		}
-	}
-
-	function loadStrumlineConfig(index:Int):Void {
-		if (_song == null) return;
-		if (_song.strumLines == null) _song.strumLines = [];
-		if (index >= 0 && index < _song.strumLines.length) {
-			var st = _song.strumLines[index];
-			var chars:Array<Dynamic> = st.characters != null ? cast st.characters : [];
-			var cName:String = (chars.length > 0 && chars[0] != null && StringTools.trim(Std.string(chars[0])) != "") ? StringTools.trim(Std.string(chars[0])) : (index == 1 ? "bf" : "dad");
-			if (strumlineCharDropDown != null) strumlineCharDropDown.selectedLabel = cName;
-			strumlinePosXStepper.value = st.position != null ? Std.parseFloat(Std.string(st.position)) : 0.25;
-			strumlineKeysStepper.value = st.keyCount != null ? Std.int(st.keyCount) : 4;
-			strumlineScaleStepper.value = (st.scale != null) ? Std.parseFloat(Std.string(st.scale)) : ((st.strumScale != null) ? Std.parseFloat(Std.string(st.strumScale)) : 1.0);
-			strumlineSpacingStepper.value = (st.strumSpacing != null) ? Std.parseFloat(Std.string(st.strumSpacing)) : 1.0;
-			strumlineTypeStepper.value = (st.type != null) ? Std.int(st.type) : (index == 1 ? 1 : 0);
-			updateStrumlineTypeDesc();
-		}
-	}
-
-	function saveCurrentStrumlineConfig():Void {
-		if (_song == null) return;
-		var idx = Std.int(strumlineIndexStepper.value);
-		if (_song.strumLines == null) _song.strumLines = [];
-		if (idx >= 0 && idx < _song.strumLines.length) {
-			var selChar:String = (strumlineCharDropDown != null && strumlineCharDropDown.selectedLabel != null) ? StringTools.trim(strumlineCharDropDown.selectedLabel) : "";
-			var charList:Array<String> = (selChar != "") ? [selChar] : [idx == 1 ? "bf" : "dad"];
-
-			_song.strumLines[idx].characters = charList;
-			_song.strumLines[idx].position = strumlinePosXStepper.value;
-			_song.strumLines[idx].keyCount = Std.int(strumlineKeysStepper.value);
-			_song.strumLines[idx].scale = strumlineScaleStepper.value;
-			_song.strumLines[idx].strumScale = strumlineScaleStepper.value;
-			_song.strumLines[idx].strumSpacing = strumlineSpacingStepper.value;
-			_song.strumLines[idx].type = Std.int(strumlineTypeStepper.value);
-
-			// Sync strumline key counts back to song-level key counts
-			if (_song.strumLines.length >= 2) {
-				for (st in _song.strumLines) {
-					if (st != null && st.type == 0) _song.keyCount = Std.int(st.keyCount);
-					if (st != null && st.type == 1) _song.playerKeyCount = Std.int(st.keyCount);
-				}
-			}
-
-			updateStrumlineTypeDesc();
-			cleanUpInvalidNotes();
-			refreshAll();
-		}
-	}
-
-	function cleanUpInvalidNotes():Void {
-		if (_song == null || _song.notes == null) return;
-
-		var totalNoteCols:Int = 0;
-		if (_song.strumLines != null && _song.strumLines.length > 0) {
-			for (st in _song.strumLines) {
-				var kCount:Int = (st != null && st.keyCount != null && st.keyCount > 0) ? Std.int(st.keyCount) : 4;
-				totalNoteCols += kCount;
-			}
-		} else {
-			var k2:Int = (_song.keyCount > 0) ? _song.keyCount : 4;
-			var k1:Int = (_song.playerKeyCount > 0) ? _song.playerKeyCount : 4;
-			totalNoteCols = k2 + k1;
-		}
-
-		for (sec in _song.notes) {
-			if (sec != null && sec.sectionNotes != null) {
-				var validNotes:Array<Dynamic> = [];
-				for (n in sec.sectionNotes) {
-					if (n != null && n.length > 1) {
-						var nData:Int = Std.int(n[1]);
-						if (nData >= 0 && nData < totalNoteCols) {
-							validNotes.push(n);
-						}
-					}
-				}
-				sec.sectionNotes = validNotes;
-			}
-		}
-	}
-
-	function addNewStrumline():Void {
-		if (_song == null) return;
-		if (_song.strumLines == null || _song.strumLines.length == 0) {
-			var p2Char:String = (_song.player2 != null && _song.player2 != "") ? _song.player2 : "dad";
-			var p1Char:String = (_song.player1 != null && _song.player1 != "") ? _song.player1 : "bf";
-			var p2Keys:Int = (_song.keyCount > 0) ? _song.keyCount : 4;
-			var p1Keys:Int = (_song.playerKeyCount > 0) ? _song.playerKeyCount : 4;
-
-			_song.strumLines = [
-				{characters: [p2Char], type: 0, keyCount: p2Keys, position: 0.25, scale: 1.0, strumScale: 1.0, strumSpacing: 1.0, notes: []},
-				{characters: [p1Char], type: 1, keyCount: p1Keys, position: 0.75, scale: 1.0, strumScale: 1.0, strumSpacing: 1.0, notes: []}
-			];
-		}
-
-		var selectedKeys:Int = (strumlineKeysStepper != null && strumlineKeysStepper.value > 0) ? Std.int(strumlineKeysStepper.value) : 4;
-		var selectedPos:Float = (strumlinePosXStepper != null) ? strumlinePosXStepper.value : 0.5;
-		var selectedScale:Float = (strumlineScaleStepper != null) ? strumlineScaleStepper.value : 1.0;
-		var selectedSpacing:Float = (strumlineSpacingStepper != null) ? strumlineSpacingStepper.value : 1.0;
-		var selectedChar:String = (strumlineCharDropDown != null && strumlineCharDropDown.selectedLabel != null) ? strumlineCharDropDown.selectedLabel : "bf";
-
-		var newStrum:Dynamic = {
-			characters: [selectedChar],
-			type: 3,
-			keyCount: selectedKeys,
-			position: selectedPos,
-			scale: selectedScale,
-			strumScale: selectedScale,
-			strumSpacing: selectedSpacing,
-			notes: []
-		};
-		_song.strumLines.push(newStrum);
-		strumlineIndexStepper.max = _song.strumLines.length - 1;
-		strumlineIndexStepper.value = _song.strumLines.length - 1;
-		loadStrumlineConfig(_song.strumLines.length - 1);
-		updateGrid();
-		updateHeads();
-	}
-
-	function deleteCurrentStrumline():Void {
-		if (_song == null) return;
-		var idx = Std.int(strumlineIndexStepper.value);
-		if (_song.strumLines != null && _song.strumLines.length > 0 && idx >= 0 && idx < _song.strumLines.length) {
-			_song.strumLines.splice(idx, 1);
-			strumlineIndexStepper.max = Math.max(0, _song.strumLines.length - 1);
-			var newIdx = Std.int(Math.min(idx, Math.max(0, _song.strumLines.length - 1)));
-			strumlineIndexStepper.value = newIdx;
-			if (_song.strumLines.length > 0) {
-				loadStrumlineConfig(newIdx);
-			} else {
-				if (strumlineCharDropDown != null) strumlineCharDropDown.selectedLabel = "bf";
-				strumlinePosXStepper.value = 0.5;
-				strumlineKeysStepper.value = 4;
-			}
-			cleanUpInvalidNotes();
-			updateGrid();
-			updateHeads();
-		}
-	}
 
 	var check_mustHitSection:FlxUICheckBox;
 	var check_changeBPM:FlxUICheckBox;
@@ -1822,10 +1552,6 @@ class ChartingState extends MusicBeatState {
 			FlxG.log.add(wname);
 
 			switch (wname) {
-				case 'strumline_index_stepper':
-					loadStrumlineConfig(Std.int(nums.value));
-				case 'strumline_pos_stepper', 'strumline_keys_stepper', 'strumline_scale_stepper', 'strumline_spacing_stepper', 'strumline_type_stepper':
-					saveCurrentStrumlineConfig();
 				case 'section_length':
 					_song.notes[curSection].lengthInSteps = Std.int(nums.value);
 					updateGrid();
@@ -2215,9 +1941,7 @@ class ChartingState extends MusicBeatState {
 			case "export_legacy":
 				exportPsych();
 			case "exit":
-				FlxG.sound.music.stop();
-				if (vocals != null) vocals.stop();
-				FlxG.switchState(() -> new toolbox.CharterSelectionState());
+				promptExit();
 
 			case "undo":
 				performUndo();
@@ -2478,6 +2202,27 @@ class ChartingState extends MusicBeatState {
 	override public function closeSubState():Void {
 		super.closeSubState();
 		onPlaytestSubStateClosed();
+	}
+
+	function promptExit():Void {
+		openSubState(new substates.CustomDialogSubstate(
+			"EXIT CHART EDITOR",
+			"Any unsaved changes will be lost!",
+			[
+				{
+					label: "YES",
+					callback: function() {
+						FlxG.sound.music.stop();
+						if (vocals != null) vocals.stop();
+						FlxG.switchState(() -> new toolbox.CharterSelectionState());
+					}
+				},
+				{
+					label: "NO",
+					callback: null
+				}
+			]
+		));
 	}
 
 	function onPlaytestSubStateClosed():Void {
@@ -3133,24 +2878,7 @@ class ChartingState extends MusicBeatState {
 			}
 
 			if (FlxG.keys.justPressed.ESCAPE) {
-				if (hasUnsavedChanges && !escConfirmActive) {
-					escConfirmActive = true;
-					autosaveText.text = "Unsaved changes! Press ESC again to exit";
-					autosaveText.color = FlxColor.RED;
-					new FlxTimer().start(2, function(_) {
-						escConfirmActive = false;
-						if (autosaveText.text == "Unsaved changes! Press ESC again to exit")
-							autosaveText.text = "";
-					});
-				} else if (hasUnsavedChanges && escConfirmActive) {
-					FlxG.sound.music.stop();
-					vocals.stop();
-					FlxG.switchState(() -> new toolbox.CharterSelectionState());
-				} else {
-					FlxG.sound.music.stop();
-					vocals.stop();
-					FlxG.switchState(() -> new toolbox.CharterSelectionState());
-				}
+				promptExit();
 			}
 
 			if (FlxG.keys.pressed.CONTROL && FlxG.mouse.pressed) {
@@ -5363,8 +5091,7 @@ class ChartingState extends MusicBeatState {
 	}
 
 	function loadJson(song:String, ?diff:String):Void {
-		var isWhitelistedDev:Bool = utilities.DevList.isCurrentUserDev();
-		if (!isWhitelistedDev && ui.BlockedSongComponent.authoritativeBlockedSongs.contains(song.toLowerCase())) {
+		if (ui.BlockedSongComponent.authoritativeBlockedSongs.contains(song.toLowerCase())) {
 			openSubState(new substates.BlockedAndErrorSubState(
 				"NICE TRY! " + song.toUpperCase() + " is currently blocked.",
 				"Leather Engine Anti-Bypass"

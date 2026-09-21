@@ -231,7 +231,7 @@
     },
     {
       "option": "freeplayMusic",
-      "value": false
+      "value": true
     },
     {
       "option": "disableDebugMenus",
@@ -343,7 +343,7 @@
     },
     {
       "option": "curMod",
-      "value": "Dark's Collection V3.5"
+      "value": "Silver Collection"
     },
     {
       "option": "optimizedModcharts",

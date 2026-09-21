@@ -10,14 +10,13 @@ class Highscore {
 	public static var songMisses:Map<String, Int> = new Map<String, Int>();
 	public static var songStars:Map<String, Int> = new Map<String, Int>();
 	public static var songBeats:Map<String, Bool> = new Map<String, Bool>();
-	public static var oneshotBeats:Map<String, Bool> = new Map<String, Bool>();
 
 	static function isUserMode():Bool {
-		return Options.isLogged();
+		return false;
 	}
 
 	static function getUserKey():String {
-		return Options.currentUser;
+		return "";
 	}
 
 	static function getOrCreateUserData(song:String):Dynamic {
@@ -91,37 +90,6 @@ class Highscore {
 			if (!songBeats.exists(key)) songBeats.set(key, false);
 		}
 		return songBeats.get(key);
-	}
-
-	public static function onBeatOneshot(oneshotId:String):Void {
-		if (PlayState.SONG.validScore && PlayState.oneshotMode) {
-			var key = 'oneshot_' + oneshotId.toLowerCase();
-			if (isUserMode()) {
-				saveUserProp(key, "oneshotBeaten", true);
-			} else {
-				oneshotBeats.set(key, true);
-				Options.setData(oneshotBeats, "oneshotBeats", "scores");
-			}
-		}
-	}
-
-	public static function isOneshotBeaten(oneshotId:String):Bool {
-		var key = 'oneshot_' + oneshotId.toLowerCase();
-		if (isUserMode())
-			return getUserProp(key, "oneshotBeaten", false);
-		if (!oneshotBeats.exists(key)) {
-			var saved:Bool = Options.getData("oneshotBeats", "scores") != null;
-			if (saved) {
-				var all:Map<String, Bool> = Options.getData("oneshotBeats", "scores");
-				if (all != null && all.exists(key))
-					oneshotBeats.set(key, all.get(key));
-				else
-					oneshotBeats.set(key, false);
-			} else {
-				oneshotBeats.set(key, false);
-			}
-		}
-		return oneshotBeats.get(key);
 	}
 
 	public static function resetSong(song:String, ?diff:String = "easy"):Void {

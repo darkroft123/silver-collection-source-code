@@ -38,7 +38,6 @@ class OptionsMenu extends MusicBeatState {
 			#if MODDING_ALLOWED
 			new PageOption("Mod Options", "Mod Options", "Change options for specific mods."),
 			#end
-			new GameStateOption("Login", states.LoginState, "Log into your account or access online features."),
 			new PageOption("Developer Options", "Developer Options", "Change options for developing mods.")
 		],
 		"Gameplay" => [
@@ -270,17 +269,6 @@ class OptionsMenu extends MusicBeatState {
 		DiscordClient.changePresence("Options Menu", null);
 		#end
 
-		if (utilities.GameJoltUtil.loggedIn) {
-			if (pages.exists("Categories") && pages["Categories"] != null) {
-				pages["Categories"].insert(pages["Categories"].length - 1, new GameStateOption("Multiplayer", online.MultiplayerLobbyState, "Play with others online."));
-			}
-		}
-
-		if (utilities.DevList.isCurrentUserDev()) {
-			if (pages.exists("Developer Options") && pages["Developer Options"] != null) {
-				pages["Developer Options"].push(new DevWatermarkBoolOption("Dev Watermark", "showDevWatermark", "Toggle the developer watermark display."));
-			}
-		}
 
 		addModOptions();
 		greyscale = new GreyscaleEffect();
@@ -313,7 +301,7 @@ class OptionsMenu extends MusicBeatState {
 		categoryText = new FlxText(0, 20, FlxG.width, categoryTextString);
 
 		categoryText.setFormat(
-			Paths.font("Ethnocentric-Regular.otf"), 
+			Paths.font("vcr.ttf"), 
 			48,                  
 			FlxColor.WHITE,    
 			CENTER              

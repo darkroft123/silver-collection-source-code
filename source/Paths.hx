@@ -1,7 +1,7 @@
 package;
 
 import sys.FileSystem;
-import flxanimate.frames.FlxAnimateFrames;
+import flxanimate.FlxAnimateFrames;
 import lime.utils.Assets;
 import flixel.FlxG;
 import flixel.graphics.frames.FlxAtlasFrames;
@@ -10,6 +10,7 @@ import openfl.utils.AssetType;
 import openfl.utils.Assets as OpenFlAssets;
 import openfl.display.BitmapData;
 import haxe.Json;
+import haxe.io.Path;
 using StringTools;
 
 /**
@@ -18,6 +19,12 @@ using StringTools;
 class Paths {
 	public static var currentLevel:String = "preload";
 
+	// Encrypted extension mapping
+	static var ENC_MAP:Map<String, String> = [
+		"png" => "epng",
+		"ogg" => "eogg",
+		"xml" => "exml"
+	];
 
 	static public function setCurrentLevel(name:String)
 	{
@@ -32,16 +39,54 @@ class Paths {
 		if (currentLevel != null) {
 			var levelPath = getLibraryPathForce(file, currentLevel);
 
-			if (OpenFlAssets.exists(levelPath, type))
-				return levelPath;
+			if (existsOrEncrypted(levelPath, type))
+				return resolveEncrypted(levelPath);
 
 			levelPath = getLibraryPathForce(file, "shared");
 
-			if (OpenFlAssets.exists(levelPath, type))
-				return levelPath;
+			if (existsOrEncrypted(levelPath, type))
+				return resolveEncrypted(levelPath);
 		}
 
-		return getPreloadPath(file);
+		return resolveEncrypted(getPreloadPath(file));
+	}
+
+	/**
+	 * Checks if a file exists as-is or in its encrypted form (.e{ext}).
+	 */
+	static function existsOrEncrypted(path:String, ?type:AssetType):Bool {
+		if (OpenFlAssets.exists(path, type)) return true;
+
+		// Check encrypted version
+		var ext:String = Path.extension(path).toLowerCase();
+		var encExt:String = ENC_MAP.get(ext);
+		if (encExt == null) return false;
+
+		var encPath:String = Path.join([Path.directory(path), Path.withoutExtension(path) + "." + encExt]);
+
+		// Check filesystem directly (faster than OpenFlAssets for encrypted files)
+		if (sys.FileSystem.exists(encPath)) return true;
+
+		// Also check via OpenFlAssets with library prefix
+		if (OpenFlAssets.exists(encPath, type)) return true;
+
+		return false;
+	}
+
+	/**
+	 * Returns the original path if it exists, or the encrypted path if only encrypted exists.
+	 */
+	static function resolveEncrypted(path:String):String {
+		if (OpenFlAssets.exists(path)) return path;
+
+		var ext:String = Path.extension(path).toLowerCase();
+		var encExt:String = ENC_MAP.get(ext);
+		if (encExt == null) return path;
+
+		var encPath:String = Path.join([Path.directory(path), Path.withoutExtension(path) + "." + encExt]);
+		if (sys.FileSystem.exists(encPath) || OpenFlAssets.exists(encPath)) return encPath;
+
+		return path;
 	}
 
 	static public function getLibraryPath(file:String, library = "preload"):String

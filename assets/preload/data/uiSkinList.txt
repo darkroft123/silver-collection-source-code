@@ -1,14 +1,1 @@
 default
-vanilla
-circles
-diamonds
-bars
-lines
-scalable cel
-Resort
-Corrupted
-Corrupted Glitched
-voiid
-Bsides
-Redemption
-mvp

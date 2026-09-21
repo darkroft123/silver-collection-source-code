@@ -3,7 +3,7 @@ package game;
 import flixel.util.FlxSignal.FlxTypedSignal;
 import flxanimate.FlxAnimate;
 import flxanimate.FlxAnimate.Settings;
-import flxanimate.frames.FlxAnimateFrames;
+import flxanimate.FlxAnimateFrames;
 import openfl.display.BitmapData;
 import openfl.utils.Assets;
 
@@ -133,11 +133,11 @@ class FlxAtlasSprite extends FlxAnimate {
 			return;
 		}
 
-		anim.callback = function(_, frame:Int) {
+		anim.callback = function(animName:String, frameNumber:Int, frameIdx:Int) {
 			var offset = loop ? 0 : -1;
 
 			var frameLabel = anim.getFrameLabel(id);
-			if (frame == (frameLabel.duration + offset) + frameLabel.index) {
+			if (frameLabel != null && frameIdx == (frameLabel.duration + offset) + frameLabel.index) {
 				if (loop) {
 					playAnimation(id, true, false, true);
 				} else {

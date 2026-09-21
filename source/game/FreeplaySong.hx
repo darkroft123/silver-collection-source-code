@@ -9,6 +9,7 @@ typedef FreeplaySong = {
     var week:Int;
 
     @:optional var isBlocked:Null<Bool>;
+    @:optional var bg:Dynamic;
 
     @:optional var colorBG:Float;
     @:optional var bgs:Array<String>;

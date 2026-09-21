@@ -1,0 +1,38 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="MattDance.png">
+	<!-- Created with Adobe Animate version 24.0.0.305 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="mattdance_gif0000" x="0" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0001" x="805" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0002" x="1610" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0003" x="2415" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0004" x="3220" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0005" x="3220" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0006" x="4025" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0007" x="4830" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0008" x="5635" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0009" x="6440" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0010" x="6440" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0011" x="7245" y="0" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0012" x="0" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0013" x="805" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0014" x="1610" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0015" x="2415" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0016" x="2415" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0017" x="3220" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0018" x="4025" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0019" x="4830" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0020" x="5635" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0021" x="6440" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0022" x="7245" y="805" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0023" x="0" y="1610" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0024" x="805" y="1610" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0025" x="1610" y="1610" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0026" x="1610" y="1610" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0027" x="1610" y="1610" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0028" x="2415" y="1610" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0029" x="3220" y="1610" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0030" x="4025" y="1610" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0031" x="4830" y="1610" width="800" height="800"/>
+	<SubTexture name="mattdance_gif0032" x="5635" y="1610" width="800" height="800"/>
+</TextureAtlas>

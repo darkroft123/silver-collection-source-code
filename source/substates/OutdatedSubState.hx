@@ -37,7 +37,7 @@ class OutdatedSubState extends MusicBeatState {
 		super.update(elapsed);
 
 		if (controls.ACCEPT) {
-			FlxG.openURL("https://github.com/darkroft123/LeatherEngine-Extended-Support#");
+			FlxG.openURL("https://github.com/darkroft123/silver-collection-source-code");
 		}
 
 		if (controls.BACK) {

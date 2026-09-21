@@ -69,11 +69,7 @@ class ImportHighscoresSubstate extends ConfirmSubstate
 			+ "- Click YES to open your file explorer.\n"
 			+ "- Find and select your old '.sol' save file.\n"
 			+ "- The game will automatically read and import those scores.\n\n"
-			+ "GAMEJOLT ONLINE SYNC:\n"
-			+ "- Imported scores are saved LOCALLY only.\n"
-			+ "- To push your imported highscore to your GameJolt account,\n"
-			+ "  you MUST PLAY and complete the song once. The engine will\n"
-			+ "  automatically detect and upload your highest local score.\n\n"
+			+ "Imported scores are saved LOCALLY.\n\n"
 			+ "Are you sure you want to proceed?";
 
 		var infoText = new FlxText(0, FlxG.height * 0.25 + 70, FlxG.width * 0.9, desc);

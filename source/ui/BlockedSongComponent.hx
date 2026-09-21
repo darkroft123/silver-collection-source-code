@@ -6,7 +6,6 @@ import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import game.FreeplaySong;
 import utilities.Options;
-import utilities.DevList;
 import flixel.FlxG;
 
 class BlockedSongComponent extends FlxTypedSpriteGroup<FlxSprite>
@@ -56,7 +55,6 @@ class BlockedSongComponent extends FlxTypedSpriteGroup<FlxSprite>
     public static function checkBlockedStatus(song:FreeplaySong):Bool
     {
         if (song == null) return false;
-        if (utilities.DevList.isCurrentUserDev()) return false;
 
         var isBlockedByJson:Bool = (Reflect.field(song, "isBlocked") == true);
         return isBlockedByJson || authoritativeBlockedSongs.contains(song.name.toLowerCase());

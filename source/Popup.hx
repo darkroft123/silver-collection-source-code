@@ -1,21 +1,15 @@
 package;
 
 import flixel.FlxObject;
-import states.AwardsState.AwardManager;
 import flixel.FlxSprite;
 import openfl.display.BitmapData;
 import openfl.display.Bitmap;
 import openfl.display.Sprite;
 import openfl.Lib;
-import openfl.display.FPS;
 import flixel.FlxG;
-import lime.app.Application;
-import openfl.events.Event;
-import openfl.system.System;
 import openfl.text.TextField;
 import openfl.text.TextFormat;
 import flixel.math.FlxMath;
-import states.AwardsState.Award;
 
 class Popup extends Sprite
 {
@@ -185,77 +179,6 @@ class ClickableMessagePopup extends Popup
     }
 }
 
-class AwardPopup extends Popup
-{
-    var titleText:TextField;
-    var nameText:TextField;
-    var descText:TextField;
-    var image:Bitmap;
-
-    public function new(time:Float, w:Int = 360, h:Int = 90, award:Award)
-    {
-        if (award == null)
-            award = {name: "Null Award lol", desc: "", saveData: ""};
-
-        super(time, w, h);
-
-        // Styling the card background
-        this.graphics.clear();
-        this.graphics.beginFill(0x0E0E16, 0.85); // glass dark bg
-        this.graphics.drawRoundRect(0, 0, w, h, 14, 14);
-        this.graphics.endFill();
-
-        // Glowing violet border
-        this.graphics.lineStyle(1.5, 0x8B5CF6, 0.5);
-        this.graphics.drawRoundRect(0, 0, w, h, 14, 14);
-
-        // Left accent bar
-        this.graphics.beginFill(0x8B5CF6, 0.9);
-        this.graphics.drawRoundRect(6, 12, 4, h - 24, 2, 2);
-        this.graphics.endFill();
-
-        // Image frame
-        this.graphics.lineStyle(1, 0xFFFFFF, 0.12);
-        this.graphics.drawRoundRect(20, 12, 66, 66, 8, 8);
-
-        titleText = Popup.createTextField("ACHIEVEMENT UNLOCKED", 10, w - 110, 16, 0xA78BFA, true);
-        titleText.x = 98;
-        titleText.y = 12;
-        addChild(titleText);
-
-        nameText = Popup.createTextField(award.name, 14, w - 110, 20, 0xFFFFFF, true);
-        nameText.x = 98;
-        nameText.y = 28;
-        addChild(nameText);
-
-        var description = award.desc == "" ? "Secret Achievement Unlocked!" : award.desc;
-        descText = Popup.createTextField(description, 11, w - 110, 36, 0x9CA3AF, false);
-        descText.x = 98;
-        descText.y = 48;
-        addChild(descText);
-
-        var imagePath = Paths.gpuBitmap("awards/" + AwardManager.getAwardImageName(award));
-        if (!lime.utils.Assets.exists(imagePath))
-            imagePath = Paths.gpuBitmap("awards/default");
-
-        try {
-            var spr = FlxG.bitmap.add(imagePath, false, null);
-            var spriteImage = new FlxSprite().loadGraphic(spr);
-            spriteImage.setGraphicSize(60, 60);
-            spriteImage.updateHitbox();
-
-            image = new Bitmap(spriteImage.updateFramePixels());
-            image.smoothing = true;
-            image.scaleX = spriteImage.scale.x;
-            image.scaleY = spriteImage.scale.y;
-            image.x = 23;
-            image.y = 15;
-            addChild(image);
-        } catch (e:Dynamic) {
-            trace("Error loading popup image: " + e);
-        }
-    }
-}
 
 class PopupManager extends Sprite
 {

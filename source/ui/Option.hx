@@ -256,7 +256,7 @@ class ChangeModOption extends FlxSpriteContainer {
 	public var optionName:String = "";
 	public var optionValue:String = "Template Mod";
 
-	public function new(_optionName:String = "", _optionValue:String = "Dark's Collection V3.5") {
+	public function new(_optionName:String = "", _optionValue:String = "Silver collection") {
 		super();
 		this.optionName = _optionName;
 		this.optionValue = _optionValue;
@@ -516,23 +516,5 @@ class RestartConfirmBoolOption extends BoolOption {
             Sys.exit(0);
             #end
         }, warningBody));
-    }
-}
-
-class DevWatermarkBoolOption extends BoolOption {
-    override public function new(optionName:String, optionValue:String, optionDescription:String = "", optionSaveKey:String = "main") {
-        super(optionName, optionValue, optionDescription, optionSaveKey);
-    }
-
-    override public function changeValue() {
-        super.changeValue();
-        if (optionChecked)
-        {
-            ui.DevWatermark.show(utilities.Options.currentUser);
-        }
-        else
-        {
-            ui.DevWatermark.hide();
-        }
     }
 }

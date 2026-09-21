@@ -24,7 +24,7 @@ class MusicBeatState extends #if MODCHARTING_TOOLS modcharting.ModchartMusicBeat
 	private var controls(get, never):Controls;
 
 	public static var windowNameSuffix(default, set):String = "";
-	public static var windowNamePrefix(default, set):String = "Dark's Collection V3.5";
+	public static var windowNamePrefix(default, set):String = "Silver Collection V4.0.0";
 
 	public static var fullscreenBind:String = "F11";
 
@@ -192,7 +192,7 @@ class MusicBeatState extends #if MODCHARTING_TOOLS modcharting.ModchartMusicBeat
 
 	@:noCompletion
 	inline static function set_windowNamePrefix(value:String):String {
-		windowNamePrefix = (value != null) ? value : "Dark's Collection V3.5";
+		windowNamePrefix = (value != null) ? value : "Silver Collection V4.0.0";
 		_refreshWindowName();
 		return value;
 	}

@@ -1,26 +1,24 @@
-1: Change Character~Character To Change (Dad, BF, GF)~Character Name (dad, bf, gf, pico, etc)
-2: Change Stage~Stage~Nothing
-3: Change Scroll Speed~Scroll Speed~Time To Change In Seconds (default is 0)
-4: Change Character Alpha~Character (BF, Dad, GF)~Alpha to change to. (default is 0.5)
-5: Change Keycount~Player 1 Keycount~Player 2 Keycount
-6: Change Ui Skin~Ui Skin~Nothing
-7: Change Camera Speed~Speed~Nothing
-8: Change Camera Zoom Speed~Speed~Nothing
-9: Change Camera Zoom Strength~intensity~Rate
-10: Play Character Animation~Character (Dad, BF, GF)~Animation to play
-11: Hey!~BF = Only BF, GF = Only GF, anything else = Both~Nothing
-12: Character Will Idle~Character (BF, Dad, GF)~"true" or "false"
-13: Set GF Speed~1 = Normal Speed (NOT A DECIMAL)~Nothing
-14: Set Camera Zoom~Game Camera Zoom (default is defaultCameraZoom)~Hud Camera Zoom (default is 1)
-15: Add Camera Zoom~Game Camera Add (default = 0.015)~Hud Camera Add (default = 0.03)
-16: Screen Shake~Camera Shake (duration, intensity)~Hud Shake (duration, intensity)
-17: Camera Flash~Color (example: 'red')~Duration
-18: Camera Fade~Color (example: 'red')~Duration
-19: Add Trail~Object Name (dad, boyfriend, girlfriend, etc)~Properties, formatted like: '10,3,0.4,0.05' (sprite count, frame delay, alpha, alpha diff)
-20: Remove Trail~Object Name (dad, boyfriend, girlfriend, etc)~Nothing
-21: 3D Shader~Character (BF, Dad, GF)~Properties formated like: '3,10,0.25' (speed, frequency, amplitude)
-22: No Shader~Character (BF, Dad, GF)~Nothing
-23: Init Shader~Id~Filename
-24: Set Camera Shader~Id~Camera (hud, game, or both)
-25: Remove Camera Shader~Id~Camera (hud, game, or both)
-26: Set Property~actor.property~value - ex: boyfriend.x, 300
+Change Character~Character To Change (Dad, BF, GF)~Character Name (dad, bf, gf, pico, etc)
+Change Stage~Stage~Nothing
+Change Scroll Speed~Scroll Speed~Time To Change In Seconds (default is 0)
+Change Character Alpha~Character (BF, Dad, GF)~Alpha to change to. (default is 0.5)
+Change Keycount~Player 1 Keycount~Player 2 Keycount
+Change Ui Skin~Ui Skin~Nothing
+Change Camera Speed~Speed~Nothing
+Change Camera Zoom Speed~Speed~Nothing
+Change Camera Zoom Strength~Rate~Intensity
+Play Character Animation~Character (Dad, BF, GF)~Animation to play
+Hey!~BF = Only BF, GF = Only GF, anything else = Both~Nothing
+Character Will Idle~Character (BF, Dad, GF)~"true" or "false"
+Set GF Speed~1 = Normal Speed (NOT A DECIMAL)~Nothing
+Set Camera Zoom~Game Camera Zoom (default is defaultCameraZoom)~Hud Camera Zoom (default is 1)
+Add Camera Zoom~Game Camera Add (default = 0.015)~Hud Camera Add (default = 0.03)
+Screen Shake~Camera Shake (duration, intensity)~Hud Shake (duration, intensity)
+Camera Flash~Color (example: 'red')~Duration (In Seconds)
+Camera Fade~Color (example: 'red')~Duration (In Seconds)
+Add Trail~Object Name (dad, boyfriend, girlfriend, etc)~Properties, formatted like: '10,3,0.4,0.05' (sprite count, frame delay, alpha, alpha diff)
+Remove Trail~Object Name (dad, boyfriend, girlfriend, etc)~Nothing
+No Shader~Character (BF, Dad, GF)~Nothing
+Set Camera Shader~Id~Camera (hud, game, or both)                                                        Adds a shader to a camera.
+Remove Camera Shader~Id~Camera (hud, game, or both)
+Set Property~actor.property~value - ex: boyfriend.x, 300

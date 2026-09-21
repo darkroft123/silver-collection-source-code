@@ -52,8 +52,6 @@ import game.HealthBarStyle;
 import lime.utils.Assets;
 import modding.*;
 import modding.scripts.*;
-import toolbox.modcharteditor.ModchartEditor;
-import toolbox.modcharteditor.ModchartXmlLoader;
 import modding.scripts.languages.*;
 import substates.GameOverSubstate;
 import substates.PauseSubState;
@@ -76,7 +74,6 @@ import pages.ModchartEditor;
 
 using StringTools;
 
-import utilities.GameJoltUtil;
 #if DISCORD_ALLOWED
 import utilities.DiscordClient;
 #end
@@ -85,9 +82,7 @@ import hxvlc.flixel.FlxVideo;
 #end
 #if MODCHARTING_TOOLS
 import modcharting.NoteMovement;
-import modcharting.PlayfieldRenderer;
 #end
-import ui.SongCreditsPopup;
 /**
 	The main gameplay state.
 **/
@@ -521,9 +516,6 @@ class PlayState extends MusicBeatState {
 	static var modchartingMode:Bool = false;
 	public static var startInCharter:Bool = false;
 	static var practiceMode:Bool = false;
-	static var oneshotMode:Bool = false;
-	public static var oneshotId:String = "";
-	public static var lastCurOneshot:Int = 0;
 	static var tooSlow:Bool = false;
 	static var botUsed:Bool = false;
 	static var noDeathUsed:Bool = false;
@@ -630,18 +622,6 @@ class PlayState extends MusicBeatState {
 		// set instance because duh
 		instance = this;
 
-		if (online.Multiplayer.inMultiplayer) {
-			online.Multiplayer.originalMiddlescroll = utilities.Options.getData("middlescroll");
-			online.Multiplayer.originalCharsAndBGs = utilities.Options.getData("charsAndBGs");
-			
-			utilities.Options.setData(true, "middlescroll");
-			utilities.Options.setData(false, "charsAndBGs");
-			
-			FlxG.autoPause = false;
-			utilities.Options.setData(false, "botplay");
-			canPause = false;
-		}
-
 		tweenManager = new FlxTweenManager();
 		
 		replay = new Replay();
@@ -678,11 +658,6 @@ class PlayState extends MusicBeatState {
 				characterPlayingAs = BOTH;
 			default:
 				characterPlayingAs = BF;
-		}
-
-		// online PvP locks each player to their side: host always plays Boyfriend, client always plays the opponent
-		if (online.Multiplayer.inMultiplayer) {
-			characterPlayingAs = online.Multiplayer.isHost ? BF : OPPONENT;
 		}
 
 		// key count flipping
@@ -972,7 +947,7 @@ class PlayState extends MusicBeatState {
 					#end
 				];
 			#if MODDING_ALLOWED
-			for (mod in ModList.getActiveMods(PolymodHandler.metadataArrays)) {
+			for (mod in modding.ModList.getActiveMods(PolymodHandler.metadataArrays)) {
 				if (FileSystem.exists('mods/$mod/data/scripts/global/')) {
 					foldersToCheck.push('mods/$mod/data/scripts/global/');
 				}
@@ -1012,6 +987,7 @@ class PlayState extends MusicBeatState {
 					}
 				}
 			}
+		}
 
 			// TODO: Deprecate and convert this to new script system on script load.
 			#if LUA_ALLOWED
@@ -1021,16 +997,10 @@ class PlayState extends MusicBeatState {
 			} else if (Assets.exists(Paths.lua("scripts/" + PlayState.SONG.modchartPath))) {
 				scripts.set(PlayState.SONG.modchartPath, new LuaScript(Paths.getModPath(Paths.lua("scripts/" + PlayState.SONG.modchartPath))));
 			}
-		#end
+			#end
 
-		// Load XML modchart
-		if (!Options.getData("disableModcharts")) {
-			ModchartXmlLoader.loadEvents();
-		}
-
-		call("create", [PlayState.SONG.song.toLowerCase()], MODCHART);
-		call("create", [stage.stage], STAGE);
-		}
+			call("create", [PlayState.SONG.song.toLowerCase()], MODCHART);
+			call("create", [stage.stage], STAGE);
 
 		ratingsGroup.cameras = [camHUD];
 		add(ratingsGroup);
@@ -1143,7 +1113,7 @@ class PlayState extends MusicBeatState {
 				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart"))
 				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart-" + storyDifficultyStr.toLowerCase()))) {
 				SONG.modchartingTools = true;
-				playfieldRenderer = new PlayfieldRenderer(strumLineNotes, notes, this);
+				playfieldRenderer = new modcharting.PlayfieldRenderer(strumLineNotes, notes, this);
 				playfieldRenderer.setMirrored(PlayState.characterPlayingAs == OPPONENT);
 				playfieldRenderer.cameras = [camHUD];
 				add(playfieldRenderer);
@@ -1182,10 +1152,7 @@ class PlayState extends MusicBeatState {
 		noteTimer = new NoteTimer(this);  
     	noteTimer.cameras = [camOther]; 
     	add(noteTimer);
-		if (!practiceMode){
-		var creditsPopup = new SongCreditsPopup();
-		add(creditsPopup);
-		}
+
 		startingSong = true;
 
 		// WINDOW TITLE POG
@@ -1226,18 +1193,6 @@ class PlayState extends MusicBeatState {
 
 		calculateAccuracy();
 		updateSongInfoText();
-
-		if (online.Multiplayer.inMultiplayer) {
-			// Add Opponent UI
-			var txtOponente = new flixel.text.FlxText(flixel.FlxG.width - 320, 150, 300, "Rival: \nScore: 0\nMisses: 0", 20);
-			txtOponente.setFormat(Paths.font("vcr.ttf"), 24, flixel.util.FlxColor.WHITE, RIGHT, flixel.text.FlxTextBorderStyle.OUTLINE, flixel.util.FlxColor.BLACK);
-			txtOponente.scrollFactor.set();
-			txtOponente.borderSize = 2;
-			txtOponente.cameras = [camHUD];
-			
-			add(txtOponente);
-			PlayState.opponentScoreTxt = txtOponente;
-		}
 	}
 
 	function reorderCameras(?newCam:FlxCamera = null) {
@@ -1397,9 +1352,7 @@ function startCountdown():Void {
     if (vocals != null)
         vocals.pause();
 
-    if (SONG != null && SONG.strumLines != null && SONG.strumLines.length > 0) {
-        generateCustomStrumLines();
-    } else if (Options.getData("middlescroll")) {
+    if (Options.getData("middlescroll")) {
         generateStaticArrows(50, false);
         generateStaticArrows(0.5, true);
     } else {
@@ -1703,18 +1656,10 @@ function startSong():Void {
 				var gottaHitNote = resolveMustPress(section, songNotes[1]);
 				var noteData = Std.int(songNotes[1] % (currentParsingKeyCount + currentParsingPlayerKeyCount));
 
-				var stID:Int = (songNotes.length > 5 && songNotes[5] != null) ? Std.int(songNotes[5]) : -1;
-				if (stID >= 0 && SONG != null && SONG.strumLines != null && stID < SONG.strumLines.length) {
-					var st = SONG.strumLines[stID];
-					gottaHitNote = (st != null && st.type == 1);
-					var kCount:Int = (st != null && st.keyCount != null && st.keyCount > 0) ? Std.int(st.keyCount) : 4;
-					noteData = Std.int(songNotes[1]) % kCount;
-				} else {
-					if (section.mustHitSection && noteData >= SONG.playerKeyCount) {
-						noteData = (noteData - SONG.playerKeyCount) % SONG.keyCount;
-					} else if (!section.mustHitSection && noteData >= SONG.keyCount) {
-						noteData = (noteData - SONG.keyCount) % SONG.playerKeyCount;
-					}
+				if (section.mustHitSection && noteData >= SONG.playerKeyCount) {
+					noteData = (noteData - SONG.playerKeyCount) % SONG.keyCount;
+				} else if (!section.mustHitSection && noteData >= SONG.keyCount) {
+					noteData = (noteData - SONG.keyCount) % SONG.playerKeyCount;
 				}
 
 				var oldNote = unspawnNotes.length > 0 ? unspawnNotes[unspawnNotes.length - 1] : null;
@@ -1731,7 +1676,7 @@ function startSong():Void {
 					chars,
 					gottaHitNote,
 					false,
-					stID
+					-1
 				);
 
 				swagNote.sustainLength = songNotes[2];
@@ -1756,7 +1701,7 @@ function startSong():Void {
 						chars,
 						gottaHitNote,
 						false,
-						stID
+						-1
 					);
 
 					sustainNote.scrollFactor.set();
@@ -1796,53 +1741,6 @@ function startSong():Void {
 	 * Turned off by default.
 	 */
 	var noteBG:FlxSprite;
-
-	function generateCustomStrumLines():Void {
-		if (SONG == null || SONG.strumLines == null || SONG.strumLines.length == 0) return;
-
-		strumLineGroups = [];
-
-		for (stIdx in 0...SONG.strumLines.length) {
-			var st = SONG.strumLines[stIdx];
-			var kCount:Int = (st != null && st.keyCount != null && st.keyCount > 0) ? Std.int(st.keyCount) : 4;
-			var stScale:Float = (st != null && st.scale != null) ? Std.parseFloat(Std.string(st.scale)) : ((st != null && st.strumScale != null) ? Std.parseFloat(Std.string(st.strumScale)) : 1.0);
-			if (stScale <= 0) stScale = 1.0;
-			var stSpacing:Float = (st != null && st.strumSpacing != null) ? Std.parseFloat(Std.string(st.strumSpacing)) : 1.0;
-			if (stSpacing <= 0) stSpacing = 1.0;
-			var isP:Bool = (st != null && st.type != null) ? (st.type == 1) : (stIdx == 1);
-
-			var stGroup = new FlxTypedGroup<StrumNote>();
-			strumLineGroups.push(stGroup);
-
-			var posFrac:Float = (st != null && st.position != null) ? Std.parseFloat(Std.string(st.position)) : (stIdx == 0 ? 0.25 : 0.75);
-			var noteSpacing:Float = 105 * stScale * stSpacing;
-			var groupWidth:Float = kCount * noteSpacing;
-			var startX:Float = (FlxG.width * posFrac) - (groupWidth / 2);
-
-			var uiSkin:String = (SONG != null && SONG.ui_Skin != null && SONG.ui_Skin != "") ? SONG.ui_Skin : "default";
-
-			for (i in 0...kCount) {
-				var babyArrow:StrumNote = new StrumNote(startX + i * noteSpacing, strumLine.y, i, uiSkin, null, null, kCount, isP ? 1 : 0);
-				babyArrow.scale.set(babyArrow.scale.x * stScale, babyArrow.scale.y * stScale);
-				#if MODCHARTING_TOOLS
-				babyArrow.z = (1.0 - stScale) * 200;
-				#end
-				babyArrow.scrollFactor.set(0, 0);
-				babyArrow.y = strumLine.y - (babyArrow.height / 2);
-				babyArrow.cameras = [camHUD];
-				babyArrow.ID = i;
-
-				stGroup.add(babyArrow);
-
-				if (isP)
-					playerStrums.add(babyArrow);
-				else
-					enemyStrums.add(babyArrow);
-
-				strumLineNotes.add(babyArrow);
-			}
-		}
-	}
 
 	function generateStaticArrows(pos:Float, ?isPlayer:Bool = false, ?showReminders:Bool = true):Void {
 		call("generateStaticArrows", [pos, isPlayer, showReminders]);
@@ -2118,22 +2016,6 @@ override function closeSubState() {
 		noteUpdateFrame++;
 		super.update(elapsed);
 
-		// Update XML modchart loader
-		ModchartXmlLoader.updateGameEvents(elapsed);
-
-		if (online.Multiplayer.inMultiplayer) {
-			// my client is the one this machine owns: host owns player1Client, client machine owns player2Client
-			var myClient = online.Multiplayer.isHost ? online.Multiplayer.player1Client : online.Multiplayer.player2Client;
-			var opClient = online.Multiplayer.isHost ? online.Multiplayer.player2Client : online.Multiplayer.player1Client;
-			if (PlayState.opponentScoreTxt != null && opClient != null) {
-				PlayState.opponentScoreTxt.text = "Rival:\nScore: " + opClient.playerScore + "\nMisses: " + opClient.playerMisses;
-			}
-			if (myClient != null) {
-				myClient.playerScore = songScore;
-				myClient.playerMisses = misses;
-			}
-		}
-
 		if (PlayState.startInCharter) {
 			PlayState.startInCharter = false;
 			openChartEditor();
@@ -2330,11 +2212,6 @@ override function closeSubState() {
 
 			openSubState(new GameOverSubstate(deadChar.getScreenPosition().x, deadChar.getScreenPosition().y));
 
-			if (online.Multiplayer.inMultiplayer) {
-				var myClient = online.Multiplayer.isHost ? online.Multiplayer.player1Client : online.Multiplayer.player2Client;
-				if (myClient != null) myClient.playerDied = true;
-			}
-
 			#if DISCORD_ALLOWED
 			var accuracyStr = Std.string(accuracy) + "%";
 			var statusText = SONG.song + " (" + storyDifficultyStr + ") Acc: " + accuracyStr;
@@ -2369,16 +2246,7 @@ override function closeSubState() {
 			var enemyStrumLen:Int = enemyStrums.members.length;
 			var isDown:Bool = Options.getData("downscroll");
 			notes.forEachAlive(function(note:Note) {
-				var coolStrum:StrumNote = null;
-				if (note.strumlineID >= 0 && note.strumlineID < strumLineGroups.length) {
-					var stGrp = strumLineGroups[note.strumlineID];
-					if (stGrp != null && stGrp.members.length > 0) {
-						coolStrum = stGrp.members[Math.floor(Math.abs(note.noteData)) % stGrp.members.length];
-					}
-				}
-				if (coolStrum == null) {
-					coolStrum = (note.mustPress ? playerStrums.members[Math.floor(Math.abs(note.noteData)) % playerStrumLen] : enemyStrums.members[Math.floor(Math.abs(note.noteData)) % enemyStrumLen]);
-				}
+				var coolStrum:StrumNote = (note.mustPress ? playerStrums.members[Math.floor(Math.abs(note.noteData)) % playerStrumLen] : enemyStrums.members[Math.floor(Math.abs(note.noteData)) % enemyStrumLen]);
 
 				note.visible = true;
 				note.active = true;
@@ -2399,13 +2267,7 @@ override function closeSubState() {
 				}
 				note.calculateCanBeHit();
 
-				var isCpuStrumline:Bool = false;
-				if (note.strumlineID >= 0 && SONG != null && SONG.strumLines != null && note.strumlineID < SONG.strumLines.length) {
-					var stType:Int = SONG.strumLines[note.strumlineID].type != null ? Std.int(SONG.strumLines[note.strumlineID].type) : 0;
-					if (stType != 1) isCpuStrumline = true;
-				}
-
-				if ((!note.mustPress || isCpuStrumline) && note.canBeHit && note.shouldHit) {
+				if (!note.mustPress && note.canBeHit && note.shouldHit) {
 					camZooming = true;
 
 					var singAnim:String = NoteVariables.characterAnimations[getCorrectKeyCount(false) - 1][Std.int(Math.abs(note.noteData))]
@@ -2562,7 +2424,7 @@ override function closeSubState() {
 
 		if (!Options.getData("disableDebugMenus")) {
 			if ((FlxG.keys.justPressed.SEVEN || FlxG.keys.justPressed.EIGHT || FlxG.keys.justPressed.NINE || FlxG.keys.justPressed.FIVE) && !switchedStates && !inCutscene) {
-				if (ui.BlockedSongComponent.authoritativeBlockedSongs.contains(SONG.song.toLowerCase()) && !utilities.DevList.isCurrentUserDev()) {
+				if (ui.BlockedSongComponent.authoritativeBlockedSongs.contains(SONG.song.toLowerCase())) {
 					openSubState(new substates.BlockedAndErrorSubState("You cannot modify the chart of this song!", "Cheat Protection"));
 					return;
 				}
@@ -2592,15 +2454,6 @@ override function closeSubState() {
 				#end
 			}
 			#end
-
-			// XML Modchart Editor
-			if (FlxG.keys.justPressed.FOUR && !switchedStates && !inCutscene) {
-				prepareTransition();
-				FlxG.switchState(() -> new toolbox.modcharteditor.ModchartEditor());
-				#if DISCORD_ALLOWED
-				DiscordClient.changePresence("In The XML Modchart Editor", null, null, true);
-				#end
-			}
 
 			#if CAMERA_TOOLS
 			if (FlxG.keys.justPressed.FIVE && !switchedStates && !inCutscene) {
@@ -2715,9 +2568,6 @@ override function closeSubState() {
 		call("onDestroy", []);
 		closeScripts();
 		FlxDestroyUtil.destroy(tweenManager);
-
-		// Destroy XML modchart loader
-		ModchartXmlLoader.destroy();
 
 		if (!enteringChartEditor)
 		{
@@ -3135,36 +2985,6 @@ override function closeSubState() {
 				Highscore.saveRank(SONG.song, rank, diffKey, accuracy);
 				Highscore.saveMisses(SONG.song, diffKey, misses);
 				Highscore.saveStars(SONG.song, diffKey, stars);
-
-				if (Options.isLogged()) {
-					var key = SONG.song.toLowerCase() + "|" + storyDifficultyStr.toLowerCase();
-					var sbId = GameJoltUtil.scoreboards.get(key);
-
-					if (sbId != null && sbId != 0)
-					{
-						var mods:Array<String> = [];
-						if (Options.getData("shaders")) mods.push("shaders"); else mods.push("no shaders");
-						if (Options.getData("disableModcharts")) mods.push("no modcharts"); else mods.push("modcharts");
-						if (Options.getData("forceDisableScripts")) mods.push("no scripts"); else mods.push("scripts");
-						if (!Options.getData("ghostTapping")) mods.push("no ghost tapping");
-						if (Options.getData("noHit")) mods.push("no miss");
-
-						var extraData = Json.stringify({
-							rate: rateVal,
-							accuracy: accuracy,
-							misses: misses,
-							rank: rank,
-							stars: stars,
-							modifiers: mods
-						}).replace(" ", "_");
-
-						GameJoltUtil.addScore(Std.string(songScore), songScore, extraData, sbId, function()
-						{
-						}, function(msg)
-						{
-						});
-					}
-				}
 			} else {
 				Main.popupManager.addPopup(new MessagePopup(6, 320, 80, "Score exceeds song maximum", 13));
 			}
@@ -3193,7 +3013,7 @@ override function closeSubState() {
 			PlayState.practiceMode = false;
 			prepareTransition();
 
-			FlxG.switchState(new PracticeState());
+			FlxG.switchState(() -> new FreeplayState());
 			return;
 		}
 
@@ -3214,15 +3034,7 @@ override function closeSubState() {
 				transIn = FlxTransitionableState.defaultTransIn;
 				transOut = FlxTransitionableState.defaultTransOut;
 
-				if (PlayState.oneshotMode) {
-					PlayState.oneshotMode = false;
-					var completedId = PlayState.oneshotId;
-					PlayState.oneshotId = "";
-					Highscore.onBeatOneshot(completedId);
-					FlxG.switchState(() -> new OneShotsState());
-				} else {
-					FlxG.switchState(() -> new StoryMenuState());
-				}
+				FlxG.switchState(() -> new StoryMenuState());
 
 				if (SONG.validScore)
 					Highscore.saveWeekScore(campaignScore, storyDifficultyStr, (groupWeek != "" ? groupWeek + "Week" : "week") + Std.string(storyWeek));
@@ -3243,17 +3055,12 @@ override function closeSubState() {
 				SONG.playerKeyCount = ogPlayerKeyCount;
 				PlayState.loadChartEvents = true;
 				LoadingState.loadAndSwitchState(() -> new PlayState());
-
-				if (PlayState.oneshotMode && SONG.validScore) {
-					Highscore.onBeatOneshot(PlayState.oneshotId);
-					trace('Oneshot song beaten: ${PlayState.SONG.song}');
-				}
 			}
 		} else {
 			prepareTransition();
 			PlayState.chartingMode = false;
 			PlayState.modchartingMode = false;
-			FlxG.switchState(new FreeplayState(GroupSelectState.groupID, GroupSelectState.groupSongs));
+			FlxG.switchState(() -> new FreeplayState());
 		}
 	}
 
@@ -4141,23 +3948,6 @@ function keyShit() {
 		 * @param pause Should the game pause?
 		 */
 	function moveToResultsScreen(pause:Bool = false):Void {
-		if (online.Multiplayer.inMultiplayer) {
-			var me = online.Multiplayer.isHost ? online.Multiplayer.player1Client : online.Multiplayer.player2Client;
-			var op = online.Multiplayer.isHost ? online.Multiplayer.player2Client : online.Multiplayer.player1Client;
-			var myScore:Int = songScore;
-			var opScore:Int = (op != null) ? op.playerScore : 0;
-			var iDied:Bool = (me != null && me.playerDied);
-			var theyDied:Bool = (op != null && op.playerDied);
-			var winMsg:String = iDied ? "You Lost..." : (
-				theyDied || myScore > opScore ? "You Won!" : (myScore == opScore ? "Tie!" : "You Lost..."));
-			lime.app.Application.current.window.alert(winMsg + "\nMy Score: " + myScore + "\nOpponent Score: " + opScore, "Multiplayer Results");
-			// record the match vs this opponent
-			if (me != null && op != null)
-				online.PlayerStats.applyMatchResult(op.playerName, iDied ? false : (theyDied || myScore > opScore), !iDied && !theyDied && myScore == opScore);
-			flixel.FlxG.switchState(() -> new online.MultiplayerLobbyState());
-			return;
-		}
-
 		call("onResults", [pause]);
 		if (pause) {
 			persistentUpdate = false;

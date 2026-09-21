@@ -40,11 +40,11 @@ class ModList {
 		var activeMods:Array<String> = [];
 
 		for (modName in modsToCheck) {
-			if (getModEnabled(modName) && modName != Options.getData("curMod") && modName != "Dark's Collection V3.5")
+			if (getModEnabled(modName) && modName != Options.getData("curMod") && modName != "Silver collection")
 				activeMods.push(modName);
 		}
-		activeMods.push("Dark's Collection V3.5");
-		if (Options.getData("curMod") != "Dark's Collection V3.5")
+		activeMods.push("Silver collection");
+		if (Options.getData("curMod") != "Silver collection")
 			activeMods.push(Options.getData("curMod"));
 		return activeMods;
 	}

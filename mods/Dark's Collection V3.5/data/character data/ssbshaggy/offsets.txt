@@ -1,7 +1,0 @@
-idle 0 0
-didsnap 0 0
-singRIGHT 0 0
-singDOWN 60 -100
-snap 0 80
-singUP -6 0
-singLEFT 10 0

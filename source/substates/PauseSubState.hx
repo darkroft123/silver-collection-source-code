@@ -7,7 +7,6 @@ import game.Conductor;
 import states.FreeplayState;
 import states.StoryMenuState;
 import states.PlayState;
-import ui.DesingText;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
@@ -18,11 +17,10 @@ import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import openfl.utils.Assets;
 import ui.Option;
+import ui.Option.PageOption;
 import flixel.FlxSubState;
-import flixel.math.FlxMath;
-import states.GroupSelectState;
-import states.PracticeState;
 import game.FreeplaySong;
+
 import shaders.Shaders.GreyscaleEffect;
 import states.LoadingState;
 import game.SongLoader;
@@ -31,20 +29,8 @@ import substates.BlockedAndErrorSubState;
 using StringTools;
 
 class PauseSubState extends MusicBeatSubstate {
-	var desingTextStyle:Dynamic = {
-		 songFont: "Ethnocentric-Regular.otf",
-		outerBorderTop: "#000000",
-		outerBorderBot: "#000000",
-		midBorderTop: "#a7face",
-		midBorderBot: "#32b7a0",
-		innerBorderTop: "#393939",
-		innerBorderBot: "#2e2d2d",
-		outerBorderSize: 6,
-		shadowAlpha:0
-	};
-	
     var greyscale:GreyscaleEffect;
-	var grpMenuShit = new FlxTypedGroup<DesingText>();
+	var grpMenuShit = new FlxTypedGroup<FlxText>();
 	var curSelected = 0;
 	var menu = "default";
 	var warningAmountLols = 0;
@@ -110,15 +96,15 @@ class PauseSubState extends MusicBeatSubstate {
 
 		
 		var song = new FlxText(20, 15, 0, PlayState.SONG.song, 32);
-		song.setFormat(Paths.font("Ethnocentric-Regular.otf"), 32, FlxColor.WHITE, RIGHT);
+		song.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, RIGHT);
 		song.x = FlxG.width - (song.width + 20);
 
 		var diff = new FlxText(20, 47, 0, PlayState.storyDifficultyStr.toUpperCase(), 32);
-		diff.setFormat(Paths.font('Ethnocentric-Regular.otf'), 32, FlxColor.WHITE, RIGHT);
+		diff.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, RIGHT);
 		diff.x = FlxG.width - (diff.width + 20);
 		
 		var blueballedTxt = new FlxText(20, 115, 0, "Blueballed: " + PlayState.deathCounter, 32);
-		blueballedTxt.setFormat(Paths.font('Ethnocentric-Regular.otf'), 32, FlxColor.YELLOW, RIGHT);
+		blueballedTxt.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.YELLOW, RIGHT);
 		blueballedTxt.x = FlxG.width - (blueballedTxt.width + 20);
 
 		var panelWidth:Float = Math.max(song.width, diff.width);
@@ -139,7 +125,7 @@ class PauseSubState extends MusicBeatSubstate {
 
 	
 		scoreWarning = new FlxText(20, 79, 0, "Remember, changing options invalidates your score!", 32);
-		scoreWarning.setFormat(Paths.font("Ethnocentric-Regular.otf"), 20, FlxColor.WHITE, RIGHT);
+		scoreWarning.setFormat(Paths.font("vcr.ttf"), 20, FlxColor.WHITE, RIGHT);
 		scoreWarning.screenCenter(X);
 		add(scoreWarning);
 
@@ -210,7 +196,7 @@ class PauseSubState extends MusicBeatSubstate {
 			);
 
 			txt.setFormat(
-				Paths.font("Ethnocentric-Regular.otf"),
+				Paths.font("vcr.ttf"),
 				16,
 				FlxColor.WHITE,
 				LEFT
@@ -436,29 +422,21 @@ class PauseSubState extends MusicBeatSubstate {
 	}
 
 	function exitToMenu() {
-		stopPauseMusic();
-
 		if (PlayState.chartingMode) {
-			PlayState.chartingMode = PlayState.modchartingMode = false;
-			PlayState.botUsed = PlayState.noDeathUsed = PlayState.tooSlow = false;
-			FlxG.switchState(() -> new toolbox.CharterSelectionState());
+			var exitSub = new ExitChartingSubstate();
+			exitSub.cameras = cameras;
+			openSubState(exitSub);
 			return;
 		}
 
+		stopPauseMusic();
 		PlayState.chartingMode = PlayState.modchartingMode = false;
-		PlayState.botUsed = PlayState.noDeathUsed = PlayState.tooSlow = false;
-
-		if (PlayState.practiceMode) {
-			PlayState.practiceMode = false; 
-			FlxG.switchState(new PracticeState());
-		}
-		else {
-			FlxG.switchState(
-				PlayState.isStoryMode
-				? () -> new StoryMenuState()
-				: new FreeplayState(GroupSelectState.groupID, GroupSelectState.groupSongs)
-			);
-		}
+		PlayState.botUsed = PlayState.noDeathUsed = PlayState.tooSlow = PlayState.practiceMode = false;
+		FlxG.switchState(
+			PlayState.isStoryMode
+			? () -> new StoryMenuState()
+			: () -> new FreeplayState()
+		);
 	}
 
 	function skipTimeAction() {
@@ -511,8 +489,6 @@ class PauseSubState extends MusicBeatSubstate {
 		PlayState.SONG.playerKeyCount = PlayState.instance.ogPlayerKeyCount;
 		PlayState.SONG.validScore = true;
 	}
-	var normalScale:Float = 0.85;
-	var selectedScale:Float = 1.1; 
 
 	function updateAlphabets(?jump:Bool = true) {
 		grpMenuShit.clear();
@@ -546,23 +522,13 @@ class PauseSubState extends MusicBeatSubstate {
 					);
 			}
 
-			var songText:DesingText = DesingText.createSongText(
-				0,
-				(70 * i) + 30,
-				finalText,
-				56,
-				0,
-				desingTextStyle,
-				1.0
-			);
+			var menuItem:FlxText = new FlxText(0, (60 * i) + 160, FlxG.width, finalText);
+			menuItem.setFormat(Paths.font("vcr.ttf"), 48, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			menuItem.borderSize = 2;
+			menuItem.scrollFactor.set();
+			menuItem.ID = i;
 
-			songText.scale.set(normalScale, normalScale);
-			songText.isMenuItem = true;
-			songText.targetY = i;
-			songText.ID = i; 
-			songText.updateHitbox();
-
-			grpMenuShit.add(songText);
+			grpMenuShit.add(menuItem);
 		}
 
 		if (jump)
@@ -572,6 +538,7 @@ class PauseSubState extends MusicBeatSubstate {
 
 		changeSelection();
 	}
+
 	function changeSelection(change:Int = 0) {
 		FlxG.sound.play(Paths.sound("scrollMenu"));
 
@@ -579,18 +546,13 @@ class PauseSubState extends MusicBeatSubstate {
 
 		var i = 0;
 		for (item in grpMenuShit.members) {
-			item.targetY = i - curSelected;
-
-			var targetScale = (item.targetY == 0) ? selectedScale : normalScale;
-
-			var centerX = item.x + item.width * 0.5;
-			var centerY = item.y + item.height * 0.5;
-
-			item.scale.set(targetScale, targetScale);
-			item.updateHitbox();
-			item.x = centerX - item.width * 0.5;
-			item.y = centerY - item.height * 0.5;
-
+			if (i == curSelected) {
+				item.alpha = 1.0;
+				item.color = FlxColor.YELLOW;
+			} else {
+				item.alpha = 0.6;
+				item.color = FlxColor.WHITE;
+			}
 			i++;
 		}
 	}

@@ -319,12 +319,7 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 		alignmentKey = '${noteData}_${arrowType}_${sustainNote ? 1 : 0}';
 
 		var localKeyCount:Int = mustPress ? (song != null ? song.playerKeyCount : 4) : (song != null ? song.keyCount : 4);
-		if (song != null && song.strumLines != null && strumlineID >= 0 && strumlineID < song.strumLines.length) {
-			var st = song.strumLines[strumlineID];
-			if (st != null && st.keyCount != null) {
-				localKeyCount = Std.int(st.keyCount);
-			}
-		}
+
 
 		speed = song != null ? song.speed : 1.0;
 		originalSpeed = speed;

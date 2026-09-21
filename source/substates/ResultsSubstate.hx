@@ -10,7 +10,6 @@ import flixel.util.FlxColor;
 import flixel.FlxSprite;
 import flixel.FlxG;
 import states.PlayState;
-import states.OneShotsState;
 import game.Highscore;
 
 class ResultsSubstate extends MusicBeatSubstate {
@@ -224,7 +223,6 @@ class ResultsSubstate extends MusicBeatSubstate {
 
 		var modes:Array<String> = [];
 		if (PlayState.practiceMode) modes.push("Press R to RESTART PRACTICE");
-		if (PlayState.oneshotMode) modes.push("Press E to EXIT ONE-SHOTS");
 
 		if (modes.length > 0) {
 			modeText.text = modes.join(" • ");
@@ -306,12 +304,6 @@ class ResultsSubstate extends MusicBeatSubstate {
 			PlayState.SONG.speed = PlayState.previousScrollSpeed;
 			FlxG.switchState(() -> new PlayState());
 			}
-
-		if (PlayState.oneshotMode && FlxG.keys.justPressed.E) {
-			PlayState.oneshotMode = false;
-			PlayState.oneshotId = "";
-			FlxG.switchState(() -> new OneShotsState());
-		}
 	}
 
 	override function destroy() {

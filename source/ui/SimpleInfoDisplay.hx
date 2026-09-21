@@ -14,7 +14,6 @@ import cpp.vm.Gc;
 import utilities.DiscordClient;
 #end
 import ui.logs.Logs;
-import utilities.DevList;
 
 class SimpleInfoDisplay extends TextField {
 
@@ -41,7 +40,6 @@ class SimpleInfoDisplay extends TextField {
     var tfSmallWhite:TextFormat;
     var tfSmallGray:TextFormat;
     var tfSmallGc:TextFormat;
-    var cachedRoleFormats:Map<Int, TextFormat> = new Map();
 
     public function new(x:Float = 10, y:Float = 10, color:Int = 0xFFFFFF, ?font:String) {
         super();
@@ -91,7 +89,7 @@ class SimpleInfoDisplay extends TextField {
 
         if (infoDisplayed[0]) text += fpsStr + " FPS\n";
         if (infoDisplayed[1]) text += memUsed + " / " + memPeak + " (RSS)\n" + gcHeap + " (GC)\n";
-        if (infoDisplayed[2]) text += "DC V3.5" + version + "\n";
+        if (infoDisplayed[2]) text += 'Silver collection ${version}\n';
 
         if (infoDisplayed[3] && (Main.logsOverlay.logs.length > 0 || Logs.errors > 0)) {
             var logInfo = "";
@@ -109,27 +107,19 @@ class SimpleInfoDisplay extends TextField {
         }
 
         if (infoDisplayed[5]) {
-            var username = Options.isLogged() ? Options.currentUser : "";
-            var start = text.length;
+            var username:String = "";
+            #if DISCORD_ALLOWED
+            if (discordUserName != null && discordUserName != "") {
+                username = discordUserName;
+            } else if (utilities.DiscordClient.displayName != null && utilities.DiscordClient.displayName != "") {
+                username = utilities.DiscordClient.displayName;
+            }
+            #end
 
-            if (username == null || username == "") {
-                text += "NOT LOGGED\n";
-            } else {
-                var user = DevList.getByName(username);
-                if (user != null) {
-                    var role = user.roles.length > 0 ? user.roles[0].toUpperCase() : "USER";
-                    text += '[${role}] ${username}\n';
-                    var col:Int = user.color;
-                    var fmt = cachedRoleFormats.get(col);
-                    if (fmt == null) {
-                        fmt = new TextFormat(defaultTextFormat.font, smallSize, col);
-                        cachedRoleFormats.set(col, fmt);
-                    }
-                    setTextFormat(fmt, start, text.length);
-                } else {
-                    text += '[USER] ${username}\n';
-                    setTextFormat(tfSmallWhite, start, text.length);
-                }
+            if (username != null && username != "") {
+                var start = text.length;
+                text += 'Discord: ${username}\n';
+                setTextFormat(tfSmallWhite, start, text.length);
             }
         }
 

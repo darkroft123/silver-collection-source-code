@@ -14,7 +14,7 @@ class DPIFix {
 		#if windows
 		var flagPath:String = getFlagPath();
 		var save = new flixel.util.FlxSave();
-		save.bind("darks_collection_v3.5_v4-options", lime.app.Application.current.meta.get('company'));
+		save.bind("silver_collection_v4-options", lime.app.Application.current.meta.get('company'));
 
 		if (save.data.dpiAware == false) {
 			// Migration: user had it OFF before this system existed.

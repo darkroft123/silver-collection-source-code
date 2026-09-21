@@ -6,12 +6,12 @@
 	<!-- Change things about the exported file, such as executable name or version number. -->
 	<!-- You likely will want to change these if you're making a source mod. -->
 	<app
-		title="Dark's Collection V3.5"
-		file="Dark's Collection V3.5"
-		packageName="com.darkroft.funkin"
-		package="com.darkroft.funkin"
-		version="dev build # 3"
-		company="darkroft"
+		title="Silver Collection V4.0.0"
+		file="Silver Collection V4.0.0"
+		packageName="com.holasilver.funkin"
+		package="com.holasilver.funkin"
+		version="V4.0.0"
+		company="holaSilver"
 	/>
 
 	<!-- LEATHER ENGINE CUSTOMIZATION -->
@@ -164,7 +164,6 @@
 	<haxelib name="kotoba" if="windows || linux" />
 	
 	<haxelib name="flixel-perspective" />
-	<haxelib name="hxgamejolt-api" />
 
 	<!-- Compiler Arguments -->
 	<define name="no-deprecation-warnings" />

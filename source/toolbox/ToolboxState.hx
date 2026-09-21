@@ -5,7 +5,6 @@ import ui.Option;
 import states.PlayState;
 import states.OptionsMenu;
 import toolbox.RTXDebug;
-import toolbox.modcharteditor.ModchartEditorSelection;
 class ToolboxState extends OptionsMenu {
 	#if MODDING_ALLOWED override inline function addModOptions() {}#end
 	override function create() {
@@ -26,10 +25,6 @@ class ToolboxState extends OptionsMenu {
 				#if MODCHARTING_TOOLS
 				new GameStateOption("Modchart Editor", modcharting.ModchartEditorState, "Open the modchart editor."),
 				#end
-				new GameStateOption("XML Modchart Editor", () -> new ModchartEditorSelection(), "Open the XML modchart editor."),
-				/* #if CAMERA_TOOLS
-				new GameStateOption("Camera Editor", pages.ModchartEditor(), "Open the Camera editor.")
-				#end */
 			],
 			"Documentation" => [
 				new PageOption("Back", "Categories", "Go back to the main menu"),

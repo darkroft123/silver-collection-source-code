@@ -1,6 +1,0 @@
-singRIGHT -12 -44
-singDOWN -27 -173
-danceRight -3 3
-singLEFT 236 -125
-singUP -21 29
-danceLeft -3 3

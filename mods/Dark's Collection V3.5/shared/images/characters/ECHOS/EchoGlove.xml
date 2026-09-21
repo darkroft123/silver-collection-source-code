@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<TextureAtlas imagePath="EchoGlove.png">
-	<!-- Created using the Spritesheet and XML generator -->
-	<!-- https://uncertainprod.github.io/FNF-Spritesheet-XML-generator-Web -->
-	<SubTexture name="echoglove0000" x="0" y="0" width="391" height="217" frameX="-27" frameY="-8" frameWidth="432" frameHeight="236"/>
-	<SubTexture name="echoglove0001" x="391" y="217" width="391" height="217" frameX="-27" frameY="-8" frameWidth="432" frameHeight="236"/>
-	<SubTexture name="echoglove0002" x="391" y="0" width="391" height="217" frameX="-27" frameY="-8" frameWidth="432" frameHeight="236"/>
-	<SubTexture name="echoglove0003" x="0" y="217" width="391" height="217" frameX="-27" frameY="-8" frameWidth="432" frameHeight="236"/>
-</TextureAtlas>
