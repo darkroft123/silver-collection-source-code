@@ -6,7 +6,6 @@ import openfl.display3D._internal.GLShader;
 import lime.utils.Assets;
 import haxe.ds.StringMap;
 
-using StringTools;
 
 /**
  * Enhanced shader base with GL program caching, #import directives,
@@ -14,6 +13,7 @@ using StringTools;
  *
  * Features from CodenameEngine's FunkinShader adapted for this engine.
  */
+@:access(openfl.display.Shader)
 @:access(openfl.display3D.Context3D)
 @:access(openfl.display3D.Program3D)
 @:access(openfl.display.ShaderInput)
@@ -183,7 +183,10 @@ class ShaderBase extends FlxRuntimeShader {
 
 		if (__context != null && program == null) {
 			var prefixBuf = new StringBuf();
-			prefixBuf.add('#version ${glslVer}\n');
+			var gl = __context.gl;
+			openfl.display.Shader.__detectGLContext(gl);
+			var compatVer:String = openfl.display.Shader.__getCompatibleGLSLVersion(glslVer);
+			prefixBuf.add('#version ${compatVer}\n');
 			prefixBuf.add(shaderPrefix);
 
 			var gl = __context.gl;
@@ -203,6 +206,49 @@ class ShaderBase extends FlxRuntimeShader {
 			var prefix:String = prefixBuf.toString();
 			var vertex:String = prefix + vertexPrefix + glVertexSource;
 			var fragment:String = prefix + fragmentPrefix + glFragmentSource;
+
+			// Ensure all varyings declared in fragment shader are also declared and written in vertex shader to prevent GL link failures
+			var varyingRegex:EReg = ~/\bvarying\s+([a-zA-Z0-9_]+)\s+([a-zA-Z0-9_]+)\s*;/;
+			var tempFrag:String = fragment;
+			var missingVaryings:Array<{type:String, name:String}> = [];
+			while (varyingRegex.match(tempFrag)) {
+				var vType:String = varyingRegex.matched(1);
+				var vName:String = varyingRegex.matched(2);
+				if (vertex.indexOf(vName) == -1) {
+					missingVaryings.push({type: vType, name: vName});
+				}
+				tempFrag = varyingRegex.matchedRight();
+			}
+
+			if (missingVaryings.length > 0) {
+				var decls:String = "";
+				var inits:String = "";
+				for (mv in missingVaryings) {
+					decls += 'varying ${mv.type} ${mv.name};\n';
+					var defaultVal:String = switch (mv.type) {
+						case "float": "0.0";
+						case "vec2": "vec2(0.0)";
+						case "vec3": "vec3(0.0)";
+						case "vec4": "vec4(0.0)";
+						case "int": "0";
+						case "ivec2": "ivec2(0)";
+						case "ivec3": "ivec3(0)";
+						case "ivec4": "ivec4(0)";
+						case "mat2": "mat2(1.0)";
+						case "mat3": "mat3(1.0)";
+						case "mat4": "mat4(1.0)";
+						default: '${mv.type}(0.0)';
+					};
+					inits += '${mv.name} = $defaultVal;\n\t';
+				}
+				vertex = prefix + decls + vertexPrefix + glVertexSource;
+				if (vertex.indexOf("main()") != -1 || vertex.indexOf("main ()") != -1) {
+					var mainIdx:Int = vertex.indexOf("{", vertex.indexOf("main"));
+					if (mainIdx != -1) {
+						vertex = vertex.substring(0, mainIdx + 1) + "\n\t" + inits + vertex.substring(mainIdx + 1);
+					}
+				}
+			}
 
 			// GL Program Cache - reuse compiled programs by source key
 			var cacheKey:String = vertex + fragment;

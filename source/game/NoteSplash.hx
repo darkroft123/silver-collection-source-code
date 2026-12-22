@@ -26,10 +26,7 @@ class NoteSplash extends FlxSprite {
 	public function new(?X:Float = 0, ?Y:Float = 0) {
 		super(X, Y);
 
-		var splashKey = "noteSplash_default";
-		if (!ColorSwap.colorSwapCache.exists(splashKey))
-			ColorSwap.colorSwapCache.set(splashKey, new ColorSwap());
-		colorSwap = ColorSwap.colorSwapCache.get(splashKey);
+		colorSwap = new ColorSwap();
 
 		alpha = 0.8;
 
@@ -73,15 +70,18 @@ class NoteSplash extends FlxSprite {
 		splashConfigCache.clear();
 	}
 
-	public function setup_splash(noteData:Int, target:StrumNote, isPlayer:Bool = false) {
+	public function setup_splash(noteData:Int, target:StrumNote, isPlayer:Bool = false, ?sourceNote:Note = null) {
 		var localKeyCount:Int = isPlayer ? PlayState.SONG.playerKeyCount : PlayState.SONG.keyCount;
 
 		this.target = target;
 		graphic.destroyOnNoUse = false;
 
-		animation.addByPrefix("default", "note splash "
-			+ NoteVariables.animationDirections[localKeyCount - 1][noteData] + "0", FlxG.random.int(22, 26), false);
-		animation.play("default", true);
+		var animName:String = 'splash_${localKeyCount}_${noteData}';
+		if (animation.getByName(animName) == null) {
+			animation.addByPrefix(animName, "note splash "
+				+ NoteVariables.animationDirections[localKeyCount - 1][noteData] + "0", FlxG.random.int(22, 26), false);
+		}
+		animation.play(animName, true);
 
 		setGraphicSize(target.width * 2.5);
 
@@ -90,14 +90,38 @@ class NoteSplash extends FlxSprite {
 		updateHitbox();
 		centerOffsets();
 
-		shader = affectedbycolor ? colorSwap.shader : null;
+		var globalAffected:Bool = (target != null && (target.defaultAffectedByColor || target.affectedbycolor)) || this.affectedbycolor;
 
-		noteColor = NoteColors.getNoteColor(NoteVariables.animationDirections[PlayState.SONG.keyCount - 1][noteData]);
-		if (colorSwap != null && noteColor != null) {
-			colorSwap.r = noteColor[0];
-			colorSwap.g = noteColor[1];
-			colorSwap.b = noteColor[2];
+		if (globalAffected) {
+			if (sourceNote != null && sourceNote.customNoteColor != null) {
+				colorSwap.r = sourceNote.customNoteColor[0];
+				colorSwap.g = sourceNote.customNoteColor[1];
+				colorSwap.b = sourceNote.customNoteColor[2];
+				affectedbycolor = true;
+			} else if (sourceNote != null && sourceNote.affectedbycolor && sourceNote.colorSwap != null) {
+				colorSwap.r = sourceNote.colorSwap.r;
+				colorSwap.g = sourceNote.colorSwap.g;
+				colorSwap.b = sourceNote.colorSwap.b;
+				affectedbycolor = true;
+			} else if (target != null && target.colorSwap != null) {
+				colorSwap.r = target.colorSwap.r;
+				colorSwap.g = target.colorSwap.g;
+				colorSwap.b = target.colorSwap.b;
+				affectedbycolor = target.affectedbycolor;
+			} else {
+				noteColor = NoteColors.getNoteColor(NoteVariables.animationDirections[localKeyCount - 1][noteData]);
+				if (colorSwap != null && noteColor != null) {
+					colorSwap.r = noteColor[0];
+					colorSwap.g = noteColor[1];
+					colorSwap.b = noteColor[2];
+				}
+				affectedbycolor = true;
+			}
+		} else {
+			affectedbycolor = false;
 		}
+
+		shader = affectedbycolor ? colorSwap.shader : null;
 		update(0);
 	}
 

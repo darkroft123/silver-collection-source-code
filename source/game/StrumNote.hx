@@ -3,22 +3,21 @@ package game;
 import game.Note.JsonData;
 import openfl.Assets;
 import haxe.Json;
-import flixel.FlxG;
 import utilities.NoteVariables;
 import shaders.ColorSwap;
 import shaders.NoteColors;
 import states.PlayState;
-import flixel.FlxSprite;
 import flixel.addons.effects.FlxSkewedSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
 
-using StringTools;
 
 /*
 	credit to psych engine devs (sorry idk who made this originally, all ik is that srperez modified it for shaggy and then i got it from there)
  */
 class StrumNote extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else FlxSkewedSprite #end {
+	#if !MODCHARTING_TOOLS
 	public var z:Float = 0;
+	#end
 	public var resetAnim:Float = 0;
 	private var noteData:Int = 0;
 
@@ -30,6 +29,7 @@ class StrumNote extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else FlxS
 	public var keyCount:Int;
 
 	public var colorSwap:ColorSwap;
+	public var defaultAffectedByColor:Bool = false;
 	public var noteColor:Array<Int> = [255, 0, 0];
 	public var affectedbycolor:Bool = false;
 
@@ -75,7 +75,7 @@ class StrumNote extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else FlxS
 			try {
 				if (Assets.exists(Paths.txt("ui skins/" + ui_Skin + "/config")))
 					ui_settings = CoolUtil.coolTextFile(Paths.txt("ui skins/" + ui_Skin + "/config"));
-			} catch(e:Dynamic) {}
+			} catch(e:Dynamic) { Main.logSilentError(e, "StrumNote: load UI skin config"); }
 		}
 		if (ui_settings == null || ui_settings.length < 4) {
 			ui_settings = ["0.7", "0.7", "1", "true"];
@@ -89,7 +89,7 @@ class StrumNote extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else FlxS
 					mania_size = CoolUtil.coolTextFile(Paths.txt("ui skins/" + ui_Skin + "/maniasize"));
 				else if (Assets.exists(Paths.txt("ui skins/mania size")))
 					mania_size = CoolUtil.coolTextFile(Paths.txt("ui skins/mania size"));
-			} catch(e:Dynamic) {}
+			} catch(e:Dynamic) { Main.logSilentError(e, "StrumNote: load mania size config"); }
 		}
 		if (mania_size == null || mania_size.length < 10) {
 			mania_size = ["0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0"];
@@ -145,15 +145,7 @@ class StrumNote extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else FlxS
 
 		var cacheKey = '${spritesheetPath}';
 		if (strumFramesCache.exists(cacheKey)) {
-			var cached = strumFramesCache.get(cacheKey);
-			if (cached != null && cached.parent != null && !cached.parent.isDestroyed) {
-				frames = cached;
-			} else {
-				strumFramesCache.remove(cacheKey);
-				var newFrames = Paths.getSparrowAtlas(spritesheetPath, 'shared');
-				frames = newFrames;
-				strumFramesCache.set(cacheKey, newFrames);
-			}
+			frames = strumFramesCache.get(cacheKey);
 		} else {
 			var newFrames = Paths.getSparrowAtlas(spritesheetPath, 'shared');
 			frames = newFrames;
@@ -174,6 +166,8 @@ class StrumNote extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else FlxS
 		updateHitbox();
 
 		noteColor = NoteColors.getNoteColor(direction);
+		if (utilities.Options.getData("forceSkinShader_" + ui_Skin) == true)
+			affectedbycolor = true;
 		shader = affectedbycolor ? colorSwap.shader : null;
 
 		if (affectedbycolor && ps != null && colorSwap != null && noteColor != null) {
@@ -182,6 +176,7 @@ class StrumNote extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else FlxS
 			colorSwap.b = noteColor[2];
 		}
 
+		defaultAffectedByColor = this.affectedbycolor;
 		playAnim('static');
 	}
 
@@ -204,26 +199,52 @@ class StrumNote extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else FlxS
 		super.update(elapsed);
 	}
 
+	@:noCompletion
+	override function set_angle(Value:Float):Float
+	{
+		if (animation == null)
+		{
+			angle = Value;
+			return Value;
+		}
+		return super.set_angle(Value);
+	}
+
+	override function destroy()
+	{
+		flixel.tweens.FlxTween.cancelTweensOf(this);
+		if (PlayState.instance != null && PlayState.instance.tweenManager != null)
+			PlayState.instance.tweenManager.cancelTweensOf(this);
+		super.destroy();
+	}
+
 	public function playAnim(anim:String, ?force:Bool = false) {
 		animation.play(anim, force);
 		// updateHitbox();
 		centerOrigin();
 
 		if (affectedbycolor) {
+			shader = colorSwap.shader;
 			if (anim == "static") {
 				colorSwap.r = 255;
 				colorSwap.g = 0;
 				colorSwap.b = 0;
 				swagWidth = width;
+				affectedbycolor = defaultAffectedByColor;
 			} else {
-				colorSwap.r = noteColor[0];
-				colorSwap.g = noteColor[1];
-				colorSwap.b = noteColor[2];
+				if (colorSwap.r == 255 && colorSwap.g == 0 && colorSwap.b == 0 && noteColor != null) {
+					colorSwap.r = noteColor[0];
+					colorSwap.g = noteColor[1];
+					colorSwap.b = noteColor[2];
+				}
 			}
 		} else {
-			colorSwap.r = 255;
-			colorSwap.g = 0;
-			colorSwap.b = 0;
+			if (anim != "confirm") {
+				shader = null;
+				colorSwap.r = 255;
+				colorSwap.g = 0;
+				colorSwap.b = 0;
+			}
 		}
 
 		var scale:Float = Std.parseFloat(ui_settings[0]) * (Std.parseFloat(ui_settings[2]) - Std.parseFloat(mania_size[keyCount - 1]));

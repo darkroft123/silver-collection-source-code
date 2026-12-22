@@ -3,7 +3,6 @@ package game;
 import lime.utils.Assets;
 import haxe.Json;
 
-using StringTools;
 typedef Cutscene = {
 	@:optional var type:String;
 	@:optional var cutsceneAfter:Null<String>;

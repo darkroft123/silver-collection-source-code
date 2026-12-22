@@ -9,26 +9,15 @@ import lime.utils.Assets;
 import sys.FileSystem;
 #end
 
-using StringTools;
 
-/**
- * Utilidad modular para importar y portear escenarios y recursos en formato XML.
- * Diseñada para soportar Codename Engine (CNE) y expandible a futuros formatos XML.
- */
 class PorteadorXml {
 
-	/**
-	 * Comprueba si un string XML corresponde a un escenario de Codename Engine.
-	 */
 	public static function isCodenameStageXml(rawXml:String):Bool {
 		if (rawXml == null || rawXml.trim() == "") return false;
 		var trimmed = rawXml.trim();
 		return trimmed.contains("codename-engine-stage") || (trimmed.contains("<stage") && (trimmed.contains("<sprite") || trimmed.contains("<spr") || trimmed.contains("<boyfriend") || trimmed.contains("<dad") || trimmed.contains("<girlfriend")));
 	}
 
-	/**
-	 * Busca la ruta del archivo XML de un escenario en las diferentes carpetas de assets y mods.
-	 */
 	public static function getStageXmlPath(stage:String):String {
 		if (stage == null || stage == "") return null;
 		var stageLower = stage.toLowerCase().trim();
@@ -56,7 +45,12 @@ class PorteadorXml {
 		}
 
 		#if (sys && MODDING_ALLOWED)
-		for (mod in modding.ModList.getActiveMods(modding.PolymodHandler.metadataArrays)) {
+		var activeMods:Array<String> = modding.ModList.getActiveMods(modding.PolymodHandler.metadataArrays);
+		var curMod:String = utilities.Options.getData("curMod");
+		if (curMod != null && curMod != "" && !activeMods.contains(curMod)) {
+			activeMods.push(curMod);
+		}
+		for (mod in activeMods) {
 			for (s in [stage, stageLower, stageDash, stageSpace]) {
 				var paths = [
 					'mods/$mod/data/stages/$s.xml',
@@ -74,9 +68,6 @@ class PorteadorXml {
 		return null;
 	}
 
-	/**
-	 * Limpia el prefijo de carpeta de un stage (ej. "stages/BoxingRingDark/" -> "BoxingRingDark")
-	 */
 	public static function cleanStageFolder(folder:String):String {
 		if (folder == null) return "";
 		var f = folder.trim();
@@ -87,9 +78,6 @@ class PorteadorXml {
 		return f;
 	}
 
-	/**
-	 * Localiza la ruta del archivo PNG de un sprite de escenario en mods o assets.
-	 */
 	public static function resolveStageGraphicPath(folder:String, spriteName:String):String {
 		if (spriteName == null || spriteName == "" || spriteName.startsWith("#")) return null;
 		var cleanF = cleanStageFolder(folder);
@@ -119,7 +107,12 @@ class PorteadorXml {
 		}
 
 		#if (sys && MODDING_ALLOWED)
-		for (mod in modding.ModList.getActiveMods(modding.PolymodHandler.metadataArrays)) {
+		var activeMods:Array<String> = modding.ModList.getActiveMods(modding.PolymodHandler.metadataArrays);
+		var curMod:String = utilities.Options.getData("curMod");
+		if (curMod != null && curMod != "" && !activeMods.contains(curMod)) {
+			activeMods.push(curMod);
+		}
+		for (mod in activeMods) {
 			var modDirs:Array<String> = [];
 			if (cleanF != "") {
 				modDirs.push('mods/$mod/stages/images/$cleanF');
@@ -151,9 +144,6 @@ class PorteadorXml {
 		return null;
 	}
 
-	/**
-	 * Localiza los archivos de imagen (.png) y atlas (.xml) para spritesheets Sparrow de escenarios.
-	 */
 	public static function resolveStageAtlasPaths(folder:String, spriteName:String):{imagePath:String, xmlPath:String} {
 		if (spriteName == null || spriteName == "" || spriteName.startsWith("#")) return null;
 		var cleanF = cleanStageFolder(folder);
@@ -192,7 +182,12 @@ class PorteadorXml {
 		}
 
 		#if (sys && MODDING_ALLOWED)
-		for (mod in modding.ModList.getActiveMods(modding.PolymodHandler.metadataArrays)) {
+		var activeMods:Array<String> = modding.ModList.getActiveMods(modding.PolymodHandler.metadataArrays);
+		var curMod:String = utilities.Options.getData("curMod");
+		if (curMod != null && curMod != "" && !activeMods.contains(curMod)) {
+			activeMods.push(curMod);
+		}
+		for (mod in activeMods) {
 			var modDirs:Array<String> = [];
 			if (cleanF != "") {
 				modDirs.push('mods/$mod/stages/images/$cleanF');
@@ -227,10 +222,6 @@ class PorteadorXml {
 		return null;
 	}
 
-	/**
-	 * Autocompleta y registra las animaciones de un atlas Sparrow en el sprite FlxSprite.
-	 * Soporta detección automática de danceLeft/danceRight, idle y beatHit.
-	 */
 	public static function autoPopulateAtlasAnimations(sprite:flixel.FlxSprite, xmlPath:String, isBeat:Bool = false):Void {
 		if (sprite == null || xmlPath == null) return;
 		try {
@@ -297,9 +288,6 @@ class PorteadorXml {
 		}
 	}
 
-	/**
-	 * Busca la ruta del script (.hx o .lua) asociado a un escenario.
-	 */
 	public static function getStageScriptPath(stage:String):{path:String, isLua:Bool} {
 		if (stage == null || stage == "") return null;
 		var stageLower = stage.toLowerCase().trim();
@@ -337,7 +325,12 @@ class PorteadorXml {
 		#end
 
 		#if (sys && MODDING_ALLOWED)
-		for (mod in modding.ModList.getActiveMods(modding.PolymodHandler.metadataArrays)) {
+		var activeMods:Array<String> = modding.ModList.getActiveMods(modding.PolymodHandler.metadataArrays);
+		var curMod:String = utilities.Options.getData("curMod");
+		if (curMod != null && curMod != "" && !activeMods.contains(curMod)) {
+			activeMods.push(curMod);
+		}
+		for (mod in activeMods) {
 			for (s in [stage, stageLower, stageDash, stageSpace]) {
 				#if HSCRIPT_ALLOWED
 				var hxPaths = [
@@ -369,9 +362,6 @@ class PorteadorXml {
 		return null;
 	}
 
-	/**
-	 * Parsea un archivo XML de escenario de Codename Engine y lo traduce a la estructura nativa `StageData`.
-	 */
 	public static function parseCodenameStage(rawXml:String, ?stageName:String):StageData {
 		var xmlRoot:Xml = null;
 		try {
@@ -398,6 +388,7 @@ class PorteadorXml {
 		var zoom:Float = stageAccess.has.zoom ? Std.parseFloat(stageAccess.att.zoom) : 1.05;
 		var folder:String = stageAccess.has.folder ? stageAccess.att.folder : "";
 		if (folder.endsWith("/")) folder = folder.substr(0, folder.length - 1);
+		var scriptName:String = stageAccess.has.script ? stageAccess.att.script : ((stageName != null && stageName != "") ? stageName : name);
 
 		var startCamPosX:Float = stageAccess.has.startCamPosX ? Std.parseFloat(stageAccess.att.startCamPosX) : 0;
 		var startCamPosY:Float = stageAccess.has.startCamPosY ? Std.parseFloat(stageAccess.att.startCamPosY) : 0;
@@ -587,7 +578,6 @@ class PorteadorXml {
 					objIndex++;
 
 				default:
-					// Ignora nodos secundarios como ratings/combo o extensiones
 			}
 		}
 
@@ -599,7 +589,7 @@ class PorteadorXml {
 			camera_Zoom: zoom,
 			camera_Offsets: [[startCamPosX, startCamPosY], [startCamPosX, startCamPosY]],
 			objects: stageObjects,
-			scriptName: name,
+			scriptName: scriptName,
 			backgroundColor: "#000000",
 			imageDirectory: folder != "" ? folder : name,
 			useAbsolutePositions: true,

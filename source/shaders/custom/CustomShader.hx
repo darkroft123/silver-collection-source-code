@@ -5,7 +5,6 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import haxe.ds.StringMap;
 
-using StringTools;
 
 /**
  * Custom shader with tween support, GL program caching,

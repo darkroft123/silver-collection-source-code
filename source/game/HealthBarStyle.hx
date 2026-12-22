@@ -3,7 +3,6 @@ package game;
 import flixel.ui.FlxBar;
 import flixel.util.FlxColor;
 import flixel.math.FlxMath;
-import utilities.CoolUtil;
 
 class HealthBarStyle {
 	public var style:String = "default";

@@ -22,6 +22,9 @@ extern class Memory {
  	 * Returns the current resident set size (physical memory use) measured
  	 * in bytes, or zero if the value cannot be determined on this OS.
 	 */
+	@:native("trimWorkingSet")
+	public static function trimWorkingSet():Void;
+
 	@:native("getCurrentRSS")
 	public static function getCurrentUsage():SizeT;
 }
@@ -41,6 +44,7 @@ class Memory {
 	 * (Non cpp platform)
 	 * Returns 0.
 	 */
+	public static inline function trimWorkingSet():Void {}
 	public static inline function getCurrentUsage():UInt return 0;
 }
 #end

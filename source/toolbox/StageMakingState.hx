@@ -25,7 +25,6 @@ import flixel.addons.ui.FlxUIDropDownMenu;
 import flixel.ui.FlxButton;
 import haxe.Json;
 
-using StringTools;
 
 @:publicFields
 class StageMakingState extends MusicBeatState {

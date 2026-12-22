@@ -77,6 +77,10 @@ class ColorSwap {
 		return aFlash;
 	}
 
+	public inline function isIdentity():Bool {
+		return r == 255 && g == 0 && b == 0 && saturation == 0 && brightness == 0 && aFlash == 0;
+	}
+
 	public function new(?colArray:Array<EitherType<Int, Float>>) {
 		colArray ??= [255, 0, 0];
 
@@ -129,7 +133,6 @@ class ColorSwapShader extends FlxShader {
 	void main() {
 		vec4 col = flixel_texture2D(bitmap, openfl_TextureCoordv);
 		
-		// Des-premultiplicar el alfa para realizar operaciones en espacio de color real
 		vec4 colUnpacked = vec4(col.rgb / (col.a + 0.00001), col.a);
 
 		float avgGB = (colUnpacked.g + colUnpacked.b) * 0.5;
@@ -149,7 +152,6 @@ class ColorSwapShader extends FlxShader {
 		hsv.z = hsv.z * (1.0 + brightness);
 		colFinal.rgb = hsv2rgb(hsv);
 
-		// Volver a pre-multiplicar el alfa antes de enviar a gl_FragColor
 		gl_FragColor = vec4(colFinal.rgb * colFinal.a, colFinal.a);
 	}
 	')

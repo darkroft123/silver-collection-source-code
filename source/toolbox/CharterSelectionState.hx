@@ -18,7 +18,6 @@ import ui.Alphabet;
 import ui.HealthIcon;
 import game.FreeplaySong;
 import game.SongLoader;
-import utilities.Options;
 
 class CharterSelectionState extends MusicBeatState
 {
@@ -143,7 +142,6 @@ class CharterSelectionState extends MusicBeatState
 			
 			PlayState.SONG = SongLoader.loadFromJson(diff, song.name.toLowerCase());
 			PlayState.storyDifficultyStr = diff.toUpperCase();
-			PlayState.practiceMode = false;
 			PlayState.isStoryMode = false;
 			
 			if (PlayState.instance == null) {

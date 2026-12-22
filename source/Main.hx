@@ -68,7 +68,9 @@ class Main extends Sprite
 		Options.init();
 
 		system.FunkinCache.init();
-		system.OptimizedAssets.init();
+		#if (target.threaded || sys)
+		system.OptimizedBitmapData.mainThread = sys.thread.Thread.current();
+		#end
 
 		#if MODDING_ALLOWED
 		modding.ModList.load();
@@ -80,7 +82,17 @@ class Main extends Sprite
 		FlxG.signals.preStateSwitch.add(() ->
 		{
 			previousState = FlxG.state;
-			system.OptimizedBitmapData.releaseAllCPUData();
+
+			// Clear orphan timers and tweens to prevent memory leaks across states
+			flixel.tweens.FlxTween.globalManager.clear();
+			flixel.util.FlxTimer.globalManager.clear();
+
+			#if DISCORD_ALLOWED
+			utilities.DiscordClient.onError.removeAll();
+			utilities.DiscordClient.onDisconnect.removeAll();
+			utilities.DiscordClient.onReady.removeAll();
+			#end
+
 			if (previousState != null)
 				CoolUtil.clearMemory();
 		});
@@ -176,6 +188,48 @@ class Main extends Sprite
 
 	#if sys
 	/**
+	 * Logs silent errors that are caught by try/catch blocks but otherwise ignored.
+	 * Writes to crash/silent-errors.log and shows an in-game notification.
+	 * @param error The caught error/exception
+	 * @param context Description of where/what was happening
+	 * @param pos Optional position info (file, line number)
+	 */
+	public static function logSilentError(error:Dynamic, context:String, ?pos:haxe.PosInfos):Void {
+		if (!Options.getData("logSilentErrors"))
+			return;
+
+		var errorMsg:String = Std.string(error);
+		var location:String = (pos != null) ? pos.fileName + ":" + pos.lineNumber : "unknown";
+		var date:String = Date.now().toString();
+		date = StringTools.replace(date, " ", "_");
+		date = StringTools.replace(date, ":", "'");
+
+		var logEntry:String = '[$date] $location ($context): $errorMsg\n';
+
+		if (!FileSystem.exists("./crash/")) {
+			FileSystem.createDirectory("./crash/");
+		}
+
+		var logPath:String = Sys.getCwd() + "crash/silent-errors.log";
+
+		try {
+			var existing:String = "";
+			if (FileSystem.exists(logPath)) {
+				existing = File.getContent(logPath);
+			}
+			File.saveContent(logPath, existing + logEntry + "---\n");
+		} catch (e2:Dynamic) {
+			Sys.println("Failed to write silent error log: " + e2);
+		}
+
+		Sys.println("[SILENT ERROR] " + location + " (" + context + "): " + errorMsg);
+
+		try {
+			CoolUtil.coolError(errorMsg, "Silent Error @ " + context);
+		} catch (e3:Dynamic) {}
+	}
+
+	/**
 	 * Shoutout to @gedehari for making the crash logging code
 	 * They make some cool stuff check them out!
 	 * @see https://github.com/gedehari/IzzyEngine/blob/master/source/Main.hx
@@ -213,7 +267,12 @@ class Main extends Sprite
 		}
 
 		error += "\nUncaught Error: " + errorData;
-		path = Sys.getCwd() + "crash/" + "crash-" + errorData + '-on-' + date + ".txt";
+
+		// Sanitize errorData to prevent path traversal or invalid characters in crash filename
+		var sanitizedTag:String = ~/[\r\n\t\\\/:\*\?"<>\|]/g.replace(errorData, "_");
+		if (sanitizedTag.length > 60) sanitizedTag = sanitizedTag.substr(0, 60);
+
+		path = Sys.getCwd() + "crash/" + "crash-" + sanitizedTag + '-on-' + date + ".txt";
 
 		if (!FileSystem.exists("./crash/")) {
 			FileSystem.createDirectory("./crash/");
@@ -234,7 +293,9 @@ class Main extends Sprite
 			new Process('chmod', ['+x', crashPath]); // make sure we can run the file lol
 			#end
 			FlxG.stage.window.visible = false;
-			new Process(crashPath, ['--crash_path="' + path + '"']);
+			// Sanitize path parameter to prevent argument injection in subprocess execution
+			var cleanPath = StringTools.replace(path, '"', '');
+			new Process(crashPath, ['--crash_path=' + cleanPath]);
 			// trace(process.exitCode());
 		} else {
 			Sys.println("No crash dialog found! Making a simple alert instead...");

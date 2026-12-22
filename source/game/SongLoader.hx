@@ -1,7 +1,5 @@
 package game;
 
-import haxe.ds.ArraySort;
-import flixel.util.FlxSort;
 import utilities.NoteVariables;
 import haxe.Json;
 import lime.utils.Assets;
@@ -34,7 +32,10 @@ class SongLoader {
 			var tutorialPath:String = getPath('normal', 'tutorial', null);
 			if (!Assets.exists(tutorialPath)) {
 				trace("Why the fuck did you remove tutorial and the song doesn't exist too");
-				return null;
+				// Never return null here: downstream code dereferences the result
+				// (e.g. PlayState.SONG.song) and a null crashes the host mid-pick,
+				// which the opponent then reads as a disconnect/timeout.
+				return parseRaw("", folder, difficulty, mix);
 			}
 
 			raw = Assets.getText(tutorialPath).trim();
@@ -72,6 +73,7 @@ class SongLoader {
 				modchartPath: "",
 				modchartingTools: false,
 				cameraEvents: false,
+				cameraUtilities: false,
 				keyCount: 4,
 				playerKeyCount: 4,
 				events: [],
@@ -79,7 +81,7 @@ class SongLoader {
 				endCutscene: "",
 				timescale: [4, 4],
 				chartOffset: 0.0,
-				specialAudioName: "",
+				specialAudioName: null,
 				chartType: LEGACY,
 				gfVersion: "gf",
 				mania: null,
@@ -169,6 +171,7 @@ class SongLoader {
 			modchartingTools: false,
 			modchartPath: null,
 			cameraEvents: false,
+			cameraUtilities: false,
 			mania: null,
 			gfVersion: null,
 			events: [],
@@ -257,6 +260,7 @@ class SongLoader {
 			modchartPath: "",
 			modchartingTools: false,
 			cameraEvents: false,
+			cameraUtilities: false,
 			keyCount: 4,
 			playerKeyCount: 4,
 			events: events != null ? events : [],
@@ -264,7 +268,7 @@ class SongLoader {
 			endCutscene: "",
 			timescale: [4, 4],
 			chartOffset: 0.0,
-			specialAudioName: "",
+			specialAudioName: null,
 			chartType: LEGACY,
 			gfVersion: "gf",
 			player3: "gf",
@@ -530,6 +534,9 @@ class SongLoader {
 		if (song.notes != null) {
 			for (i in 0...song.notes.length) {
 				var sec:Section = song.notes[i];
+				if (sec.changeTimeScale != true && (sec.timeScale == null || sec.timeScale.length < 2)) {
+					sec.lengthInSteps = Math.floor((16 / (song.timescale != null ? song.timescale[1] : 4)) * (song.timescale != null ? song.timescale[0] : 4));
+				}
 				var notes:Array<Dynamic> = sec.sectionNotes;
 				var noteCount:Int = notes.length;
 				var noteIndex:Int = 0;
@@ -586,7 +593,7 @@ class SongLoader {
 							meta = loadedMeta;
 							break;
 						}
-					} catch (e:Dynamic) {}
+					} catch (e:Dynamic) { Main.logSilentError(e, "SongLoader: parse metadata.json"); }
 				}
 			}
 		}
@@ -640,15 +647,16 @@ class SongLoader {
 			modchartPath: "",
 			modchartingTools: false,
 			cameraEvents: false,
+			cameraUtilities: false,
 			keyCount: 4,
 			playerKeyCount: 4,
 			events: [],
 			cutscene: "",
 			endCutscene: "",
 			timescale: [4, 4],
-			chartOffset: 0.0,
-			specialAudioName: "",
-			chartType: CODENAME,
+				chartOffset: 0.0,
+				specialAudioName: null,
+				chartType: CODENAME,
 			mania: null,
 			moveCamera: false,
 			validScore: true,
@@ -702,28 +710,147 @@ class SongLoader {
 								break;
 							}
 						}
-					} catch (e:Dynamic) {}
+					} catch (e:Dynamic) { Main.logSilentError(e, "SongLoader: parse chart events"); }
 				}
 			}
 		}
-		var bpmChanges:Map<Int, Float> = new Map();
 		var cameraFocusSections:Map<Int, Bool> = new Map();
 		var altAnimSections:Map<Int, Bool> = new Map();
+
+		// Tempo changes are stored in *time* by Codename, but our chart model is
+		// section based and a section is 16 steps, so its length in milliseconds
+		// depends on the tempo that is playing while it runs. The old code froze
+		// `measureCrochet` at the base BPM, which meant every BPM change landed on
+		// the wrong section and every later section boundary drifted out of sync
+		// with the notes. Here the section timeline is built first, cutting a new
+		// section wherever a tempo change happens so the mapping stays exact.
+		var maxNoteTime:Float = 0;
+		for (n in allNotes) {
+			if (n.time + n.sLen > maxNoteTime) maxNoteTime = n.time + n.sLen;
+		}
+		for (ev in cneEvents) {
+			if (ev != null && ev.time != null) {
+				var evTime:Float = Std.parseFloat(Std.string(ev.time));
+				if (evTime > maxNoteTime) maxNoteTime = evTime;
+			}
+		}
 
 		var crochet:Float = (60 / bpm) * 1000;
 		var measureCrochet:Float = crochet * 4;
 
+		// ---- 1. collect tempo events -------------------------------------
+		var tempoEvents:Array<{time:Float, bpm:Float, continuous:Bool, steps:Float}> = [];
+		for (ev in cneEvents) {
+			var name:String = ev.name != null ? Std.string(ev.name) : "";
+			if (name != "BPM Change" && name != "Continuous BPM Change") continue;
+
+			var params:Array<Dynamic> = ev.params != null ? cast ev.params : [];
+			var newBpm:Float = params.length > 0 ? Std.parseFloat(Std.string(params[0])) : bpm;
+			if (Math.isNaN(newBpm) || newBpm <= 0) newBpm = bpm;
+
+			var newTime:Float = ev.time != null ? Std.parseFloat(Std.string(ev.time)) : 0.0;
+			var rampSteps:Float = params.length > 1 ? Std.parseFloat(Std.string(params[1])) : 0.0;
+			var isRamp:Bool = name == "Continuous BPM Change";
+
+			// A continuous change starts ramping now and finishes `steps` steps
+			// later, so for the section timeline it counts as a change at its end.
+			if (isRamp) {
+				var sc:Float = (60 / bpm) * 1000 / 4;
+				if (sc <= 0) sc = 1;
+				if (Math.isNaN(rampSteps) || rampSteps < 0) rampSteps = 0;
+				newTime += rampSteps * sc;
+			}
+
+			tempoEvents.push({time: newTime, bpm: newBpm, continuous: isRamp, steps: rampSteps});
+		}
+		tempoEvents.sort((a, b) -> Std.int(a.time - b.time));
+
+		// ---- 2. build the section timeline -------------------------------
+		var secStart:Array<Float> = [];
+		var secBpm:Array<Float> = [];
+		var secChange:Array<Bool> = [];
+		var secSteps:Array<Int> = [];
+
+		var t:Float = 0;
+		var curBpm:Float = bpm;
+		var pendingChange:Bool = false;
+		var ti:Int = 0;
+		var guard:Int = 0;
+		var hardLimit:Float = maxNoteTime + measureCrochet * 4;
+
+		while (t < hardLimit && guard++ < 10000) {
+			// consume every tempo change that begins at this exact position
+			while (ti < tempoEvents.length && tempoEvents[ti].time <= t + 0.01) {
+				curBpm = tempoEvents[ti].bpm;
+				ti++;
+				pendingChange = true;
+			}
+
+			var naturalEnd:Float = t + 4 * (60 / curBpm) * 1000;
+			var nextTime:Float = ti < tempoEvents.length ? tempoEvents[ti].time : Math.POSITIVE_INFINITY;
+
+			if (nextTime < naturalEnd - 0.01) {
+				// a tempo change falls inside this section: close it early so
+				// the new tempo gets a section of its own
+				var sc0:Float = (60 / curBpm) * 1000 / 4;
+				var partial:Int = sc0 > 0 ? Std.int(Math.max(1, Math.round((nextTime - t) / sc0))) : 16;
+				secStart.push(t);
+				secBpm.push(curBpm);
+				secChange.push(pendingChange);
+				secSteps.push(partial);
+				pendingChange = false;
+				t = nextTime;
+				continue;
+			}
+
+			secStart.push(t);
+			secBpm.push(curBpm);
+			secChange.push(pendingChange);
+			secSteps.push(16);
+			pendingChange = false;
+			t = naturalEnd;
+		}
+
+		if (secStart.length < 4) {
+			while (secStart.length < 4) {
+				secStart.push(t);
+				secBpm.push(bpm);
+				secChange.push(false);
+				secSteps.push(16);
+				t += 4 * (60 / bpm) * 1000;
+			}
+		}
+
+		var totalSections:Int = secStart.length;
+
+		function sectionAt(time:Float):Int {
+			if (time <= 0) return 0;
+			var lo:Int = 0;
+			var hi:Int = totalSections - 1;
+			while (lo < hi) {
+				var mid:Int = (lo + hi + 1) >> 1;
+				if (secStart[mid] <= time) lo = mid; else hi = mid - 1;
+			}
+			return lo;
+		}
+
+		// ---- 3. events ----------------------------------------------------
 		for (ev in cneEvents) {
 			var name:String = ev.name != null ? Std.string(ev.name) : "";
 			var time:Float = ev.time != null ? Std.parseFloat(Std.string(ev.time)) : 0.0;
 			var params:Array<Dynamic> = ev.params != null ? cast ev.params : [];
-			var secIndex:Int = Math.floor(time / measureCrochet);
+			var secIndex:Int = sectionAt(time);
 
 			switch (name) {
-				case "BPM Change" | "Continuous BPM Change":
+				case "BPM Change":
 					var newBpm:Float = params.length > 0 ? Std.parseFloat(Std.string(params[0])) : bpm;
-					bpmChanges.set(secIndex, newBpm);
-					output.events.push(["BPM Change", time, Std.string(newBpm), ""]);
+					if (!Math.isNaN(newBpm) && newBpm > 0)
+						output.events.push(["BPM Change", time, Std.string(newBpm), ""]);
+				case "Continuous BPM Change":
+					var rampBpm:Float = params.length > 0 ? Std.parseFloat(Std.string(params[0])) : bpm;
+					var rampSteps:Float = params.length > 1 ? Std.parseFloat(Std.string(params[1])) : 0.0;
+					if (!Math.isNaN(rampBpm) && rampBpm > 0)
+						output.events.push(["Continuous BPM Change", time, '${rampBpm},${rampSteps}', ""]);
 				case "Scroll Speed Change":
 					var newSpeed:Float = params.length > 1 ? Std.parseFloat(Std.string(params[1])) : 1.0;
 					var tweenDuration:Float = params.length > 2 ? Std.parseFloat(Std.string(params[2])) : 0.0;
@@ -731,7 +858,6 @@ class SongLoader {
 				case "Play Animation":
 					var charTarget:Int = params.length > 0 ? Std.int(params[0]) : 0;
 					var animName:String = params.length > 1 ? Std.string(params[1]) : "idle";
-					var forced:Bool = params.length > 2 ? (params[2] == true || params[2] == 1) : true;
 					output.events.push(["play character animation", time, charTarget == 1 ? "bf" : (charTarget == 2 ? "gf" : "dad"), animName]);
 				case "Alt Animation Toggle":
 					var enable:Bool = params.length > 0 ? (params[0] == true || params[0] == 1) : true;
@@ -747,45 +873,38 @@ class SongLoader {
 			}
 		}
 
-		var maxTime:Float = 0;
-		for (n in allNotes) {
-			if (n.time + n.sLen > maxTime) maxTime = n.time + n.sLen;
-		}
-		var totalSections:Int = Math.ceil(maxTime / measureCrochet) + 2;
-		if (totalSections < 4) totalSections = 4;
-
+		// ---- 4. emit sections ---------------------------------------------
 		var curMustHit:Bool = true;
-		var curBpm:Float = bpm;
 		var curAlt:Bool = false;
 
 		for (sec in 0...totalSections) {
 			if (cameraFocusSections.exists(sec)) curMustHit = cameraFocusSections.get(sec);
-			if (bpmChanges.exists(sec)) curBpm = bpmChanges.get(sec);
 			if (altAnimSections.exists(sec)) curAlt = altAnimSections.get(sec);
 
 			output.notes.push({
 				sectionNotes: [],
-				lengthInSteps: 16,
+				lengthInSteps: secSteps[sec],
 				mustHitSection: curMustHit,
-				bpm: curBpm,
-				changeBPM: bpmChanges.exists(sec),
+				bpm: secBpm[sec],
+				changeBPM: secChange[sec],
 				altAnim: curAlt,
 				timeScale: [4, 4],
 				changeTimeScale: false
 			});
 		}
 
+		// ---- 5. place notes -------------------------------------------------
 		for (n in allNotes) {
-			var secIndex:Int = Math.floor(n.time / measureCrochet);
-			if (secIndex < 0) secIndex = 0;
+			var secIndex:Int = sectionAt(n.time);
 			while (secIndex >= output.notes.length) {
+				var prevSec = output.notes[output.notes.length - 1];
 				output.notes.push({
 					sectionNotes: [],
 					lengthInSteps: 16,
-					mustHitSection: curMustHit,
-					bpm: curBpm,
+					mustHitSection: prevSec.mustHitSection,
+					bpm: prevSec.bpm,
 					changeBPM: false,
-					altAnim: curAlt,
+					altAnim: prevSec.altAnim,
 					timeScale: [4, 4],
 					changeTimeScale: false
 				});
@@ -805,6 +924,28 @@ class SongLoader {
 		output.events = normalizeEvents(output.events);
 
 		return output;
+	}
+
+	public static function getSectionStartTimes(song:SongData):Array<Float> {
+		var startTimes:Array<Float> = [];
+		if (song == null || song.notes == null || song.notes.length == 0) return [0.0];
+
+		var curTime:Float = 0.0;
+		var curBpm:Float = (song.bpm != null && song.bpm > 0) ? song.bpm : 100.0;
+
+		for (i in 0...song.notes.length) {
+			startTimes.push(curTime);
+			var sec = song.notes[i];
+			if (sec != null) {
+				if (sec.changeBPM == true && sec.bpm > 0) {
+					curBpm = sec.bpm;
+				}
+				var steps:Int = Conductor.sectionLengthInSteps(sec);
+				var stepCrochet:Float = (60.0 / curBpm) * 1000.0 / 4.0;
+				curTime += steps * stepCrochet;
+			}
+		}
+		return startTimes;
 	}
 
 	public static function exportToPsych(song:SongData, events:Array<Array<Dynamic>>):Dynamic {
@@ -838,6 +979,7 @@ class SongLoader {
 
 		var groupedMap:Map<String, Array<Array<Dynamic>>> = new Map<String, Array<Array<Dynamic>>>();
 		var timeOrder:Array<Float> = [];
+		var secStartTimes = getSectionStartTimes(song);
 
 		var rawEvents = (events != null && events.length > 0) ? events : (song.events != null ? song.events : []);
 		for (e in rawEvents) {
@@ -845,6 +987,11 @@ class SongLoader {
 			var time:Float = Std.parseFloat(Std.string(e[1]));
 			var v1:String = e[2] != null ? Std.string(e[2]) : "";
 			var v2:String = e[3] != null ? Std.string(e[3]) : "";
+
+			if (name.toLowerCase() == "bpm change" || name.toLowerCase() == "change bpm" || name.toLowerCase() == "set bpm") {
+				name = "Change BPM";
+			}
+
 			var timeKey:String = Std.string(time);
 
 			if (!groupedMap.exists(timeKey)) {
@@ -853,6 +1000,34 @@ class SongLoader {
 			}
 			groupedMap.get(timeKey).push([name, v1, v2]);
 		}
+
+		// Also convert section-based BPM changes into Psych "Change BPM" events if not already present
+		if (song.notes != null) {
+			for (i in 0...song.notes.length) {
+				var sec = song.notes[i];
+				if (sec != null && sec.changeBPM == true && sec.bpm > 0) {
+					var st = secStartTimes[i];
+					var stKey = Std.string(st);
+					var alreadyHas = false;
+					if (groupedMap.exists(stKey)) {
+						for (ev in groupedMap.get(stKey)) {
+							if (ev[0] == "Change BPM" || ev[0] == "BPM Change") {
+								alreadyHas = true;
+								break;
+							}
+						}
+					}
+					if (!alreadyHas) {
+						if (!groupedMap.exists(stKey)) {
+							groupedMap.set(stKey, []);
+							timeOrder.push(st);
+						}
+						groupedMap.get(stKey).push(["Change BPM", Std.string(sec.bpm), ""]);
+					}
+				}
+			}
+		}
+
 		timeOrder.sort((a, b) -> Std.int(a - b));
 
 		var psychEvents:Array<Dynamic> = [];
@@ -995,6 +1170,31 @@ class SongLoader {
 			});
 		}
 
+		// Also export section-based BPM changes as Codename "BPM Change" events
+		if (song.notes != null) {
+			var secStartTimes = getSectionStartTimes(song);
+			for (i in 0...song.notes.length) {
+				var sec = song.notes[i];
+				if (sec != null && sec.changeBPM == true && sec.bpm > 0) {
+					var st = secStartTimes[i];
+					var alreadyHas = false;
+					for (ev in cneEvents) {
+						if (ev.name == "BPM Change" && Math.abs(ev.time - st) < 1.0) {
+							alreadyHas = true;
+							break;
+						}
+					}
+					if (!alreadyHas) {
+						cneEvents.push({
+							name: "BPM Change",
+							time: st,
+							params: [sec.bpm]
+						});
+					}
+				}
+			}
+		}
+
 		cneEvents.sort((a, b) -> {
 			var dt = a.time - b.time;
 			if (dt != 0) return dt > 0 ? 1 : -1;
@@ -1121,7 +1321,7 @@ class SongLoader {
 			case "health drain":
 				return {name: "Health Drain", params: [numf(v1, 0.02)]};
 
-			case "bpm change":
+			case "bpm change" | "change bpm" | "set bpm":
 				return {name: "BPM Change", params: [numf(v1, 100)]};
 
 			case "altanim" | "alt animation toggle":
@@ -1194,6 +1394,7 @@ typedef SongData = {
 	var modchartPath:Null<String>;
 	var modchartingTools:Null<Bool>;
 	var cameraEvents:Null<Bool>;
+	var cameraUtilities:Null<Bool>;
 
 	var keyCount:Null<Int>;
 	var playerKeyCount:Null<Int>;

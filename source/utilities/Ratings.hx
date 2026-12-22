@@ -1,7 +1,6 @@
 package utilities;
 
 import openfl.utils.Assets;
-import game.Conductor;
 import states.PlayState;
 
 class Ratings {

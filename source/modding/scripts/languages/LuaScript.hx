@@ -26,6 +26,7 @@ import llua.Lua;
 import llua.Lua.Lua_helper;
 import llua.State;
 import llua.LuaL;
+import flixel.FlxBasic;
 import flixel.FlxSprite;
 import states.PlayState;
 import lime.utils.Assets;
@@ -51,7 +52,6 @@ import flixel.addons.display.FlxBackdrop;
 import flixel.addons.display.FlxGridOverlay;
 import ui.AudioVisualizer;
 
-using StringTools;
 
 typedef LuaCamera = {
 	var cam:FlxCamera;
@@ -72,8 +72,19 @@ class LuaScript extends Script {
 	public static var lua_Jsons:Map<String, Dynamic>;
 	public static var lua_Tweens:Map<String, FlxTween>;
 
-	/** Limpia todos los maps estáticos - llamar al inicio de cada canción. */
+	public static var lua_AddedCharacters:Map<String, Array<Character>> = new Map();
+	public static var lua_PrecachedCharacters:Map<String, Array<Character>> = new Map();
+	public static var lua_CharDuplicates:Array<Dynamic> = [];
+	public static var lua_OwnedCharIds:Map<String, Character> = new Map();
+	public static var lua_DuplicateCounters:Map<String, Int> = new Map();
+	public static var lua_GroupShells:Map<String, Dynamic> = new Map();
+	public static var lua_SavedPositions:Map<String, {x:Float, y:Float}> = new Map();
+
+	static var charSyncHooked:Bool = false;
+	static var charSyncCallback:Void->Void = null;
+
 	public static function resetAllStaticMaps():Void {
+		purgeAddedCharacters();
 		if (lua_Sprites != null) { for (k in lua_Sprites.keys()) { var s = lua_Sprites.get(k); if (s != null && k != "boyfriend" && k != "girlfriend" && k != "dad") { s.kill(); s.destroy(); } } lua_Sprites.clear(); }
 		if (lua_Characters != null) lua_Characters.clear();
 		if (lua_Sounds != null) { for (s in lua_Sounds) { if (s != null) { s.stop(); s.destroy(); } } lua_Sounds.clear(); }
@@ -83,6 +94,7 @@ class LuaScript extends Script {
 		if (lua_CreatedCameras != null) lua_CreatedCameras = [];
 		if (lua_Jsons != null) lua_Jsons.clear();
 		if (lua_Tweens != null) { for (t in lua_Tweens) { if (t != null) { t.cancel(); t.destroy(); } } lua_Tweens.clear(); }
+		if (lua_SavedPositions != null) lua_SavedPositions.clear();
 	}
 
 	static function ensureMapsInitialized():Void {
@@ -96,12 +108,12 @@ class LuaScript extends Script {
 			lua_CreatedCameras = [];
 			lua_Jsons = new Map();
 			lua_Tweens = new Map();
+			lua_SavedPositions = new Map();
 		}
 	}
 
 	function initDefaultSprites():Void {
 		ensureMapsInitialized();
-		// Solo setear defaults si PlayState ya tiene personajes
 		if (PlayState.boyfriend != null) lua_Sprites.set('boyfriend', PlayState.boyfriend);
 		if (PlayState.gf != null) lua_Sprites.set('girlfriend', PlayState.gf);
 		if (PlayState.dad != null) lua_Sprites.set('dad', PlayState.dad);
@@ -110,34 +122,21 @@ class LuaScript extends Script {
 		if (PlayState.dad != null) lua_Characters.set('dad', PlayState.dad);
 	}
 	/// Whether the current song is being played from the opponent side.
-	/// When true, X coordinates that lua charts apply to strums are mirrored
-	/// about each strum's resting position so the choreography reads the same
-	/// as the author intended from Boyfriend's perspective.
-	function isOpponentMirrorActive():Bool {
-		return PlayState.characterPlayingAs == 1;
+	static function getLuaTableVal(props:Dynamic, key:String):Dynamic {
+		if (props == null) return null;
+		if (Std.isOfType(props, haxe.ds.StringMap)) {
+			var map:haxe.ds.StringMap<Dynamic> = cast props;
+			return map.get(key);
+		}
+		if (Reflect.hasField(props, key)) {
+			return Reflect.field(props, key);
+		}
+		try {
+			return Reflect.getProperty(props, key);
+		} catch (e:Dynamic) { Main.logSilentError(e, "LuaScript: Reflect.getProperty fallback"); }
+		return null;
 	}
 
-	/// Returns the strum index if `id` is a plain numeric strum index.
-	function getStrumIndexForId(id:String):Int {
-		if (id == null || id.length == 0 || Std.parseInt(id) == null)
-			return -1;
-		var p = Std.parseInt(id);
-		if (p == null || p < 0 || p >= PlayState.strumLineNotes.length)
-			return -1;
-		return p;
-	}
-
-	#if MODCHARTING_TOOLS
-	/// Resting X position used as mirror pivot for a strum.
-	inline function getStrumBaseX(i:Int, fallback:Float):Float {
-		var arr = modcharting.NoteMovement.defaultStrumX;
-		if (i >= 0 && i < arr.length && arr[i] > 0)
-			return arr[i];
-		return fallback;
-	}
-	#end
-
-	/** Resuelve alias de personaje (dad/bf/gf). Retorna null si no es un alias conocido. */
 	function resolveCharAlias(id:String):Dynamic {
 		return switch(id.toLowerCase().trim()) {
 			case 'dad' | 'opponent': PlayState.dad;
@@ -147,7 +146,723 @@ class LuaScript extends Script {
 		};
 	}
 
-	/** Copia todas las propiedades visuales de un sprite a otro. */
+	function resolveSpriteTarget(id:Dynamic):Dynamic {
+		var idStr:String = Std.string(id);
+		var char = getCharacterByName(idStr);
+		if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0)
+			return char.otherCharacters[0];
+		return getActorByName(idStr);
+	}
+
+
+	static function charSideFromString(side:String):String {
+		return switch ((side == null ? "" : side).toLowerCase().trim()) {
+			case "dad" | "opponent" | "player2" | "enemy" | "1": 'dad';
+			case "gf" | "girlfriend" | "player3" | "2": 'gf';
+			case "player" | "bf" | "boyfriend" | "player1" | "0": 'bf';
+			default: 'dad';
+		};
+	}
+
+	static function getSideMainCharacter(side:String):Character {
+		return switch (side) {
+			case 'dad': PlayState.dad;
+			case 'gf': PlayState.gf;
+			default: PlayState.boyfriend;
+		};
+	}
+
+	static function getSideOriginalCharacters(side:String):Array<Character> {
+		var main = getSideMainCharacter(side);
+		if (main == null) return [];
+
+		if (main.otherCharacters != null && main.otherCharacters.length > 0) {
+			var added = getAddedCharactersOrNull(side);
+			var list:Array<Character> = [];
+
+			for (char in main.otherCharacters)
+				if (char != null && (added == null || added.indexOf(char) == -1)) list.push(char);
+
+			return list;
+		}
+
+		return [main];
+	}
+
+	static function getAddedCharactersOrNull(side:String):Array<Character> {
+		if (lua_AddedCharacters == null) return null;
+		return lua_AddedCharacters.get(side);
+	}
+
+	static function getSideGroupAnchor(side:String):Character {
+		var main = getSideMainCharacter(side);
+		if (main == null) return null;
+
+		if (main.otherCharacters != null && main.otherCharacters.length > 0) {
+			var id = (main.mainCharacterID >= 0 && main.mainCharacterID < main.otherCharacters.length) ? main.mainCharacterID : 0;
+			return main.otherCharacters[id];
+		}
+
+		return main;
+	}
+
+	static function getAddedCharacters(side:String):Array<Character> {
+		if (lua_AddedCharacters == null) lua_AddedCharacters = new Map();
+		if (!lua_AddedCharacters.exists(side)) lua_AddedCharacters.set(side, []);
+		return lua_AddedCharacters.get(side);
+	}
+
+	static function getSideIdPrefixes(side:String):Array<String> {
+		return switch (side) {
+			case 'dad': ["dad", "dadCharacter"];
+			case 'gf': ["gf", "gfCharacter"];
+			default: ["bf", "bfCharacter"];
+		};
+	}
+
+	static function getSideCharacterIds(side:String):Array<String> {
+		var prefixes = getSideIdPrefixes(side);
+		var all = getSideOriginalCharacters(side).concat(getAddedCharacters(side));
+		var ids:Array<String> = [];
+
+		for (i in 0...all.length) {
+			if (all[i] == null) continue;
+			ids.push(prefixes[0] + i);
+			ids.push(prefixes[1] + i);
+		}
+
+		return ids;
+	}
+
+	static function unregisterOwnedCharIds(char:Character):Void {
+		if (lua_OwnedCharIds == null || char == null) return;
+
+		var toRemove:Array<String> = [];
+
+		for (key => owned in lua_OwnedCharIds)
+			if (owned == char) toRemove.push(key);
+
+		for (key in toRemove) {
+			lua_OwnedCharIds.remove(key);
+			if (lua_Sprites != null && lua_Sprites.get(key) == char) lua_Sprites.remove(key);
+			if (lua_Characters != null && lua_Characters.get(key) == char) lua_Characters.remove(key);
+		}
+	}
+
+	static function registerOwnedCharId(id:String, char:Character):Void {
+		if (lua_OwnedCharIds == null) lua_OwnedCharIds = new Map();
+
+		var previous = lua_OwnedCharIds.get(id);
+		if (previous != null && previous != char) unregisterOwnedCharIds(previous);
+
+		lua_OwnedCharIds.set(id, char);
+
+		if (lua_Sprites != null) lua_Sprites.set(id, char);
+		if (lua_Characters != null) lua_Characters.set(id, char);
+	}
+
+	static function refreshSideIds(side:String):Void {
+		if (lua_Sprites == null || lua_Characters == null) return;
+
+		var prefixes = getSideIdPrefixes(side);
+		var originals = getSideOriginalCharacters(side);
+		var all = originals.concat(getAddedCharacters(side));
+
+		for (i in 0...all.length) {
+			var char = all[i];
+			if (char == null) continue;
+
+			lua_Sprites.set(prefixes[0] + i, char);
+			lua_Characters.set(prefixes[0] + i, char);
+			lua_Sprites.set(prefixes[1] + i, char);
+			lua_Characters.set(prefixes[1] + i, char);
+		}
+
+		var stale:Array<String> = [];
+
+		for (key => owned in lua_OwnedCharIds) {
+			if (owned == null) {
+				stale.push(key);
+			} else {
+				var charSide = findSideOfCharacter(owned);
+				if (charSide != null && charSide == side && all.indexOf(owned) == -1) {
+					stale.push(key);
+				}
+			}
+		}
+
+		for (key in stale) {
+			var owned = lua_OwnedCharIds.get(key);
+			lua_OwnedCharIds.remove(key);
+			if (lua_Sprites != null && lua_Sprites.get(key) == owned) lua_Sprites.remove(key);
+			if (lua_Characters != null && lua_Characters.get(key) == owned) lua_Characters.remove(key);
+		}
+	}
+
+	static function findSideOfCharacter(char:Character):String {
+		if (char == null || lua_AddedCharacters == null) return null;
+
+		for (side => list in lua_AddedCharacters)
+			if (list != null && list.indexOf(char) != -1) return side;
+
+		return null;
+	}
+
+	static function findSideOfMainCharacter(char:Character):String {
+		if (char == null) return null;
+
+		for (side in ["dad", "bf", "gf"])
+			for (member in getSideOriginalCharacters(side))
+				if (member == char) return side;
+
+		return null;
+	}
+
+	static function uniqueDuplicateId(base:String):String {
+		if (lua_DuplicateCounters == null) lua_DuplicateCounters = new Map();
+
+		var count:Int = lua_DuplicateCounters.exists(base) ? lua_DuplicateCounters.get(base) : 0;
+		var id = "";
+
+		do {
+			count++;
+			id = base + "_dup" + count;
+		} while ((lua_Characters != null && lua_Characters.exists(id)) || (lua_Sprites != null && lua_Sprites.exists(id)));
+
+		lua_DuplicateCounters.set(base, count);
+		return id;
+	}
+
+	static function applyActorScale(actor:Dynamic, scaleX:Float, scaleY:Float):Void {
+		if (actor == null) return;
+
+		if (!Std.isOfType(actor, Character)) {
+			actor.setGraphicSize(actor.width * scaleX, actor.height * scaleY);
+			return;
+		}
+
+		var c:Character = cast actor;
+		var prevScaleX:Float = c.scale.x;
+		var prevScaleY:Float = c.scale.y;
+		var prevWidth:Float = c.width;
+		var prevHeight:Float = c.height;
+		var prevOffsetX:Float = c.positioningOffset[0];
+		var prevOffsetY:Float = c.positioningOffset[1];
+
+		var baseScale:Float = c.graphicSize;
+		var newScaleX:Float = baseScale * scaleX;
+		var newScaleY:Float = baseScale * scaleY;
+
+
+		c.scale.set(newScaleX, newScaleY);
+
+		var ratioX:Float = (prevScaleX != 0) ? newScaleX / prevScaleX : 1.0;
+		var ratioY:Float = (prevScaleY != 0) ? newScaleY / prevScaleY : 1.0;
+		var offsetX:Float = prevOffsetX * ratioX;
+		var offsetY:Float = prevOffsetY * ratioY;
+
+		c.positioningOffset[0] = offsetX;
+		c.positioningOffset[1] = offsetY;
+
+		c.x += prevWidth * (1 - ratioX) / 2 + (prevOffsetX - offsetX);
+		c.y += prevHeight * (1 - ratioY) + (prevOffsetY - offsetY);
+
+		
+		c.updateAnimOffsets();
+	}
+
+	
+	function insertCharacterIntoPlayState(char:Character, after:Character):Void {
+		if (char == null || PlayState.instance == null) return;
+
+		var ps = PlayState.instance;
+
+		if (char.coolTrail != null) {
+			ps.remove(char.coolTrail);
+			ps.add(char.coolTrail);
+		}
+
+		var idx = (after != null) ? ps.members.indexOf(after) : -1;
+
+		if (idx >= 0)
+			ps.insert(idx + 1, char);
+		else
+			ps.add(char);
+	}
+
+	static function getDrawableGroups():Array<Dynamic> {
+		var groups:Array<Dynamic> = [];
+		var ps = PlayState.instance;
+		if (ps == null) return groups;
+
+		var stage = ps.stage;
+		if (stage != null) {
+			groups.push(stage.members);
+			if (stage.infrontOfGFSprites != null) groups.push(stage.infrontOfGFSprites.members);
+			if (stage.foregroundSprites != null) groups.push(stage.foregroundSprites.members);
+		}
+		groups.push(ps.members);
+
+		return groups;
+	}
+
+	static function setSideMainCharacter(side:String, char:Character):Void {
+		if (char == null) return;
+
+		var ps = PlayState.instance;
+
+		switch (side) {
+			case 'dad':
+				PlayState.dad = char;
+
+				if (ps != null && ps.cameraEventHandler != null) ps.cameraEventHandler.dad = char;
+
+			case 'gf':
+				PlayState.gf = char;
+
+			default:
+				PlayState.boyfriend = cast char;
+
+				if (ps != null && ps.cameraEventHandler != null) ps.cameraEventHandler.boyfriend = cast char;
+		}
+	}
+
+	static function syncSideGroupAfterCharacterChange(side:String):Void {
+		if (lua_GroupShells == null || !lua_GroupShells.exists(side)) return;
+		if (getSideMainCharacter(side) == lua_GroupShells.get(side).shell) return;
+
+		var ps = PlayState.instance;
+		var added = getAddedCharactersOrNull(side);
+
+		if (added != null) {
+			for (char in added) {
+				if (char == null || !char.exists) continue;
+
+				if (ps != null) {
+					ps.remove(char);
+					detachCharacterFromSideGroup(side, char);
+				}
+
+				char.destroy();
+			}
+		}
+
+		if (lua_AddedCharacters != null) lua_AddedCharacters.remove(side);
+		lua_GroupShells.remove(side);
+
+		refreshSideIds(side);
+	}
+
+	static function createGroupShell(original:Character, isPlayer:Bool):Character {
+		if (original == null) return null;
+
+		var shell:Character = isPlayer
+			? new Boyfriend(original.x, original.y, "", false, original.scaleMult)
+			: new Character(original.x, original.y, "", false, false, original.scaleMult);
+
+		if (shell == null) return null;
+
+		shell.curCharacter = original.curCharacter;
+		shell.icon = original.icon;
+		shell.isPlayer = original.isPlayer;
+		shell.flipX = original.flipX;
+		shell.alpha = original.alpha;
+		shell.color = original.color;
+		shell.antialiasing = original.antialiasing;
+		shell.graphicSize = original.graphicSize;
+		shell.dancesLeftAndRight = original.dancesLeftAndRight;
+		shell.offsetsFlipWhenEnemy = original.offsetsFlipWhenEnemy;
+		shell.offsetsFlipWhenPlayer = original.offsetsFlipWhenPlayer;
+		shell.swapLeftAndRightSingPlayer = original.swapLeftAndRightSingPlayer;
+		shell.deathCharacter = original.deathCharacter;
+		shell.singDuration = original.singDuration;
+		shell.holdTime = original.holdTime;
+		shell.positioningOffset = [original.positioningOffset[0], original.positioningOffset[1]];
+		shell.cameraOffset = [original.cameraOffset[0], original.cameraOffset[1]];
+		shell.scrollFactor.set(original.scrollFactor.x, original.scrollFactor.y);
+		shell.zIndex = original.zIndex;
+		shell.cameras = original.cameras;
+		shell.visible = false;
+
+		@:privateAccess shell.ignoreDraw = true;
+
+		return shell;
+	}
+
+	static function trackGroupShell(side:String, shell:Character, original:Character):Void {
+		if (lua_GroupShells == null) lua_GroupShells = new Map();
+
+		var wasVisible:Bool = original.visible;
+		var wasIgnoreDraw:Bool = false;
+
+		@:privateAccess wasIgnoreDraw = original.ignoreDraw;
+
+		lua_GroupShells.set(side, {
+			shell: shell,
+			original: original,
+			visible: wasVisible,
+			ignoreDraw: wasIgnoreDraw
+		});
+	}
+
+	static function attachCharacterToSideGroup(side:String, char:Character, x:Float, y:Float):Character {
+		var main = getSideMainCharacter(side);
+		if (main == null || char == null) return null;
+
+		var root = main;
+
+		if (main.otherCharacters == null) {
+			var shell = createGroupShell(main, side == 'bf');
+			if (shell == null) return null;
+
+			@:privateAccess shell.isCharacterGroup = true;
+			shell.otherCharacters = [main];
+			shell.mainCharacterID = 0;
+			shell.activeCharacterID = 0;
+
+			shell.followMainCharacter = true;
+			shell.followAllCharacter = false;
+
+			setSideMainCharacter(side, shell);
+			trackGroupShell(side, shell, main);
+			root = shell;
+		}
+
+		var anchor = getSideGroupAnchor(side);
+
+		if (anchor != null) {
+			char.positioningOffset[0] = x - anchor.x + anchor.positioningOffset[0];
+			char.positioningOffset[1] = y - anchor.y + anchor.positioningOffset[1];
+			char.scrollFactor.set(anchor.scrollFactor.x, anchor.scrollFactor.y);
+			char.zIndex = anchor.zIndex;
+			char.cameras = anchor.cameras;
+		}
+
+		char.setPosition(x, y);
+		char.updateHitbox();
+
+		root.otherCharacters.push(char);
+		return root;
+	}
+
+	static function detachCharacterFromSideGroup(side:String, char:Character):Void {
+		if (side == null || char == null) return;
+
+		var main = getSideMainCharacter(side);
+		if (main == null || main.otherCharacters == null) return;
+
+		main.otherCharacters.remove(char);
+
+		if (main.otherCharacters.length == 0) return;
+
+		if (main.mainCharacterID > main.otherCharacters.length - 1) main.mainCharacterID = 0;
+		if (main.activeCharacterID > main.otherCharacters.length - 1) main.activeCharacterID = main.mainCharacterID;
+
+		if (lua_GroupShells != null && lua_GroupShells.exists(side)) {
+			var remaining = getAddedCharactersOrNull(side);
+			if (remaining == null || remaining.length == 0) restoreSideCharacter(side);
+		}
+	}
+
+	static function restoreSideCharacter(side:String):Void {
+		if (lua_GroupShells == null || !lua_GroupShells.exists(side)) return;
+
+		var info = lua_GroupShells.get(side);
+		lua_GroupShells.remove(side);
+
+		var shell:Character = (info != null) ? info.shell : null;
+		var original:Character = (info != null) ? info.original : null;
+
+		if (shell != null) {
+			if (shell.otherCharacters != null) {
+				for (char in shell.otherCharacters.copy())
+					if (char != null && char != original) shell.otherCharacters.remove(char);
+			}
+
+			shell.otherCharacters = null;
+		}
+
+		if (original != null) {
+			@:privateAccess original.isCharacterGroup = false;
+			@:privateAccess original.ignoreDraw = (info.ignoreDraw == true);
+			original.visible = (info.visible == true);
+			original.mainCharacterID = 0;
+			original.activeCharacterID = 0;
+			original.followMainCharacter = false;
+			original.followAllCharacter = false;
+
+			setSideMainCharacter(side, original);
+
+			var mainKey = (side == 'dad') ? 'dad' : ((side == 'gf') ? 'girlfriend' : 'boyfriend');
+			if (lua_Sprites != null) lua_Sprites.set(mainKey, original);
+			if (lua_Characters != null) lua_Characters.set(mainKey, original);
+
+			var ps = PlayState.instance;
+			if (ps != null) {
+				ps.refreshIcons(original, side == 'bf');
+				@:privateAccess ps.applyHealthBarStyle();
+			}
+		}
+
+		if (shell != null) {
+			shell.kill();
+			shell.destroy();
+		}
+
+		refreshSideIds(side);
+	}
+
+	static function linkCharacterMirror(src:Character, dst:Character, mirrorAnim:Bool = true):Void {
+		if (src == null || dst == null || src == dst) return;
+
+		if (lua_CharDuplicates == null) lua_CharDuplicates = [];
+
+		for (link in lua_CharDuplicates) {
+			if (link.dst == dst) {
+				link.src = src;
+				link.anim = mirrorAnim;
+				ensureCharSyncHook();
+				return;
+			}
+		}
+
+		lua_CharDuplicates.push({ src: src, dst: dst, anim: mirrorAnim });
+		ensureCharSyncHook();
+	}
+
+	static function ensureCharSyncHook():Void {
+		if (charSyncHooked) return;
+
+		charSyncHooked = true;
+
+		if (charSyncCallback == null)
+			charSyncCallback = function() {
+				syncMirroredCharacters();
+			};
+
+		FlxG.signals.postUpdate.add(charSyncCallback);
+	}
+
+	static function removeCharSyncHook():Void {
+		if (!charSyncHooked) return;
+
+		charSyncHooked = false;
+
+		if (charSyncCallback != null) FlxG.signals.postUpdate.remove(charSyncCallback);
+	}
+
+	static function syncMirroredCharacters():Void {
+		if (lua_CharDuplicates == null || lua_CharDuplicates.length == 0) return;
+
+		var alive:Array<Dynamic> = [];
+
+		for (link in lua_CharDuplicates) {
+			var src:Character = link.src;
+			var dst:Character = link.dst;
+
+			if (src == null || dst == null) continue;
+
+			alive.push(link);
+
+			if (!link.anim) continue;
+
+			var animName = src.curAnimName();
+			if (animName == null || animName.length == 0) continue;
+
+			//
+			if (dst.curAnimName() != animName)
+				dst.playAnim(animName, true);
+		}
+
+		lua_CharDuplicates = alive;
+	}
+
+	function removeRuntimeCharacter(char:Character):Void {
+		if (char == null) return;
+
+		var side = findSideOfCharacter(char);
+
+		var owned:Array<Character> = [];
+		var kept:Array<Dynamic> = [];
+
+		if (lua_CharDuplicates != null) {
+			for (link in lua_CharDuplicates) {
+				if (link.src == char && link.dst != null && owned.indexOf(link.dst) == -1) owned.push(link.dst);
+				if (link.src != char && link.dst != char) kept.push(link);
+			}
+
+			lua_CharDuplicates = kept;
+		}
+
+		unregisterOwnedCharIds(char);
+
+		if (side != null) {
+			var list = getAddedCharacters(side);
+			list.remove(char);
+
+			detachCharacterFromSideGroup(side, char);
+			refreshSideIds(side);
+		}
+
+		destroyRuntimeCharacter(char);
+
+		for (dup in owned) {
+			unregisterOwnedCharIds(dup);
+			destroyRuntimeCharacter(dup);
+		}
+	}
+
+	static function destroyRuntimeCharacter(char:Character):Void {
+		if (char == null) return;
+
+		if (PlayState.instance != null) {
+			if (char.coolTrail != null) PlayState.instance.remove(char.coolTrail);
+			PlayState.instance.remove(char);
+		}
+
+		if (char.coolTrail != null) {
+			char.coolTrail.kill();
+			char.coolTrail.destroy();
+		}
+
+		char.kill();
+		char.destroy();
+	}
+
+	public static function purgeAddedCharacters():Void {
+		removeCharSyncHook();
+
+		var chars:Array<Character> = [];
+
+		if (lua_CharDuplicates != null) {
+			for (link in lua_CharDuplicates) {
+				var dst:Character = link.dst;
+				if (dst != null && chars.indexOf(dst) == -1) chars.push(dst);
+			}
+			lua_CharDuplicates = [];
+		}
+
+		if (lua_AddedCharacters != null) {
+			for (side => list in lua_AddedCharacters) {
+				if (list == null) continue;
+				for (char in list) if (char != null && chars.indexOf(char) == -1) chars.push(char);
+			}
+		}
+
+		if (lua_PrecachedCharacters != null) {
+			for (_ => list in lua_PrecachedCharacters) {
+				if (list != null) {
+					for (char in list) {
+						if (char != null && chars.indexOf(char) == -1) chars.push(char);
+					}
+				}
+			}
+			lua_PrecachedCharacters.clear();
+		}
+
+		for (side in ["dad", "bf", "gf"]) {
+			var list = getAddedCharactersOrNull(side);
+			if (list != null) for (char in list.copy()) detachCharacterFromSideGroup(side, char);
+
+			restoreSideCharacter(side);
+		}
+
+		if (lua_AddedCharacters != null) lua_AddedCharacters.clear();
+		if (lua_GroupShells != null) lua_GroupShells.clear();
+
+		if (lua_OwnedCharIds != null) {
+			for (key => owned in lua_OwnedCharIds) {
+				if (chars.indexOf(owned) == -1) continue;
+				if (lua_Sprites != null && lua_Sprites.get(key) == owned) lua_Sprites.remove(key);
+				if (lua_Characters != null && lua_Characters.get(key) == owned) lua_Characters.remove(key);
+			}
+			lua_OwnedCharIds.clear();
+		}
+
+		if (lua_DuplicateCounters != null) lua_DuplicateCounters.clear();
+
+		for (char in chars) destroyRuntimeCharacter(char);
+	}
+
+	function resolveLuaCharacter(id:String):Character {
+		if (id == null || id.length == 0) return null;
+
+		var char = getCharacterByName(id);
+		if (!Std.isOfType(char, Character)) char = getActorByName(id);
+		if (!Std.isOfType(char, Character)) return null;
+
+		var resolved:Character = cast char;
+
+		var isShell:Bool = false;
+		@:privateAccess isShell = resolved.ignoreDraw;
+
+		if (isShell && resolved.otherCharacters != null && resolved.otherCharacters.length > 0)
+			resolved = resolved.getMainCharacter();
+
+		return resolved;
+	}
+
+	function resolveRemovableCharacter(id:String):Character {
+		if (id == null || id.length == 0) return null;
+		var cleanId = id.trim();
+		var cleanLower = cleanId.toLowerCase();
+
+		// 1. Direct match in lua_Characters or lua_OwnedCharIds for added characters
+		if (lua_Characters != null && lua_Characters.exists(cleanId)) {
+			var c = lua_Characters.get(cleanId);
+			if (c != null && findSideOfCharacter(c) != null) return c;
+		}
+
+		if (lua_OwnedCharIds != null && lua_OwnedCharIds.exists(cleanId)) {
+			var c = lua_OwnedCharIds.get(cleanId);
+			if (c != null && findSideOfCharacter(c) != null) return c;
+		}
+
+		// 2. Case-insensitive match in lua_Characters / lua_OwnedCharIds for added characters
+		if (lua_Characters != null) {
+			for (k => c in lua_Characters) {
+				if (k != null && k.toLowerCase() == cleanLower && c != null && findSideOfCharacter(c) != null) {
+					return c;
+				}
+			}
+		}
+
+		if (lua_OwnedCharIds != null) {
+			for (k => c in lua_OwnedCharIds) {
+				if (k != null && k.toLowerCase() == cleanLower && c != null && findSideOfCharacter(c) != null) {
+					return c;
+				}
+			}
+		}
+
+		// 3. Match by curCharacter name among added characters (e.g. "Matt", "bf")
+		if (lua_AddedCharacters != null) {
+			for (side => list in lua_AddedCharacters) {
+				if (list != null) {
+					for (c in list) {
+						if (c != null && (c.curCharacter.toLowerCase() == cleanLower || c.curCharacter == cleanId)) {
+							return c;
+						}
+					}
+				}
+			}
+		}
+
+		// 4. Fallback to standard character lookup
+		return resolveLuaCharacter(cleanId);
+	}
+
+	function resolveSideCharacter(side:String):Character {
+		return getSideMainCharacter(charSideFromString(side));
+	}
+
+	function forEachHudIcon(fn:Dynamic->Void):Void {
+		if (PlayState.instance.iconP1 != null)
+			for (icon in PlayState.instance.iconP1) if (icon != null) fn(icon);
+		if (PlayState.instance.iconP2 != null)
+			for (icon in PlayState.instance.iconP2) if (icon != null) fn(icon);
+	}
+
 	function copySpriteProperties(src:Dynamic, dst:FlxSprite):Void {
 		dst.loadGraphicFromSprite(src);
 		dst.alpha = src.alpha;
@@ -163,13 +878,122 @@ class LuaScript extends Script {
 		dst.active = false;
 	}
 
-	function getActorByName(id:String):Dynamic {
-		var alias = resolveCharAlias(id);
-		if (alias != null) return alias;
+	public function makeBarsHelper(tag:String = "bars", camera:String = "hud", r:Int = 0, g:Int = 0, b:Int = 0):Void {
+		if (tag == null || tag.trim() == "") tag = "bars";
+		var cam = cameraFromString(camera);
+		var colorVal = FlxColor.fromRGB(r, g, b);
 
-		// lua objects or what ever
+		var topTag = tag + "Top";
+		var bottomTag = tag + "Bottom";
+
+		var barTop:FlxSprite = lua_Sprites.get(topTag);
+		if (barTop == null) {
+			barTop = new FlxSprite(0, 0).makeGraphic(1280, 360, colorVal);
+			barTop.origin.set(640, 0);
+			barTop.cameras = [cam];
+			lua_Sprites.set(topTag, barTop);
+			lua_Sprites.set(tag, barTop);
+			PlayState.instance.add(barTop);
+		} else {
+			barTop.color = colorVal;
+			barTop.cameras = [cam];
+		}
+
+		var barBottom:FlxSprite = lua_Sprites.get(bottomTag);
+		if (barBottom == null) {
+			barBottom = new FlxSprite(0, 360).makeGraphic(1280, 360, colorVal);
+			barBottom.origin.set(640, 360);
+			barBottom.cameras = [cam];
+			lua_Sprites.set(bottomTag, barBottom);
+			PlayState.instance.add(barBottom);
+		} else {
+			barBottom.color = colorVal;
+			barBottom.cameras = [cam];
+		}
+
+		barTop.scale.y = 0;
+		barBottom.scale.y = 0;
+	}
+
+	public function setBarEffectHelper(tag:String = "bars", effect:Float = 0, ?angleVal:Null<Float>):Void {
+		if (tag == null || tag.trim() == "") tag = "bars";
+		var topTag = tag + "Top";
+		var bottomTag = tag + "Bottom";
+
+		var barTop:FlxSprite = lua_Sprites.get(topTag);
+		var barBottom:FlxSprite = lua_Sprites.get(bottomTag);
+
+		if (barTop == null || barBottom == null) {
+			makeBarsHelper(tag, "hud", 0, 0, 0);
+			barTop = lua_Sprites.get(topTag);
+			barBottom = lua_Sprites.get(bottomTag);
+		}
+
+		if (barTop != null && barBottom != null) {
+			var scaleY = effect * 2;
+			barTop.scale.y = scaleY;
+			barBottom.scale.y = scaleY;
+			if (angleVal != null) {
+				barTop.angle = angleVal;
+				barBottom.angle = angleVal;
+			}
+		}
+	}
+
+	public function tweenBarEffectHelper(tag:String = "bars", targetEffect:Float = 0, duration:Float = 1.0, easeStr:String = "linear"):Void {
+		if (tag == null || tag.trim() == "") tag = "bars";
+		var topTag = tag + "Top";
+		var bottomTag = tag + "Bottom";
+
+		var barTop:FlxSprite = lua_Sprites.get(topTag);
+		var barBottom:FlxSprite = lua_Sprites.get(bottomTag);
+
+		if (barTop == null || barBottom == null) {
+			makeBarsHelper(tag, "hud", 0, 0, 0);
+			barTop = lua_Sprites.get(topTag);
+			barBottom = lua_Sprites.get(bottomTag);
+		}
+
+		if (barTop == null || barBottom == null) return;
+
+		var easeFunc = easeFromString(easeStr);
+		if (easeFunc == null) easeFunc = FlxEase.linear;
+		var targetScaleY = targetEffect * 2;
+
+		var tweenTopKey = "tween" + topTag + "Scale";
+		var tweenBotKey = "tween" + bottomTag + "Scale";
+
+		if (lua_Tweens.exists(tweenTopKey)) {
+			var t = lua_Tweens.get(tweenTopKey);
+			if (t != null) { t.cancel(); t.destroy(); }
+		}
+		if (lua_Tweens.exists(tweenBotKey)) {
+			var t = lua_Tweens.get(tweenBotKey);
+			if (t != null) { t.cancel(); t.destroy(); }
+		}
+
+		lua_Tweens.set(tweenTopKey, FlxTween.tween(barTop.scale, {y: targetScaleY}, duration, {ease: easeFunc}));
+		lua_Tweens.set(tweenBotKey, FlxTween.tween(barBottom.scale, {y: targetScaleY}, duration, {ease: easeFunc}));
+	}
+
+	public function setBarColorHelper(tag:String = "bars", r:Int = 0, g:Int = 0, b:Int = 0):Void {
+		if (tag == null || tag.trim() == "") tag = "bars";
+		var barTop:FlxSprite = lua_Sprites.get(tag + "Top");
+		var barBottom:FlxSprite = lua_Sprites.get(tag + "Bottom");
+		var colorVal = FlxColor.fromRGB(r, g, b);
+		if (barTop != null) barTop.color = colorVal;
+		if (barBottom != null) barBottom.color = colorVal;
+	}
+
+	function getActorByName(id:String):Dynamic {
+		// Check explicit Lua sprites & characters first so custom sprites (e.g. 'opponent' fade sprite in vc3dNotes) don't collide with char aliases
 		if (lua_Sprites.exists(id))
 			return lua_Sprites.get(id);
+		else if (lua_Characters.exists(id))
+			return lua_Characters.get(id);
+
+		var alias = resolveCharAlias(id);
+		if (alias != null) return alias;
 		else if (lua_Sounds.exists(id))
 			return lua_Sounds.get(id);
 		else if (lua_Shaders.exists(id))
@@ -181,13 +1005,39 @@ class LuaScript extends Script {
 		else if (lua_Jsons.exists(id))
 			return lua_Jsons.get(id);
 
+		if (PlayState.instance.stage != null) {
+			var stg = PlayState.instance.stage;
+			var stageProp = Reflect.getProperty(stg, id);
+			if (stageProp != null) return stageProp;
+			for (m in stg.members) {
+				if (m != null && Reflect.getProperty(m, "name") == id)
+					return m;
+			}
+		}
+
 		if (Reflect.getProperty(PlayState.instance, id) != null)
 			return Reflect.getProperty(PlayState.instance, id);
 		else if (Reflect.getProperty(PlayState, id) != null)
 			return Reflect.getProperty(PlayState, id);
 
-		if (PlayState.strumLineNotes.length - 1 >= Std.parseInt(id))
-			return PlayState.strumLineNotes.members[Std.parseInt(id)];
+		if (PlayState.strumLineNotes != null && PlayState.strumLineNotes.members != null) {
+			if (id.startsWith("defaultStrum")) {
+				var sIdx = Std.parseInt(id.substr(12));
+				if (sIdx != null && sIdx >= 0 && sIdx < PlayState.strumLineNotes.members.length)
+					return PlayState.strumLineNotes.members[sIdx];
+			} else if (id.startsWith("strum") && !id.startsWith("strumLine")) {
+				var sIdx = Std.parseInt(id.substr(5));
+				if (sIdx != null && sIdx >= 0 && sIdx < PlayState.strumLineNotes.members.length)
+					return PlayState.strumLineNotes.members[sIdx];
+			} else if (id.startsWith("note") && !id.startsWith("notes")) {
+				var sIdx = Std.parseInt(id.substr(4));
+				if (sIdx != null && sIdx >= 0 && sIdx < PlayState.strumLineNotes.members.length)
+					return PlayState.strumLineNotes.members[sIdx];
+			}
+			var num = Std.parseInt(id);
+			if (num != null && num >= 0 && num < PlayState.strumLineNotes.members.length)
+				return PlayState.strumLineNotes.members[num];
+		}
 
 		return null;
 	}
@@ -237,6 +1087,8 @@ class LuaScript extends Script {
 
 	override public function destroy() {
 			if (lua != null) {
+				purgeAddedCharacters();
+
 				for (cb in trailCallbacks)
 					FlxG.signals.postUpdate.remove(cb);
 				trailCallbacks.clear();
@@ -246,6 +1098,8 @@ class LuaScript extends Script {
 					if (sprite != null && key != "boyfriend" && key != "girlfriend" && key != "dad") {
 						if (PlayState.instance != null)
 							PlayState.instance.remove(sprite);
+						FlxTween.cancelTweensOf(sprite);
+						if (sprite.scale != null) FlxTween.cancelTweensOf(sprite.scale);
 						sprite.kill();
 						sprite.destroy();
 					}
@@ -513,27 +1367,41 @@ class LuaScript extends Script {
 		});
 
 		// callbacks
-		setFunction("trace", function(str:Dynamic, printType:String = "LOG") {
+		setFunction(["trace", "print", "debugPrint"], function(str:Dynamic, printType:String = "LOG") {
 			trace(str, printType.toUpperCase());
 		});
 
-		setFunction("print", function(str:Dynamic, printType:String = "LOG") {
-			trace(str, printType.toUpperCase());
-		});
-
-		setFunction("stopFlash", function(camera:String = "", color:String = "#FFFFFF", time:Float = 1, force:Bool = false) {
+		setFunction(["stopFlash", "flashCamera", "cameraFlash"], function(camera:String = "", color:String = "#FFFFFF", time:Float = 1, force:Bool = false) {
 			if (Options.getData("flashingLights"))
 				cameraFromString(camera).flash(FlxColor.fromString(color), time, null, force);
 		});
 
-		setFunction("fadeCamera", function(camera:String = "", color:String = "#FFFFFF", time:Float = 1, fadeIn:Bool = false, force:Bool = false) {
+		setFunction(["fadeCamera", "cameraFade"], function(camera:String = "", color:String = "#FFFFFF", time:Float = 1, fadeIn:Bool = false, force:Bool = false) {
 			if (Options.getData("flashingLights"))
 				cameraFromString(camera).fade(FlxColor.fromString(color), time, fadeIn, null, force);
 		});
 
-		setFunction("flashCamera", function(camera:String = "", color:String = "#FFFFFF", time:Float = 1, force:Bool = false) {
-			if (Options.getData("flashingLights"))
-				cameraFromString(camera).flash(FlxColor.fromString(color), time, null, force);
+		setFunction("cameraShake", function(camera:String, intensity:Float, duration:Float) {
+			var cam = cameraFromString(camera);
+			if (cam != null)
+				cam.shake(intensity, duration);
+		});
+
+		setFunction("cameraSetTarget", function(target:String) {
+			var ps = PlayState.instance;
+			if (ps == null) return;
+			var char:Character = null;
+			switch (target.toLowerCase()) {
+				case "dad" | "opponent":
+					char = PlayState.dad;
+				case "gf" | "girlfriend":
+					char = PlayState.gf;
+				default:
+					char = PlayState.boyfriend;
+			}
+			if (char != null && ps.cameraSystem != null) {
+				ps.cameraSystem.update(char);
+			}
 		});
 
 		setFunction("triggerEvent", function(event_name:String, argument_1:Dynamic, argument_2:Dynamic) {
@@ -617,7 +1485,7 @@ class LuaScript extends Script {
 				actor.updateHitbox();
 		});
 
-		setFunction("setBlendMode", function(id:String, blend:String = '') {
+		setFunction(["setBlendMode", "setBlend", "setActorBlend", "setActorBlendMode"], function(id:String, blend:String = '') {
 			var actor:FlxSprite = getActorByName(id);
 
 			if (actor != null)
@@ -650,6 +1518,133 @@ class LuaScript extends Script {
 			CoolUtil.coolError("Sprite " + id + " already exists! Choose a different name!", "Leather Engine Modcharts");
 	});
 
+
+		setFunction(["makeBars", "createCinematicBars", "makeLuaBars"], function(tag:String = "bars", camera:String = "hud", r:Int = 0, g:Int = 0, b:Int = 0) {
+			makeBarsHelper(tag, camera, r, g, b);
+		});
+
+		setFunction("setBarEffect", function(arg1:Dynamic, ?arg2:Dynamic, ?arg3:Dynamic) {
+			var tag:String = "bars";
+			var effect:Float = 0;
+			var angleVal:Null<Float> = null;
+
+			if (Std.isOfType(arg1, String)) {
+				tag = cast arg1;
+				effect = arg2 != null ? cast arg2 : 0.0;
+				if (arg3 != null && Std.isOfType(arg3, Float)) angleVal = cast arg3;
+			} else {
+				effect = arg1 != null ? cast arg1 : 0.0;
+				if (arg2 != null && Std.isOfType(arg2, Float)) angleVal = cast arg2;
+			}
+
+			setBarEffectHelper(tag, effect, angleVal);
+		});
+
+		setFunction("tweenBarEffect", function(arg1:Dynamic, ?arg2:Dynamic, ?arg3:Dynamic, ?arg4:Dynamic) {
+			var tag:String = "bars";
+			var targetEffect:Float = 0;
+			var duration:Float = 1.0;
+			var easeStr:String = "linear";
+
+			if (Std.isOfType(arg1, String)) {
+				tag = cast arg1;
+				targetEffect = arg2 != null ? cast arg2 : 0.0;
+				duration = arg3 != null ? cast arg3 : 1.0;
+				if (arg4 != null) easeStr = cast arg4;
+			} else {
+				targetEffect = arg1 != null ? cast arg1 : 0.0;
+				if (arg2 != null) duration = cast arg2;
+				if (arg3 != null) easeStr = cast arg3;
+			}
+
+			tweenBarEffectHelper(tag, targetEffect, duration, easeStr);
+		});
+
+		setFunction("setBarColor", function(arg1:Dynamic, ?arg2:Dynamic, ?arg3:Dynamic, ?arg4:Dynamic) {
+			var tag:String = "bars";
+			var r:Int = 0;
+			var g:Int = 0;
+			var b:Int = 0;
+
+			if (Std.isOfType(arg1, String)) {
+				tag = cast arg1;
+				r = arg2 != null ? cast arg2 : 0;
+				g = arg3 != null ? cast arg3 : 0;
+				b = arg4 != null ? cast arg4 : 0;
+			} else {
+				r = arg1 != null ? cast arg1 : 0;
+				g = arg2 != null ? cast arg2 : 0;
+				b = arg3 != null ? cast arg3 : 0;
+			}
+
+			setBarColorHelper(tag, r, g, b);
+		});
+
+		setFunction(["tweenBars", "tweenBarProps"], function(tag:String, props:Dynamic, duration:Float = 1.0, ease:String = "linear") {
+			var topTag = tag + "Top";
+			var bottomTag = tag + "Bottom";
+
+			var barTop:FlxSprite = lua_Sprites.get(topTag);
+			var barBottom:FlxSprite = lua_Sprites.get(bottomTag);
+
+			if (barTop == null || barBottom == null) {
+				makeBarsHelper(tag, "hud", 0, 0, 0);
+				barTop = lua_Sprites.get(topTag);
+				barBottom = lua_Sprites.get(bottomTag);
+			}
+
+			if (barTop == null || barBottom == null) return;
+
+			var easeFunc = easeFromString(ease);
+			if (easeFunc == null) easeFunc = FlxEase.linear;
+
+			var effVal = getLuaTableVal(props, "effect");
+			if (effVal != null) {
+				var targetEffect:Float = cast effVal;
+				tweenBarEffectHelper(tag, targetEffect, duration, ease);
+			}
+
+			var angVal = getLuaTableVal(props, "angle1");
+			if (angVal == null) angVal = getLuaTableVal(props, "angle");
+			if (angVal != null) {
+				var targetAngle:Float = cast angVal;
+				FlxTween.tween(barTop, {angle: targetAngle}, duration, {ease: easeFunc});
+				FlxTween.tween(barBottom, {angle: targetAngle}, duration, {ease: easeFunc});
+			}
+
+			var rVal = getLuaTableVal(props, "red"); if (rVal == null) rVal = getLuaTableVal(props, "r");
+			var gVal = getLuaTableVal(props, "green"); if (gVal == null) gVal = getLuaTableVal(props, "g");
+			var bVal = getLuaTableVal(props, "blue"); if (bVal == null) bVal = getLuaTableVal(props, "b");
+
+			if (rVal != null || gVal != null || bVal != null) {
+				var curR:Int = rVal != null ? Std.parseInt(Std.string(rVal)) : 0;
+				var curG:Int = gVal != null ? Std.parseInt(Std.string(gVal)) : 0;
+				var curB:Int = bVal != null ? Std.parseInt(Std.string(bVal)) : 0;
+				var targetCol = FlxColor.fromRGB(curR, curG, curB);
+
+				FlxTween.color(barTop, duration, barTop.color, targetCol, {ease: easeFunc});
+				FlxTween.color(barBottom, duration, barBottom.color, targetCol, {ease: easeFunc});
+			}
+		});
+
+		setFunction(["setBars", "setBarProps"], function(tag:String, props:Dynamic) {
+			var effVal = getLuaTableVal(props, "effect");
+			var angVal = getLuaTableVal(props, "angle1"); if (angVal == null) angVal = getLuaTableVal(props, "angle");
+			if (effVal != null || angVal != null) {
+				setBarEffectHelper(tag, effVal != null ? cast effVal : 0.0, angVal != null ? cast angVal : null);
+			}
+
+			var rVal = getLuaTableVal(props, "red"); if (rVal == null) rVal = getLuaTableVal(props, "r");
+			var gVal = getLuaTableVal(props, "green"); if (gVal == null) gVal = getLuaTableVal(props, "g");
+			var bVal = getLuaTableVal(props, "blue"); if (bVal == null) bVal = getLuaTableVal(props, "b");
+
+			if (rVal != null || gVal != null || bVal != null) {
+				var curR:Int = rVal != null ? Std.parseInt(Std.string(rVal)) : 0;
+				var curG:Int = gVal != null ? Std.parseInt(Std.string(gVal)) : 0;
+				var curB:Int = bVal != null ? Std.parseInt(Std.string(bVal)) : 0;
+				setBarColorHelper(tag, curR, curG, curB);
+			}
+		});
 
 		setFunction("makeStageAnimatedSprite", function(id:String, filename:String, x:Float, y:Float, size:Float = 1, ?sizeY:Float = null) {
 			if (!lua_Sprites.exists(id)) {
@@ -724,11 +1719,11 @@ class LuaScript extends Script {
 			}
 		});
 
-		setFunction("exists", function(id:String):Bool {
-			if (getActorByName(id) != null)
-				return Reflect.getProperty(getActorByName(id), 'exists') != true ? false : true;
-
-			return false;
+		setFunction(["exists", "luaSpriteExists"], function(id:String):Bool {
+			var actor = getActorByName(id);
+			if (actor != null)
+				return Reflect.getProperty(actor, 'exists') == true;
+			return lua_Sprites.exists(id);
 		});
 
 		setFunction(["color", "colorRGB", "colorRGBA"], function(r:Int, g:Int, b:Int, a:Int = 255):Int {
@@ -744,37 +1739,32 @@ class LuaScript extends Script {
 		});
 
 		setFunction("dominantColor", function(id:String):Int {
-			if (getActorByName(id) != null)
-				return CoolUtil.dominantColor(getActorByName(id));
-			return 0;
+			var actor = getActorByName(id);
+			return actor != null ? CoolUtil.dominantColor(actor) : 0;
 		});
 
 		setFunction("dominantColorFrame", function(id:String):Int {
-			if (getActorByName(id) != null)
-				return CoolUtil.dominantColorFrame(getActorByName(id));
-			return 0;
+			var actor = getActorByName(id);
+			return actor != null ? CoolUtil.dominantColorFrame(actor) : 0;
 		});
 
 		// sprite functions
 
 		setFunction(["screenCenter", "center"], function(id:String, ?direction:String = "xy") {
-			if (getActorByName(id) != null)
-				getActorByName(id).screenCenter((direction.toLowerCase().contains('x') ? 0x01 : 0x00) + (direction.toLowerCase().contains('y') ? 0x10 : 0x00));
+			var actor = getActorByName(id);
+			if (actor != null)
+				actor.screenCenter((direction.toLowerCase().contains('x') ? 0x01 : 0x00) + (direction.toLowerCase().contains('y') ? 0x10 : 0x00));
 		});
 
 		setFunction("actorScreenCenter", function(id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].screenCenter();
-					return;
-				}
+			var char = getCharacterByName(id);
+			if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0) {
+				char.otherCharacters[0].screenCenter();
+				return;
 			}
 			var actor = getActorByName(id);
-
-			if (getActorByName(id) != null) {
+			if (actor != null)
 				actor.screenCenter();
-			}
 		});
 
 		setFunction("add", function(id:String) {
@@ -790,8 +1780,34 @@ class LuaScript extends Script {
 		});
 
 		setFunction("destroy", function(id:String) {
-			getActorByName(id).destroy();
+			var actor:Dynamic = getActorByName(id);
+			if (actor != null) {
+				FlxTween.cancelTweensOf(actor);
+				for (k in lua_Tweens.keys()) {
+					if (k == id || k.startsWith(id + ".")) {
+						var t = lua_Tweens.get(k);
+						if (t != null) {
+							t.cancel();
+							t.destroy();
+						}
+						lua_Tweens.remove(k);
+					}
+				}
+
+				if (lua_Sprites.exists(id)) lua_Sprites.remove(id);
+				if (lua_Characters.exists(id)) lua_Characters.remove(id);
+				
+				if (Std.isOfType(actor, FlxBasic)) {
+					var basic:FlxBasic = cast actor;
+					PlayState.instance.remove(basic, true);
+					FlxG.state.remove(basic, true);
+					basic.kill();
+					basic.destroy();
+				}
+			}
 		});
+
+
 
 		setFunction("insert", function(id:String, position:Int) {
 			FlxG.state.insert(position, getActorByName(id));
@@ -844,7 +1860,6 @@ class LuaScript extends Script {
 
 				var cam:FlxCamera = cameraFromString(camera);
 
-				// Inicializa el shake
 				cam.shake(0.000001, duration);
 
 				PlayState.instance.tweenManager.num(0, intensity, duration, {
@@ -864,8 +1879,15 @@ class LuaScript extends Script {
 
 		// stage sprite functions
 
-		setFunction("addStage", function(id:String) {
-			PlayState.instance.stage.add(getActorByName(id));
+		setFunction(["addStage", "addstage"], function(id:String) {
+			var actor = getActorByName(id);
+			var stage = PlayState.instance != null ? PlayState.instance.stage : null;
+			var ps = PlayState.instance;
+			if (actor != null && stage != null) {
+				if (ps != null && ps.members.indexOf(actor) != -1)
+					ps.remove(actor, true);
+				stage.add(actor);
+			}
 		});
 
 		setFunction("removeStage", function(id:String, splice:Bool = true) {
@@ -888,29 +1910,84 @@ class LuaScript extends Script {
 		adjustLuaSpriteScale(spr);
 	});
 
-		setFunction("setActorTextColor", function(id:String, color:String) {
-			if (getActorByName(id) != null)
-				Reflect.setProperty(getActorByName(id), "color", FlxColor.fromString(color));
+		setFunction(["setActorTextColor", "setTextColor"], function(id:String, color:String) {
+			var actor = getActorByName(id);
+			if (actor != null)
+				Reflect.setProperty(actor, "color", FlxColor.fromString(color));
 		});
 
-		setFunction("setActorText", function(id:String, text:String) {
-			if (getActorByName(id) != null)
-				Reflect.setProperty(getActorByName(id), "text", text);
+		setFunction(["setActorText", "setTextString"], function(id:String, text:String) {
+			var actor = getActorByName(id);
+			if (actor != null)
+				Reflect.setProperty(actor, "text", text);
 		});
 
-		setFunction("setActorFont", function(id:String, font:String) {
-			if (getActorByName(id) != null)
-				Reflect.setProperty(getActorByName(id), "font", Paths.font(font));
+		setFunction(["setActorFont", "setTextFont"], function(id:String, font:String) {
+			var actor = getActorByName(id);
+			if (actor != null)
+				Reflect.setProperty(actor, "font", Paths.font(font));
 		});
 
-		setFunction("setActorOutlineColor", function(id:String, color:String) {
-			if (getActorByName(id) != null)
-				Reflect.setProperty(getActorByName(id), "borderColor", FlxColor.fromString(color));
+		setFunction(["setActorOutlineColor", "setTextBorder"], function(id:String, arg2:Dynamic, ?arg3:String) {
+			var actor = getActorByName(id);
+			if (actor != null && Std.isOfType(actor, FlxText)) {
+				var txt:FlxText = cast actor;
+				if (arg3 != null) { // Psych: (tag, size, color)
+					txt.borderSize = Std.parseFloat(Std.string(arg2));
+					txt.borderColor = FlxColor.fromString(arg3);
+					txt.borderStyle = FlxTextBorderStyle.OUTLINE;
+				} else { // Leather: (id, color)
+					txt.borderColor = FlxColor.fromString(Std.string(arg2));
+				}
+			} else if (actor != null) {
+				Reflect.setProperty(actor, "borderColor", FlxColor.fromString(arg3 != null ? arg3 : Std.string(arg2)));
+			}
 		});
 
-		setFunction("setActorAlignment", function(id:String, align:String) {
-			if (getActorByName(id) != null)
-				Reflect.setProperty(getActorByName(id), "alignment", align);
+		setFunction(["setActorAlignment", "setTextAlignment"], function(id:String, align:String) {
+			var actor = getActorByName(id);
+			if (actor != null)
+				Reflect.setProperty(actor, "alignment", align);
+		});
+
+		setFunction(["setTextSize", "setActorTextSize"], function(id:String, size:Int) {
+			var actor = getActorByName(id);
+			if (actor != null && Std.isOfType(actor, FlxText)) {
+				cast(actor, FlxText).size = size;
+			}
+		});
+
+		setFunction(["setTextWidth", "setActorTextWidth"], function(id:String, width:Float) {
+			var actor = getActorByName(id);
+			if (actor != null && Std.isOfType(actor, FlxText)) {
+				cast(actor, FlxText).fieldWidth = width;
+			}
+		});
+
+		setFunction(["getTextString", "getActorText"], function(id:String):String {
+			var actor = getActorByName(id);
+			if (actor != null && Std.isOfType(actor, FlxText)) {
+				return cast(actor, FlxText).text;
+			}
+			return "";
+		});
+
+		setFunction("addLuaText", function(id:String) {
+			var spr = lua_Sprites.get(id);
+			if (spr != null) {
+				PlayState.instance.add(spr);
+			}
+		});
+
+		setFunction("makeLuaText", function(id:String, text:String, width:Float, x:Float, y:Float) {
+			if (!lua_Sprites.exists(id)) {
+				var leText:FlxText = new FlxText(x, y, width, text, 16);
+				leText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+				leText.borderSize = 1;
+				lua_Sprites.set(id, leText);
+				PlayState.instance.add(leText);
+			} else
+				CoolUtil.coolError("Sprite " + id + " already exists! Choose a different name!", "Leather Engine Modcharts");
 		});
 
 		setFunction("makePerspectiveText", function(id:String, text:String, x:Float, y:Float, size:Int = 32, font:String = "vcr.ttf", fieldWidth:Float = 0) {
@@ -1007,13 +2084,10 @@ class LuaScript extends Script {
 
 		setFunction("newSpriteCopy", function(id:String, targetID:String) {
 			var actor:FlxSprite = null;
-			if (getCharacterByName(targetID) != null) {
-				var character = getCharacterByName(targetID);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					actor = character.otherCharacters[0];
-				}
-			}
-			if (getActorByName(targetID) != null && actor == null)
+			var char = getCharacterByName(targetID);
+			if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0)
+				actor = char.otherCharacters[0];
+			if (actor == null)
 				actor = getActorByName(targetID);
 
 			if (!lua_Sprites.exists(id) && actor != null) {
@@ -1078,7 +2152,7 @@ class LuaScript extends Script {
 				CoolUtil.coolError("Sprite " + id + " already exists! Choose a different name!", "Leather Engine Modcharts");
 		});
 
-		setFunction("makeSprite", function(id:String, filename:String, x:Float, y:Float, size:Float = 1, ?sizeY:Float = null) {
+		setFunction(["makeSprite", "makeLuaSprite"], function(id:String, ?filename:String = null, ?x:Float = 0, ?y:Float = 0, size:Float = 1, ?sizeY:Float = null) {
 			if (!lua_Sprites.exists(id)) {
 				var Sprite:ReflectedSprite = new ReflectedSprite(x, y);
 
@@ -1118,14 +2192,12 @@ class LuaScript extends Script {
 
 		setFunction("makeSpriteCopy", function(id:String, targetID:String) {
 			var actor:Dynamic = null;
-			if (getCharacterByName(targetID) != null) {
-				var character = getCharacterByName(targetID);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0)
-					actor = character.otherCharacters[0];
-				else
-					actor = character;
-			}
-			if (getActorByName(targetID) != null && actor == null)
+			var char = getCharacterByName(targetID);
+			if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0)
+				actor = char.otherCharacters[0];
+			else
+				actor = char;
+			if (actor == null)
 				actor = getActorByName(targetID);
 
 			if (!lua_Sprites.exists(id) && actor != null) {
@@ -1156,15 +2228,11 @@ class LuaScript extends Script {
 
 		setFunction("makePerspectiveSpriteCopy", function(id:String, targetID:String) {
 			var actor:PerspectiveSprite = null;
+			var char = getCharacterByName(targetID);
+			if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0)
+				actor = char.otherCharacters[0];
 
-			if (getCharacterByName(targetID) != null) {
-				var character = getCharacterByName(targetID);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					actor = character.otherCharacters[0];
-				}
-			}
-
-			if (getActorByName(targetID) != null && actor == null)
+			if (actor == null)
 				actor = getActorByName(targetID);
 
 			if (!lua_Sprites.exists(id) && actor != null) {
@@ -1197,12 +2265,12 @@ class LuaScript extends Script {
 			}
 		});
 
-		setFunction("makeAnimatedSprite", function(id:String, filename:String, x:Float, y:Float, size:Float = 1, ?sizeY:Float = null) {
+		setFunction(["makeAnimatedSprite", "makeAnimatedLuaSprite"], function(id:String, ?filename:String = null, ?x:Float = 0, ?y:Float = 0, size:Float = 1, ?sizeY:Float = null) {
 			if (!lua_Sprites.exists(id)) {
 				var Sprite:FlxSprite = new FlxSprite(x, y);
 
 				if (filename != null && filename.length > 0)
-					Sprite.frames = Paths.getSparrowAtlas(filename, null, true);
+					Sprite.frames = Paths.getSparrowAtlas(filename, null, false);
 
 				Sprite.scale.set(size, sizeY == null ? size : sizeY);
 
@@ -1221,7 +2289,7 @@ class LuaScript extends Script {
 				var Sprite:PerspectiveSprite = new PerspectiveSprite(x, y);
 
 				if (filename != null && filename.length > 0)
-					Sprite.frames = Paths.getSparrowAtlas(filename, null, true);
+					Sprite.frames = Paths.getSparrowAtlas(filename, null, false);
 
 				Sprite.scale.set(size, sizeY == null ? size : sizeY);
 
@@ -1255,22 +2323,53 @@ class LuaScript extends Script {
 					CoolUtil.coolError("Sprite " + id + " already exists! Choose a different name!", "Leather Engine Modcharts");
 			});
 
-		setFunction("destroySprite", function(id:String) {
-			var sprite = lua_Sprites.get(id);
+		setFunction("addLuaSprite", function(id:String, ?front:Bool = false) {
+			var spr = getActorByName(id);
+			if (spr != null) {
+				if (front) {
+					PlayState.instance.add(spr);
+				} else {
+					var targetDad:Dynamic = PlayState.dad;
+					if (targetDad != null && targetDad.otherCharacters != null && targetDad.otherCharacters.length > 0)
+						targetDad = targetDad.otherCharacters[0];
+					var dadIndex = (targetDad != null) ? PlayState.instance.members.indexOf(targetDad) : -1;
+					if (dadIndex != -1)
+						PlayState.instance.insert(dadIndex, spr);
+					else
+						PlayState.instance.add(spr);
+				}
+			}
+		});
 
-			if (sprite == null)
+		setFunction(["destroySprite", "destroyGhost", "removeGhost", "removeLuaSprite", "removeLuaText"], function(id:String, ?destroy:Bool = true) {
+			var sprite:FlxSprite = lua_Sprites.exists(id) ? lua_Sprites.get(id) : getActorByName(id);
+			if (sprite == null || sprite == PlayState.dad || sprite == PlayState.boyfriend || sprite == PlayState.gf)
 				return false;
 
-			lua_Sprites.remove(id);
+			FlxTween.cancelTweensOf(sprite);
+			for (k in lua_Tweens.keys()) {
+				if (k == id || k.startsWith(id + ".")) {
+					var t = lua_Tweens.get(k);
+					if (t != null) {
+						t.cancel();
+						t.destroy();
+					}
+					lua_Tweens.remove(k);
+				}
+			}
 
-			PlayState.instance.remove(sprite);
+			lua_Sprites.remove(id);
+			lua_Characters.remove(id);
+
+			PlayState.instance.remove(sprite, true);
+			FlxG.state.remove(sprite, true);
 			sprite.kill();
 			sprite.destroy();
 
 			return true;
 		});
 
-		setFunction("getIsColliding", function(sprite1Name:String, sprite2Name:String) {
+		setFunction(["getIsColliding", "objectsOverlap"], function(sprite1Name:String, sprite2Name:String) {
 			var sprite1 = getActorByName(sprite1Name);
 
 			if (sprite1 != null) {
@@ -1282,69 +2381,26 @@ class LuaScript extends Script {
 
 			return false;
 		});
-		/*setFunction("addParticles", function(id:String, amount:Int = 100, lifespan:Float = 2, speed:Float = 80, color:Int = 0xFFFFFFFF, size:Int = 2, camera:String = "game") {
-			// Crear emisor
-			var emitter = new flixel.effects.particles.FlxTypedEmitter<flixel.effects.particles.FlxParticle>();
-			emitter.setPosition(0, 0);
-			emitter.setSize(FlxG.width, FlxG.height); // reemplaza a bounds.set
 
-			// Crear partÃ­culas simples (sin usar imagen PNG)
-			for (i in 0...amount) {
-				var p = new flixel.effects.particles.FlxParticle();
-				p.makeGraphic(size, size, color);
-				emitter.add(p);
-			}
-
-			// Configurar duraciÃ³n de vida
-			emitter.lifespan.set(lifespan, lifespan + 1);
-
-			// Establecer rango de velocidad
-			emitter.velocity.start.min.set(-speed, -speed);
-			emitter.velocity.start.max.set(speed, speed);
-
-			// RotaciÃ³n aleatoria
-			emitter.angularVelocity.start.min = -180;
-			emitter.angularVelocity.start.max = 180;
-
-			// Transparencia variable
-			emitter.alpha.start.min = 0.3;
-			emitter.alpha.start.max = 1;
-
-			// Modo de emisiÃ³n: usa SQUARE (equivalente a RANDOM)
-			emitter.launchMode = FlxEmitterMode.SQUARE;
-
-			// Asignar cÃ¡mara: â€œgameâ€ o â€œhudâ€
-			if (camera == "hud")
-				emitter.cameras = [PlayState.instance.camHUD];
-			else
-				emitter.cameras = [PlayState.instance.camGame];
-
-			// Iniciar emisiÃ³n continua
-			emitter.start(false, 0); // antes era (false, 0.1, 0, 0)
-
-			// AÃ±adir al estado
-			PlayState.instance.add(emitter);
-
-			// Guardar referencia en mapa local del PlayState
-			if (!Reflect.hasField(PlayState.instance, "_particleMap"))
-				Reflect.setField(PlayState.instance, "_particleMap", new haxe.ds.StringMap<Dynamic>());
-
-			var particleMap:haxe.ds.StringMap<Dynamic> = Reflect.field(PlayState.instance, "_particleMap");
-			particleMap.set(id, emitter);
-
-			return emitter;
+		setFunction("luaTextExists", function(tag:String):Bool {
+			return lua_Sprites.exists(tag);
 		});
 
-		setFunction("removeParticles", function(id:String) {
-			if (Reflect.hasField(PlayState.instance, "_particleMap")) {
-				var particleMap:haxe.ds.StringMap<Dynamic> = Reflect.field(PlayState.instance, "_particleMap");
-				var emitter = particleMap.get(id);
-				if (emitter != null) {
-					PlayState.instance.remove(emitter, true);
-					particleMap.remove(id);
+		setFunction("luaSoundExists", function(tag:String):Bool {
+			return lua_Sounds.exists(tag);
+		});
+
+		setFunction("addOffset", function(obj:String, anim:String, x:Float, y:Float) {
+			var char = getCharacterByName(obj);
+			if (char != null && Std.isOfType(char, Character)) {
+				cast(char, Character).addOffset(anim, x, y);
+			} else {
+				var spr = getActorByName(obj);
+				if (spr != null && Std.isOfType(spr, Character)) {
+					cast(spr, Character).addOffset(anim, x, y);
 				}
 			}
-		});*/
+		});
 
 
 		setFunction("createCheckerBG", function(size:Int = 40,scale:Float = 4,alpha:Float = 0) {
@@ -1408,35 +2464,44 @@ class LuaScript extends Script {
 			checkerBG = null;
 		});
 
-
-
-
-		setFunction("addActorTrail", function(id:String, length:Int = 10, delay:Int = 3, alpha:Float = 0.4, diff:Float = 0.05) {
+		var doAddTrail = function(id:String, length:Int = 10, delay:Int = 1, alpha:Float = 0.4, diff:Float = 0.04) {
 			var spr = getActorByName(id);
-			if (!trails.exists(id) && spr != null) {
-				var trail = new FlxTrail(spr, null, length, delay, alpha, diff);
-				PlayState.instance.insert(PlayState.instance.members.indexOf(spr) - 1, trail);
-				trail.cameras = spr.cameras;
-				trail.scrollFactor.set(spr.scrollFactor.x, spr.scrollFactor.y);
-				var cb:Void->Void = function() {
-					if (spr != null && trail != null) {
+			if (spr == null) {
+				trace("Trail " + id + " actor is null!!!");
+				return;
+			}
+			if (trails.exists(id)) {
+				var oldTrail = trails.get(id);
+				PlayState.instance.remove(oldTrail);
+				oldTrail.destroy();
+				trails.remove(id);
+
+				if (trailCallbacks.exists(id)) {
+					FlxG.signals.postUpdate.remove(trailCallbacks.get(id));
+					trailCallbacks.remove(id);
+				}
+			}
+			var trail = new FlxTrail(spr, null, length, delay, alpha, diff);
+			var idx = PlayState.instance.members.indexOf(spr);
+			PlayState.instance.insert(idx > 0 ? idx : 0, trail);
+			trail.cameras = spr.cameras;
+			trail.scrollFactor.set(spr.scrollFactor.x, spr.scrollFactor.y);
+			var cb:Void->Void = function() {
+				if (spr != null && trail != null) {
+					trail.visible = spr.visible;
+					if (trail.alpha != spr.alpha)
 						trail.alpha = spr.alpha;
-						trail.cameras = spr.cameras;
-					}
-				};
-				FlxG.signals.postUpdate.add(cb);
-				trailCallbacks.set(id, cb);
+					trail.cameras = spr.cameras;
+				}
+			};
+			FlxG.signals.postUpdate.add(cb);
+			trailCallbacks.set(id, cb);
+			trails.set(id, trail);
+		};
 
-				trails.set(id, trail);
-			} else
-				trace("Trail " + id + " already exists (or actor is null)!!!");
-		});
-
-
-		setFunction("removeActorTrail", function(id:String) {
+		var doRemoveTrail = function(id:String) {
 			if (trails.exists(id)) {
 				PlayState.instance.remove(trails.get(id));
-
 				trails.get(id).destroy();
 				trails.remove(id);
 
@@ -1444,23 +2509,114 @@ class LuaScript extends Script {
 					FlxG.signals.postUpdate.remove(trailCallbacks.get(id));
 					trailCallbacks.remove(id);
 				}
-			} else
-				trace("Trail " + id + " doesn't exist!!!");
+			}
+			var char = getCharacterByName(id);
+			if (char != null && char.coolTrail != null) {
+				char.coolTrail.visible = false;
+			}
+		};
+
+		setFunction("addActorTrail", doAddTrail);
+		setFunction("removeActorTrail", doRemoveTrail);
+
+		setFunction("setActorTrail", function(id:String, ?arg1:Dynamic, ?arg2:Dynamic, ?arg3:Dynamic, ?arg4:Dynamic) {
+			if (arg1 != null && Std.isOfType(arg1, Bool)) {
+				var enabled:Bool = cast arg1;
+				if (enabled) {
+					var len:Int = (arg2 != null && Std.isOfType(arg2, Int)) ? cast arg2 : 10;
+					var del:Int = (arg3 != null && Std.isOfType(arg3, Int)) ? cast arg3 : 1;
+					var alp:Float = (arg4 != null && (Std.isOfType(arg4, Float) || Std.isOfType(arg4, Int))) ? cast arg4 : 0.4;
+					doAddTrail(id, len, del, alp, 0.04);
+				} else {
+					doRemoveTrail(id);
+				}
+			} else {
+				var len:Int = (arg1 != null && Std.isOfType(arg1, Int)) ? cast arg1 : 10;
+				var del:Int = (arg2 != null && Std.isOfType(arg2, Int)) ? cast arg2 : 1;
+				var alp:Float = (arg3 != null && (Std.isOfType(arg3, Float) || Std.isOfType(arg3, Int))) ? cast arg3 : 0.4;
+				var dif:Float = (arg4 != null && (Std.isOfType(arg4, Float) || Std.isOfType(arg4, Int))) ? cast arg4 : 0.04;
+				doAddTrail(id, len, del, alp, dif);
+			}
 		});
 
-		setFunction("getActorLayer", function(id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					return PlayState.instance.members.indexOf(character.otherCharacters[0]);
+		setFunction("makeCharacterGhost", function(tag:String, targetId:String, anim:String = "", offsetX:Float = 0, offsetY:Float = 0, fadeTime:Float = 0, colorStr:String = "") {
+			var target:FlxSprite = getActorByName(targetId);
+			if (target != null) {
+				if (lua_Sprites.exists(tag)) {
+					var old = lua_Sprites.get(tag);
+					if (old != null) {
+						PlayState.instance.remove(old, true);
+						old.kill();
+						old.destroy();
+					}
+					lua_Sprites.remove(tag);
+				}
+
+				var ghost = new FlxSprite(target.x + offsetX, target.y + offsetY);
+				ghost.frames = target.frames;
+				ghost.animation.copyFrom(target.animation);
+				
+				if (anim != "" && anim != null) {
+					ghost.animation.play(anim, true);
+				} else if (target.animation.curAnim != null) {
+					ghost.animation.play(target.animation.curAnim.name, true, false, target.animation.curAnim.curFrame);
+				}
+				if (ghost.animation.curAnim != null) {
+					ghost.animation.curAnim.pause();
+				}
+
+				if (Std.isOfType(target, Character)) {
+					var char:Character = cast target;
+					if (anim != "" && char.animOffsets.exists(anim)) {
+						var off = char.animOffsets.get(anim);
+						ghost.offset.set(off[0], off[1]);
+					} else if (target.animation.curAnim != null && char.animOffsets.exists(target.animation.curAnim.name)) {
+						var off = char.animOffsets.get(target.animation.curAnim.name);
+						ghost.offset.set(off[0], off[1]);
+					}
+				}
+
+				ghost.scale.set(target.scale.x, target.scale.y);
+				ghost.updateHitbox();
+				ghost.flipX = target.flipX;
+				ghost.flipY = target.flipY;
+				ghost.antialiasing = target.antialiasing;
+				ghost.scrollFactor.set(target.scrollFactor.x, target.scrollFactor.y);
+				ghost.cameras = target.cameras;
+				ghost.alpha = target.alpha;
+
+				if (colorStr != "" && colorStr != null) {
+					ghost.color = FlxColor.fromString(colorStr);
+				}
+
+				lua_Sprites.set(tag, ghost);
+				var targetIdx:Int = PlayState.instance.members.indexOf(target);
+				if (targetIdx >= 0)
+					PlayState.instance.insert(targetIdx, ghost);
+				else
+					PlayState.instance.add(ghost);
+
+				if (fadeTime > 0) {
+					FlxTween.tween(ghost, {alpha: 0}, fadeTime, {
+						onComplete: function(twn:FlxTween) {
+							if (lua_Sprites.get(tag) == ghost) lua_Sprites.remove(tag);
+							PlayState.instance.remove(ghost, true);
+							ghost.kill();
+							ghost.destroy();
+						}
+					});
 				}
 			}
-			var actor = getActorByName(id);
+		});
 
-			if (actor != null)
-				return PlayState.instance.members.indexOf(actor);
-			else
-				return -1;
+
+		setFunction("getActorLayer", function(id:String) {
+			var char = getCharacterByName(id);
+			if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0)
+				return PlayState.instance.members.indexOf(char.otherCharacters[0]);
+
+			var actor = getActorByName(id);
+			return actor != null ? PlayState.instance.members.indexOf(actor) : -1;
 		});
 
 		setFunction("setActorLayer", function(id:String, layer:Int) {
@@ -1475,6 +2631,8 @@ class LuaScript extends Script {
 			var actor = getActorByName(id);
 
 			if (actor != null) {
+				var curIdx:Int = PlayState.instance.members.indexOf(actor);
+				if (curIdx == layer) return;
 				if (trails.exists(id)) {
 					PlayState.instance.remove(trails.get(id));
 					PlayState.instance.insert(layer - 1, trails.get(id));
@@ -1503,14 +2661,17 @@ class LuaScript extends Script {
 				if (idxBf != -1 && idxBf < insertIndex) insertIndex = idxBf;
 				
 				PlayState.instance.insert(insertIndex, actor);
-				trace('AudioVisualizer SUCCESS: $id moved behind characters at layer $insertIndex');
+
 			}
 		});
 
-	setFunction("setStageLayer", function(id:String, layer:Int) {
+	setFunction(["setStageLayer", "setstagelayer", "stagelayer", "stageLayer"], function(id:String, layer:Int) {
 			var actor = getActorByName(id);
-			var stage = PlayState.instance.stage;
-			if (actor != null && stage.members.indexOf(actor) != -1) {
+			var stage = PlayState.instance != null ? PlayState.instance.stage : null;
+			var ps = PlayState.instance;
+			if (actor != null && stage != null) {
+				if (ps != null && ps.members.indexOf(actor) != -1)
+					ps.remove(actor, true);
 				stage.members.remove(actor);
 
 				if (layer < 0) layer = 0;
@@ -1522,6 +2683,72 @@ class LuaScript extends Script {
 
 
 		// health
+
+	setFunction(["setActorBehindObject", "setactorbehindobject", "actorbehindobject", "actorBehindObject"], function(id:String, targetId:String) {
+			var actor = getActorByName(id);
+			var target = getActorByName(targetId);
+			if (actor == null && PlayState.instance != null && PlayState.instance.stage != null)
+				actor = PlayState.instance.stage.getNamedProp(id);
+			if (target == null && PlayState.instance != null && PlayState.instance.stage != null)
+				target = PlayState.instance.stage.getNamedProp(targetId);
+			if (actor == null || target == null || actor == target) return;
+
+			var groups = getDrawableGroups();
+			if (groups.length == 0) return;
+
+			var targetGroup:Dynamic = null;
+			for (group in groups) {
+				if (group.indexOf(target) != -1) {
+					targetGroup = group;
+					break;
+				}
+			}
+
+			if (targetGroup == null) return;
+
+			for (group in groups)
+				group.remove(actor);
+
+			var targetIdx:Int = targetGroup.indexOf(target);
+			if (targetIdx == -1) return;
+
+			targetGroup.insert(targetIdx, actor);
+			actor.zIndex = target.zIndex - 1;
+		});
+
+		setFunction("getObjectOrder", function(id:String) {
+			var actor = getActorByName(id);
+			if (actor != null) {
+				var idx = PlayState.instance.members.indexOf(actor);
+				if (idx != -1) return idx;
+				var stage = PlayState.instance.stage;
+				if (stage != null) {
+					idx = stage.members.indexOf(actor);
+					if (idx != -1) return idx;
+				}
+			}
+			return -1;
+		});
+
+		setFunction("setObjectOrder", function(id:String, order:Int) {
+			var actor = getActorByName(id);
+			if (actor != null) {
+				var ps = PlayState.instance;
+				var stage = ps.stage;
+
+				if (stage != null && stage.members.indexOf(actor) != -1) {
+					stage.members.remove(actor);
+					if (order < 0) order = 0;
+					if (order > stage.members.length) order = stage.members.length;
+					stage.members.insert(order, actor);
+				} else {
+					ps.members.remove(actor);
+					if (order < 0) order = 0;
+					if (order > ps.members.length) order = ps.members.length;
+					ps.members.insert(order, actor);
+				}
+			}
+		});
 
 		setFunction("getHealth", function() {
 			return PlayState.instance.health;
@@ -1641,18 +2868,19 @@ class LuaScript extends Script {
 
 	setFunction("setCamPosition", function(x:Float, y:Float) {
 
+			if (PlayState.instance.cameraEventHandler != null) return;
 			PlayState.instance.cameraSystem.setTarget(x, y, false, true);
 		});
 		setFunction("setCamOffset", function(x:Float, y:Float) {
 			var ps = PlayState.instance;
-			if (ps != null && ps.cameraEventHandler == null)
+			if (ps != null && ps.cameraSystem != null)
 				ps.cameraSystem.camTweenOffset.set(x, y);
 		});
 
 		setFunction("tweenCamOffset", function(x:Float, y:Float, step:Float, c:Float, e:String) {
 
 			var ps = PlayState.instance;
-			if (ps == null || ps.cameraEventHandler != null) return;
+			if (ps == null || ps.cameraSystem == null) return;
 
 			var t = step * 0.001 * c;
 			var ease = easeFromString(e);
@@ -1789,15 +3017,7 @@ class LuaScript extends Script {
 			return PlayState.instance.unspawnNotes.length;
 		});
 
-		setFunction("getUnspawnedNoteType", function(id:Int) {
-			return PlayState.instance.unspawnNotes[id].arrow_Type;
-		});
-
-		setFunction("getUnspawnedNoteNoteType", function(id:Int) {
-			return PlayState.instance.unspawnNotes[id].arrow_Type;
-		});
-
-		setFunction("getUnspawnedNoteArrowType", function(id:Int) {
+		setFunction(["getUnspawnedNoteType", "getUnspawnedNoteNoteType", "getUnspawnedNoteArrowType"], function(id:Int) {
 			return PlayState.instance.unspawnNotes[id].arrow_Type;
 		});
 
@@ -1813,11 +3033,7 @@ class LuaScript extends Script {
 			return PlayState.instance.unspawnNotes[id].isSustainNote;
 		});
 
-		setFunction("getUnspawnedNoteNoteData", function(id:Int) {
-			return PlayState.instance.unspawnNotes[id].noteData;
-		});
-
-		setFunction("getUnspawnedNoteData", function(id:Int) {
+		setFunction(["getUnspawnedNoteNoteData", "getUnspawnedNoteData"], function(id:Int) {
 			return PlayState.instance.unspawnNotes[id].noteData;
 		});
 
@@ -1862,7 +3078,7 @@ class LuaScript extends Script {
 		});
 
 		setFunction("getRenderedNoteType", function(id:Int) {
-			return PlayState.instance.notes.members[id].arrow_Type;
+			return PlayState.instance.notes.members[id] != null ? PlayState.instance.notes.members[id].noteData : 0;
 		});
 
 		setFunction("getRenderedNoteData", function(id:Int) {
@@ -1897,11 +3113,11 @@ class LuaScript extends Script {
 		});
 
 		setFunction("getRenderedNoteScaleX", function(id:Int) {
-			return PlayState.instance.notes.members[id].scale.x;
+			return PlayState.instance.notes.members[id] != null ? PlayState.instance.notes.members[id].scale.x : 1.0;
 		});
 
 		setFunction("getRenderedNoteScaleY", function(id:Int) {
-			return PlayState.instance.notes.members[id].scale.y;
+			return PlayState.instance.notes.members[id] != null ? PlayState.instance.notes.members[id].scale.y : 1.0;
 		});
 
 		setFunction("setRenderedNotePos", function(x:Float, y:Float, id:Int) {
@@ -1917,24 +3133,35 @@ class LuaScript extends Script {
 			PlayState.instance.notes.members[id].alpha = alpha;
 		});
 
-		setFunction("setRenderedNoteScale", function(scale:Float, id:Int) {
-			PlayState.instance.notes.members[id].setGraphicSize(PlayState.instance.notes.members[id].width * scale);
+		setFunction("setRenderedNoteScale", function(?arg1:Dynamic, ?arg2:Dynamic, ?arg3:Dynamic) {
+			if (arg3 != null) {
+				var id:Int = (arg3 is Int) ? cast arg3 : Std.parseInt(Std.string(arg3));
+				if (PlayState.instance.notes.members[id] != null) {
+					var scaleX:Float = (arg1 is Float || arg1 is Int) ? cast arg1 : 1.0;
+					var scaleY:Float = (arg2 is Float || arg2 is Int) ? cast arg2 : 1.0;
+					PlayState.instance.notes.members[id].setGraphicSize(scaleX, scaleY);
+				}
+			} else if (arg2 != null) {
+				var id:Int = (arg2 is Int) ? cast arg2 : Std.parseInt(Std.string(arg2));
+				if (PlayState.instance.notes.members[id] != null) {
+					var scale:Float = (arg1 is Float || arg1 is Int) ? cast arg1 : 1.0;
+					PlayState.instance.notes.members[id].setGraphicSize(PlayState.instance.notes.members[id].width * scale);
+				}
+			}
 		});
-
-		setFunction("setRenderedNoteScale", function(scaleX:Int, scaleY:Int, id:Int) {
-			PlayState.instance.notes.members[id].setGraphicSize(scaleX, scaleY);
-		});
-
 		setFunction("setRenderedNoteScaleX", function(scale:Float, id:Int) {
-			PlayState.instance.notes.members[id].scale.x = scale;
+			if (PlayState.instance.notes.members[id] != null)
+				PlayState.instance.notes.members[id].scale.x = scale;
 		});
 
 		setFunction("setRenderedNoteScaleY", function(scale:Float, id:Int) {
-			PlayState.instance.notes.members[id].scale.y = scale;
+			if (PlayState.instance.notes.members[id] != null)
+				PlayState.instance.notes.members[id].scale.y = scale;
 		});
 
-		setFunction("setRenderedNoteScaleXY", function(scaleX:Int, scaleY:Int, id:Int) {
-			PlayState.instance.notes.members[id].scale.set(scaleX, scaleY);
+		setFunction("setRenderedNoteScaleXY", function(scaleX:Float, scaleY:Float, id:Int) {
+			if (PlayState.instance.notes.members[id] != null)
+				PlayState.instance.notes.members[id].scale.set(scaleX, scaleY);
 		});
 
 		setFunction("isRenderedNoteSustainEnd", function(id:Int) {
@@ -1949,17 +3176,18 @@ class LuaScript extends Script {
 
 		setFunction("getRenderedNoteOffsetX", function(id:Int) {
 			var daNote:Note = PlayState.instance.notes.members[id];
-			if (daNote.mustPress) {
-				var arrayVal = Std.string([daNote.noteData, daNote.arrow_Type, daNote.isSustainNote]);
-				if (PlayState.instance.prevPlayerXVals.exists(arrayVal))
-					return PlayState.instance.prevPlayerXVals.get(arrayVal) - daNote.xOffset;
-			} else {
-				var arrayVal = Std.string([daNote.noteData, daNote.arrow_Type, daNote.isSustainNote]);
-				if (PlayState.instance.prevEnemyXVals.exists(arrayVal))
-					return PlayState.instance.prevEnemyXVals.get(arrayVal) - daNote.xOffset;
+			if (daNote == null) return 0.0;
+			var alignMap = daNote.mustPress ? PlayState.instance.prevPlayerXVals : PlayState.instance.prevEnemyXVals;
+			if (alignMap != null && alignMap.exists(daNote.alignmentKey))
+				return alignMap.get(daNote.alignmentKey) - daNote.xOffset;
+			if (daNote.isSustainNote) {
+				var strums = daNote.mustPress ? PlayState.playerStrums : PlayState.strumLineNotes;
+				var nData = Math.floor(Math.abs(daNote.noteData));
+				if (strums != null && strums.members != null && nData < strums.members.length && strums.members[nData] != null) {
+					return ((strums.members[nData].width - daNote.width) * 0.5) - daNote.xOffset;
+				}
 			}
-
-			return 0;
+			return -daNote.xOffset;
 		});
 
 		setFunction("getRenderedNoteOffsetY", function(id:Int) {
@@ -2074,57 +3302,38 @@ class LuaScript extends Script {
 			return PlayState.instance.notes.members.length != 0;
 		});
 
-		setFunction("setActorPos", function(x:Float, y:Float, id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].x = x;
-					character.otherCharacters[0].y = y;
-					return;
+		setFunction(["setActorPos", "setObjectPos"], function(arg1:Dynamic, arg2:Dynamic, ?arg3:Dynamic) {
+			if (Std.isOfType(arg1, String)) { // Psych: (id, x, y)
+				var sprite = resolveSpriteTarget(cast arg1);
+				if (sprite != null) {
+					sprite.x = arg2 != null ? cast arg2 : 0.0;
+					sprite.y = arg3 != null ? cast arg3 : 0.0;
 				}
-			}
-			var actor = getActorByName(id);
-
-			if (actor != null) {
-				actor.x = x;
-				actor.y = y;
+			} else { // Leather: (x, y, id)
+				var sprite = resolveSpriteTarget(cast arg3);
+				if (sprite != null) {
+					sprite.x = cast arg1;
+					sprite.y = cast arg2;
+				}
 			}
 		});
 
-		setFunction("setActorScroll", function(x:Float, y:Float, id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].scrollFactor.set(x, y);
-					return;
-				}
-			}
-			var actor = getActorByName(id);
-
-			if (getActorByName(id) != null) {
-				actor.scrollFactor.set(x, y);
+		setFunction(["setActorScroll", "setScrollFactor", "setLuaSpriteScrollFactor"], function(arg1:Dynamic, arg2:Dynamic, ?arg3:Dynamic) {
+			if (Std.isOfType(arg1, String)) { // Psych: (id, x, y)
+				var sprite = resolveSpriteTarget(cast arg1);
+				if (sprite != null)
+					sprite.scrollFactor.set(arg2 != null ? cast arg2 : 1.0, arg3 != null ? cast arg3 : 1.0);
+			} else { // Leather: (x, y, id)
+				var sprite = resolveSpriteTarget(cast arg3);
+				if (sprite != null)
+					sprite.scrollFactor.set(cast arg1, cast arg2);
 			}
 		});
 
 		setFunction("setActorX", function(x:Float, id:String) {
-			var val = x;
-			#if MODCHARTING_TOOLS
-			var si = getStrumIndexForId(id);
-			if (si >= 0 && isOpponentMirrorActive()) {
-				var actor = getActorByName(id);
-				val = modcharting.NoteMovement.mirrorX(getStrumBaseX(si, actor != null ? actor.x : val), val);
-			}
-			#end
-
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].x = val;
-					return;
-				}
-			}
-			if (getActorByName(id) != null)
-				getActorByName(id).x = val;
+			var sprite = resolveSpriteTarget(Std.string(id));
+			if (sprite != null)
+				sprite.x = x;
 		});
 
 		setFunction("getOriginalCharX", function(character:Int) {
@@ -2136,45 +3345,33 @@ class LuaScript extends Script {
 		});
 
 		setFunction("setActorAccelerationX", function(x:Float, id:String) {
-			if (getActorByName(id) != null) {
-				getActorByName(id).acceleration.x = x;
-			}
+			var actor = getActorByName(id);
+			if (actor != null)
+				actor.acceleration.x = x;
 		});
 
 		setFunction("setActorDragX", function(x:Float, id:String) {
-			if (getActorByName(id) != null) {
-				getActorByName(id).drag.x = x;
-			}
+			var actor = getActorByName(id);
+			if (actor != null)
+				actor.drag.x = x;
 		});
 
 		setFunction("setActorVelocityX", function(x:Float, id:String) {
-			if (getActorByName(id) != null) {
-				getActorByName(id).velocity.x = x;
-			}
+			var actor = getActorByName(id);
+			if (actor != null)
+				actor.velocity.x = x;
 		});
 
 		setFunction("setActorOriginX", function(x:Float, id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].origin.x = x;
-					return;
-				}
-			}
-			if (getActorByName(id) != null)
-				getActorByName(id).origin.x = x;
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				sprite.origin.x = x;
 		});
 
 		setFunction("setActorOriginY", function(x:Float, id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].origin.y = x;
-					return;
-				}
-			}
-			if (getActorByName(id) != null)
-				getActorByName(id).origin.y = x;
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				sprite.origin.y = x;
 		});
 
 		setFunction("setActorAntialiasing", function(antialiasing:Bool, id:String) {
@@ -2183,31 +3380,57 @@ class LuaScript extends Script {
 			}
 		});
 
-		setFunction("addActorAnimation", function(id:String, prefix:String, anim:String, fps:Int = 30, looped:Bool = true) {
+		setFunction(["addActorAnimation", "addAnimationByPrefix"], function(id:String, prefix:String, anim:String, fps:Int = 30, looped:Bool = true) {
 			if (getActorByName(id) != null) {
 				getActorByName(id).animation.addByPrefix(prefix, anim, fps, looped);
 			}
 		});
 
-		setFunction("addActorAnimationIndices", function(id:String, prefix:String, indiceString:String, anim:String, fps:Int = 30, looped:Bool = true) {
-			if (getActorByName(id) != null) {
-				var indices:Array<Dynamic> = indiceString.split(",");
+		setFunction(["addActorAnimationIndices", "addAnimationByIndices"], function(id:String, arg2:String, arg3:Dynamic, ?arg4:Dynamic, ?arg5:Dynamic, ?arg6:Dynamic) {
+			var spr = getActorByName(id);
+			if (spr == null) return;
 
-				for (indiceIndex in 0...indices.length) {
-					indices[indiceIndex] = Std.parseInt(indices[indiceIndex]);
+			var animName:String = "";
+			var xmlPrefix:String = "";
+			var indices:Array<Int> = [];
+			var fps:Int = 24;
+			var loop:Bool = true;
+
+			// Check if called like Psych: (tag, name, prefix, indices, fps, loop)
+			var isPsych = (arg4 != null && (Std.isOfType(arg4, Array) || (Std.isOfType(arg4, String) && Std.string(arg4).indexOf(",") != -1 || Std.parseInt(Std.string(arg4)) != null)));
+			if (isPsych) {
+				animName = arg2;
+				xmlPrefix = Std.string(arg3);
+				var rawIndices:Dynamic = arg4;
+				if (Std.isOfType(rawIndices, Array)) {
+					for (i in (cast rawIndices:Array<Dynamic>)) indices.push(Std.parseInt(Std.string(i)));
+				} else {
+					for (p in Std.string(rawIndices).split(",")) indices.push(Std.parseInt(StringTools.trim(p)));
 				}
-
-				getActorByName(id).animation.addByIndices(anim, prefix, indices, "", fps, looped);
+				if (arg5 != null) fps = cast arg5;
+				if (arg6 != null) loop = cast arg6;
+			} else { // Leather: (id, prefix, indiceString, anim, fps, looped)
+				animName = Std.string(arg4 != null ? arg4 : arg2);
+				xmlPrefix = arg2;
+				var rawIndices:Dynamic = arg3;
+				if (Std.isOfType(rawIndices, Array)) {
+					for (i in (cast rawIndices:Array<Dynamic>)) indices.push(Std.parseInt(Std.string(i)));
+				} else if (rawIndices != null) {
+					for (p in Std.string(rawIndices).split(",")) indices.push(Std.parseInt(StringTools.trim(p)));
+				}
+				if (arg5 != null) fps = cast arg5;
+				if (arg6 != null) loop = cast arg6;
 			}
+			spr.animation.addByIndices(animName, xmlPrefix, indices, "", fps, loop);
 		});
 
-		setFunction(["playCharAnim", "playCharacterAnimation"], function(id:String, anim:String, force:Bool = false, reverse:Bool = false, frame:Int = 0) {
+		setFunction(["playCharAnim", "playCharacterAnimation", "characterPlayAnim"], function(id:String, anim:String, force:Bool = false, reverse:Bool = false, frame:Int = 0) {
 			if (getActorByName(id) != null) {
 				getActorByName(id).playAnim(anim, force, reverse, frame);
 			}
 		});
 
-		setFunction("playAnimation", function(id:String, anim:String, force:Bool = false, reverse:Bool = false, frame:Int = 0) {
+		setFunction(["playAnimation", "playAnim", "objectPlayAnimation"], function(id:String, anim:String, force:Bool = false, reverse:Bool = false, frame:Int = 0) {
 			var obj:FlxSprite = getActorByName(id);
 			if (obj != null) {
 				if (obj is Character)
@@ -2217,101 +3440,56 @@ class LuaScript extends Script {
 			}
 		});
 
-		setFunction(["dance", "playActorDance"], function(id:String, ?altAnim:String = '') {
+		setFunction(["dance", "playActorDance", "characterDance"], function(id:String, ?altAnim:String = '') {
 			if (getActorByName(id) != null) {
 				getActorByName(id).dance(altAnim);
 			}
 		});
 
 		setFunction("playActorAnimation", function(id:String, anim:String, force:Bool = false, reverse:Bool = false, frame:Int = 0) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].animation.play(anim, force, reverse, frame);
-					return;
-				}
-			}
-			if (getActorByName(id) != null) {
-				getActorByName(id).animation.play(anim, force, reverse, frame);
-			}
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				sprite.animation.play(anim, force, reverse, frame);
 		});
 
 
 
 		setFunction("setCharacterShouldDance", function(id:String, shouldDance:Bool = true) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].shouldDance = shouldDance;
-					return;
-				}
-			}
-			if (getActorByName(id) != null) {
-				getActorByName(id).shouldDance = shouldDance;
-			}
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				sprite.shouldDance = shouldDance;
 		});
+
 		setFunction("setCharacterPlayFullAnim", function(id:String, playFullAnim:Bool = true) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].playFullAnim = playFullAnim;
-					return;
-				}
-			}
-			if (getActorByName(id) != null) {
-				getActorByName(id).playFullAnim = playFullAnim;
-			}
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				sprite.playFullAnim = playFullAnim;
 		});
 
 		setFunction("setCharacterSingPrefix", function(id:String, prefix:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].singAnimPrefix = prefix;
-					return;
-				}
-			}
-			if (getActorByName(id) != null) {
-				getActorByName(id).singAnimPrefix = prefix;
-			}
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				sprite.singAnimPrefix = prefix;
 		});
 
 		setFunction("setCharacterPreventDanceForAnim", function(id:String, preventDanceForAnim:Bool = true) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].preventDanceForAnim = preventDanceForAnim;
-					return;
-				}
-			}
-			if (getActorByName(id) != null) {
-				getActorByName(id).preventDanceForAnim = preventDanceForAnim;
-			}
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				sprite.preventDanceForAnim = preventDanceForAnim;
 		});
 
 		setFunction("playCharacterDance", function(id:String, ?altAnim:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].dance(altAnim);
-					return;
-				}
-			}
-			if (getActorByName(id) != null)
-				getActorByName(id).dance(altAnim);
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				sprite.dance(altAnim);
 		});
 
 		setFunction("getPlayingActorAnimation", function(id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0)
-					return Reflect.getProperty(Reflect.getProperty(Reflect.getProperty(character.otherCharacters[0], "animation"), "curAnim"), "name");
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null) {
+				if (Reflect.getProperty(Reflect.getProperty(sprite, "animation"), "curAnim") != null)
+					return Reflect.getProperty(Reflect.getProperty(Reflect.getProperty(sprite, "animation"), "curAnim"), "name");
 			}
-			if (getActorByName(id) != null) {
-				if (Reflect.getProperty(Reflect.getProperty(getActorByName(id), "animation"), "curAnim") != null)
-					return Reflect.getProperty(Reflect.getProperty(Reflect.getProperty(getActorByName(id), "animation"), "curAnim"), "name");
-			}
-
 			return "unknown";
 		});
 
@@ -2324,28 +3502,16 @@ class LuaScript extends Script {
 			return 0;
 		});
 
-		setFunction("setActorAlpha", function(alpha:Float, id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					Reflect.setProperty(character.otherCharacters[0], "alpha", alpha);
-					return;
-				}
-			}
-			if (getActorByName(id) != null)
-				Reflect.setProperty(getActorByName(id), "alpha", alpha);
+		setFunction("setActorAlpha", function(alpha:Float, id:Dynamic) {
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				Reflect.setProperty(sprite, "alpha", alpha);
 		});
 
-		setFunction("setActorVisible", function(visible:Bool, id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					character.otherCharacters[0].visible = visible;
-					return;
-				}
-			}
-			if (getActorByName(id) != null)
-				getActorByName(id).visible = visible;
+		setFunction("setActorVisible", function(visible:Bool, id:Dynamic) {
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				sprite.visible = visible;
 		});
 
 		setFunction("setActorColor", function(id:String, r:Int, g:Int, b:Int, alpha:Int = 255) {
@@ -2381,45 +3547,57 @@ class LuaScript extends Script {
 		});
 
 		setFunction("setActorY", function(y:Float, id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					Reflect.setProperty(character.otherCharacters[0], "y", y);
-					return;
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				Reflect.setProperty(sprite, "y", y);
+		});
+
+		setFunction(["savePosition", "saveposition", "saveActorPosition"], function(id:String, ?key:String) {
+			var actor = resolveSpriteTarget(id);
+			if (actor == null) actor = getActorByName(id);
+			if (actor != null) {
+				var k = (key != null && key != "") ? key : id;
+				if (lua_SavedPositions == null) lua_SavedPositions = new Map();
+				lua_SavedPositions.set(k, {x: actor.x, y: actor.y});
+			}
+		});
+
+		setFunction(["loadPosition", "loadposition", "loadActorPosition"], function(id:String, ?key:String) {
+			if (lua_SavedPositions == null) return;
+			var k = (key != null && key != "") ? key : id;
+			if (lua_SavedPositions.exists(k)) {
+				var pos = lua_SavedPositions.get(k);
+				var actor = resolveSpriteTarget(id);
+				if (actor == null) actor = getActorByName(id);
+				if (actor != null) {
+					actor.x = pos.x;
+					actor.y = pos.y;
 				}
 			}
-			if (getActorByName(id) != null)
-				Reflect.setProperty(getActorByName(id), "y", y);
 		});
 
 		setFunction("setActorAccelerationY", function(y:Float, id:String) {
-			if (getActorByName(id) != null) {
-				getActorByName(id).acceleration.y = y;
-			}
+			var actor = getActorByName(id);
+			if (actor != null)
+				actor.acceleration.y = y;
 		});
 
 		setFunction("setActorDragY", function(y:Float, id:String) {
-			if (getActorByName(id) != null) {
-				getActorByName(id).drag.y = y;
-			}
+			var actor = getActorByName(id);
+			if (actor != null)
+				actor.drag.y = y;
 		});
 
 		setFunction("setActorVelocityY", function(y:Float, id:String) {
-			if (getActorByName(id) != null) {
-				getActorByName(id).velocity.y = y;
-			}
+			var actor = getActorByName(id);
+			if (actor != null)
+				actor.velocity.y = y;
 		});
 
 		setFunction("setActorAngle", function(angle:Float, id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					Reflect.setProperty(character.otherCharacters[0], "angle", angle);
-					return;
-				}
-			}
-			if (getActorByName(id) != null)
-				Reflect.setProperty(getActorByName(id), "angle", angle);
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				Reflect.setProperty(sprite, "angle", angle);
 		});
 
 		setFunction("setActorModAngle", function(angle:Float, id:String) {
@@ -2428,41 +3606,95 @@ class LuaScript extends Script {
 		});
 
 		setFunction("setActorScale", function(scale:Float, id:String) {
-			if (getActorByName(id) != null)
-				getActorByName(id).setGraphicSize(getActorByName(id).width * scale);
+			applyActorScale(getActorByName(id), scale, scale);
 		});
 
-		setFunction("setActorScaleXY", function(scaleX:Float, scaleY:Float, id:String) {
-			if (getActorByName(id) != null)
-				getActorByName(id).setGraphicSize(getActorByName(id).width * scaleX, getActorByName(id).height * scaleY);
+		setFunction(["setActorScaleXY", "scaleObject", "scaleLuaSprite"], function(arg1:Dynamic, arg2:Dynamic, ?arg3:Dynamic, ?arg4:Dynamic) {
+			if (Std.isOfType(arg1, String)) { // Psych: (obj, x, y, ?updateHitbox)
+				var actor = getActorByName(cast arg1);
+				if (actor != null) {
+					var sx:Float = arg2 != null ? cast arg2 : 1.0;
+					var sy:Float = arg3 != null ? cast arg3 : sx;
+					applyActorScale(actor, sx, sy);
+					var updateHitbox:Bool = (arg4 != null && Std.isOfType(arg4, Bool)) ? cast arg4 : true;
+					if (updateHitbox) actor.updateHitbox();
+				}
+			} else { // Leather: (scaleX, scaleY, id)
+				var actor = getActorByName(cast arg3);
+				if (actor != null) {
+					applyActorScale(actor, cast arg1, cast arg2);
+				}
+			}
+		});
+
+		setFunction(["setGraphicSize", "setObjectSize"], function(id:String, width:Int = 0, height:Int = 0, ?updateHitbox:Bool = true) {
+			var actor = getActorByName(id);
+			if (actor != null) {
+				actor.setGraphicSize(width, height);
+				if (updateHitbox) actor.updateHitbox();
+			}
+		});
+
+		setFunction(["updateHitbox", "updateHitBox"], function(id:String) {
+			var actor = getActorByName(id);
+			if (actor != null) actor.updateHitbox();
 		});
 
 		setFunction("setActorScaleX", function(scaleX:Float, id:String) {
-			if (getActorByName(id) != null)
-				getActorByName(id).setGraphicSize(getActorByName(id).width * scaleX, getActorByName(id).height);
+			var actor = getActorByName(id);
+			if (actor == null) return;
+
+			if (Std.isOfType(actor, Character)) {
+				var c:Character = cast actor;
+				applyActorScale(c, scaleX, (c.scale.y != 0 && c.graphicSize != 0) ? c.scale.y / c.graphicSize : 1.0);
+			}
+			else
+				actor.setGraphicSize(actor.width * scaleX, actor.height);
 		});
 
 		setFunction("setActorScaleY", function(scaleY:Float, id:String) {
-			if (getActorByName(id) != null)
-				getActorByName(id).setGraphicSize(getActorByName(id).width, getActorByName(id).height * scaleY);
+			var actor = getActorByName(id);
+			if (actor == null) return;
+
+			if (Std.isOfType(actor, Character)) {
+				var c:Character = cast actor;
+				applyActorScale(c, (c.scale.x != 0 && c.graphicSize != 0) ? c.scale.x / c.graphicSize : 1.0, scaleY);
+			}
+			else
+				actor.setGraphicSize(actor.width, actor.height * scaleY);
 		});
 
-		setFunction("getActorScaleX", function(id:String) {
-			if (getActorByName(id) != null)
-				return getActorByName(id).scale.x;
-			return 1;
+		setFunction("getActorScaleX", function(id:String):Float {
+			var actor = getActorByName(id);
+			if (actor == null) return 1.0;
+			if (Std.isOfType(actor, Character)) {
+				var c:Character = cast actor;
+				return (c.graphicSize != 0) ? c.scale.x / c.graphicSize : 1.0;
+			}
+			return actor.scale.x;
 		});
 
-		setFunction("getActorScaleY", function(id:String) {
-			if (getActorByName(id) != null)
-				return getActorByName(id).scale.y;
-			return 1;
+		setFunction("getActorScaleY", function(id:String):Float {
+			var actor = getActorByName(id);
+			if (actor == null) return 1.0;
+			if (Std.isOfType(actor, Character)) {
+				var c:Character = cast actor;
+				return (c.graphicSize != 0) ? c.scale.y / c.graphicSize : 1.0;
+			}
+			return actor.scale.y;
 		});
 
 		setFunction("getActorScaleXY", function(id:String) {
-			if (getActorByName(id) != null)
-				return {x:getActorByName(id).scale.x, y:getActorByName(id).scale.y};
-			return {x:1, y:1};
+			var actor = getActorByName(id);
+			if (actor == null) return {x: 1.0, y: 1.0};
+			if (Std.isOfType(actor, Character)) {
+				var c:Character = cast actor;
+				return {
+					x: (c.graphicSize != 0) ? c.scale.x / c.graphicSize : 1.0,
+					y: (c.graphicSize != 0) ? c.scale.y / c.graphicSize : 1.0
+				};
+			}
+			return {x: actor.scale.x, y: actor.scale.y};
 		});
 
 
@@ -2489,157 +3721,84 @@ class LuaScript extends Script {
 		});
 
 		setFunction("setActorTrailVisible", function(id:String, visibleVal:Bool) {
+			var handled = false;
+			if (trails.exists(id)) {
+				trails.get(id).visible = visibleVal;
+				handled = true;
+			}
 			var char = getCharacterByName(id);
-
-			if (char != null) {
-				if (char.coolTrail != null) {
-					char.coolTrail.visible = visibleVal;
-					return true;
-				} else
-					return false;
-			} else
-				return false;
+			if (char != null && char.coolTrail != null) {
+				char.coolTrail.visible = visibleVal;
+				handled = true;
+			}
+			return handled;
 		});
 
 		setFunction("getActorTrailVisible", function(id:String) {
+			if (trails.exists(id))
+				return trails.get(id).visible;
 			var char = getCharacterByName(id);
-
-			if (char != null) {
-				if (char.coolTrail != null)
-					return char.coolTrail.visible;
-				else
-					return false;
-			} else
-				return false;
+			if (char != null && char.coolTrail != null)
+				return char.coolTrail.visible;
+			return false;
 		});
 
 		setFunction("getActorWidth", function(id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					return character.otherCharacters[0].width;
-				}
-			}
-			if (getActorByName(id) != null)
-				return getActorByName(id).width;
-			else
-				return 0;
+			var sprite = resolveSpriteTarget(id);
+			return sprite != null ? sprite.width : 0;
 		});
 
 		setFunction("getActorHeight", function(id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					return character.otherCharacters[0].height;
-				}
-			}
-			if (getActorByName(id) != null)
-				return getActorByName(id).height;
-			else
-				return 0;
+			var sprite = resolveSpriteTarget(id);
+			return sprite != null ? sprite.height : 0;
 		});
 
 		setFunction("getActorAlpha", function(id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					return character.otherCharacters[0].alpha;
-				}
-			}
-			if (getActorByName(id) != null)
-				return getActorByName(id).alpha;
-			else
-				return 0.0;
+			var sprite = resolveSpriteTarget(id);
+			return sprite != null ? sprite.alpha : 0.0;
 		});
 
 		setFunction("getActorAngle", function(id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					return character.otherCharacters[0].angle;
-				}
-			}
-			if (getActorByName(id) != null)
-				return getActorByName(id).angle;
-			else
-				return 0.0;
+			var sprite = resolveSpriteTarget(id);
+			return sprite != null ? sprite.angle : 0.0;
 		});
 
 		setFunction("getActorX", function(id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					return character.otherCharacters[0].x;
-				}
-			}
-			if (getActorByName(id) != null) {
-				var val = getActorByName(id).x;
-				#if MODCHARTING_TOOLS
-				var si = getStrumIndexForId(id);
-				if (si >= 0 && isOpponentMirrorActive())
-					val = modcharting.NoteMovement.mirrorX(getStrumBaseX(si, val), val);
-				#end
-				return val;
-			} else
-				return 0.0;
+			var sprite = resolveSpriteTarget(id);
+			return sprite != null ? sprite.x : 0.0;
 		});
 
 		setFunction("getActorY", function(id:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					return character.otherCharacters[0].y;
-				}
-			}
-			if (getActorByName(id) != null)
-				return getActorByName(id).y;
-			else
-				return 0.0;
+			var sprite = resolveSpriteTarget(id);
+			return sprite != null ? sprite.y : 0.0;
 		});
 
 		setFunction("setActorReflection", function(id:String, r:Bool) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					for (i in 0...character.otherCharacters.length)
-						character.otherCharacters[i].drawReflection = r;
-					return;
-				}
+			var char = getCharacterByName(id);
+			if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0) {
+				for (i in 0...char.otherCharacters.length)
+					char.otherCharacters[i].drawReflection = r;
+				return;
 			}
 			Reflect.setProperty(getActorByName(id), "drawReflection", r);
 		});
 
 		setFunction("setActorReflectionYOffset", function(id:String, y:Float) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					Reflect.setProperty(character.otherCharacters[0], "reflectionYOffset", y);
-					return;
-				}
-			}
-			Reflect.setProperty(getActorByName(id), "reflectionYOffset", y);
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				Reflect.setProperty(sprite, "reflectionYOffset", y);
 		});
 
 		setFunction("setActorReflectionAlpha", function(id:String, a:Float) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					Reflect.setProperty(character.otherCharacters[0], "reflectionAlpha", a);
-					return;
-				}
-			}
-			Reflect.setProperty(getActorByName(id), "reflectionAlpha", a);
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				Reflect.setProperty(sprite, "reflectionAlpha", a);
 		});
 
 		setFunction("setActorReflectionColor", function(id:String, color:String) {
-			if (getCharacterByName(id) != null) {
-				var character = getCharacterByName(id);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					Reflect.setProperty(character.otherCharacters[0], "reflectionColor", FlxColor.fromString(color));
-					return;
-				}
-			}
-			Reflect.setProperty(getActorByName(id), "reflectionColor", FlxColor.fromString(color));
+			var sprite = resolveSpriteTarget(id);
+			if (sprite != null)
+				Reflect.setProperty(sprite, "reflectionColor", FlxColor.fromString(color));
 		});
 
 		setFunction("tweenWindowProperty",function(prop:String, value:Float, easeStr:String, time:Float) {
@@ -2788,6 +3947,175 @@ class LuaScript extends Script {
 			PlayState.instance.stage.setCharOffsets();
 		});
 
+	
+		setFunction("duplicateCharacter", function(sourceId:String, ?offsetX:Float, ?offsetY:Float, ?newId:String) {
+			var src = resolveLuaCharacter(sourceId);
+			if (src == null) {
+				trace("duplicateCharacter: '" + sourceId + "'is not character valid!");
+				return null;
+			}
+			var posX:Float = src.x + (offsetX ?? 0);
+			var posY:Float = src.y + (offsetY ?? 0);
+			var dup:Character = Std.isOfType(src, Boyfriend)
+				? new Boyfriend(posX, posY, src.curCharacter, src.isDeathCharacter, src.scaleMult)
+				: new Character(posX, posY, src.curCharacter, src.isPlayer, src.isDeathCharacter, src.scaleMult);
+			if (dup == null) {
+				trace("duplicateCharacter: cant create a copy of '" + sourceId + "'!");
+				return null;
+			}
+			dup.positioningOffset = [src.positioningOffset[0], src.positioningOffset[1]];
+			dup.flipX = src.flipX;
+			dup.flipY = src.flipY;
+			dup.color = src.color;
+			dup.antialiasing = src.antialiasing;
+			dup.alpha = src.alpha;
+			dup.visible = src.visible;
+			dup.cameras = src.cameras;
+			dup.scrollFactor.set(src.scrollFactor.x, src.scrollFactor.y);
+			dup.scale.set(src.scale.x, src.scale.y);
+			dup.updateAnimOffsets();
+			var id = (newId != null && newId.length > 0) ? newId : uniqueDuplicateId(sourceId);
+			insertCharacterIntoPlayState(dup, src);
+			registerOwnedCharId(id, dup);
+			linkCharacterMirror(src, dup);
+
+			return id;
+		});
+
+		
+		setFunction("precacheCharacter", function(character:String, side:String = "opponent") {
+			if (character == null || character.trim() == "") return;
+			var key = charSideFromString(side);
+			var main = getSideMainCharacter(key);
+			var scale:Float = (main != null) ? main.scaleMult : 1.0;
+			var isBf:Bool = (key == 'bf');
+
+			try {
+				var char:Character = isBf
+					? new Boyfriend(100, 100, character, false, scale)
+					: new Character(100, 100, character, (main != null ? main.isPlayer : false), false, scale);
+
+				if (char != null) {
+					char.visible = false;
+					char.alpha = 0.00001;
+					char.active = false;
+					if (PlayState.instance != null) {
+						PlayState.instance.add(char);
+					}
+					if (!lua_PrecachedCharacters.exists(character)) {
+						lua_PrecachedCharacters.set(character, []);
+					}
+					lua_PrecachedCharacters.get(character).push(char);
+				}
+			} catch (e:Dynamic) {
+				trace("precacheCharacter error for '" + character + "': " + e);
+			}
+		});
+
+		setFunction("addCharacter", function(character:String, side:String = "opponent", ?x:Null<Float>, ?y:Null<Float>, ?newId:String, mirror:Bool = false) {
+			var key = charSideFromString(side);
+			syncSideGroupAfterCharacterChange(key);
+			var main = getSideMainCharacter(key);
+
+			if (main == null) {
+				trace("addCharacter: no hay personaje en el lado '" + side + "'!");
+				return null;
+			}
+
+			var posX:Float = main.x + (x ?? 0);
+			var posY:Float = main.y + (y ?? 0);
+
+			var char:Character = null;
+			if (lua_PrecachedCharacters != null && lua_PrecachedCharacters.exists(character) && lua_PrecachedCharacters.get(character).length > 0) {
+				char = lua_PrecachedCharacters.get(character).shift();
+				char.setPosition(posX, posY);
+				char.visible = true;
+				char.alpha = 1;
+				char.active = true;
+			} else {
+				char = (key == 'bf')
+					? new Boyfriend(posX, posY, character, false, main.scaleMult)
+					: new Character(posX, posY, character, main.isPlayer, false, main.scaleMult);
+			}
+
+			if (char == null) {
+				trace("addCharacter: cant create '" + character + "'!");
+				return null;
+			}
+
+			char.updateHitbox();
+
+			var root = attachCharacterToSideGroup(key, char, posX, posY);
+
+			if (root == null) {
+				trace("addCharacter: no se pudo añadir '" + character + "' al grupo de '" + side + "'!");
+				destroyRuntimeCharacter(char);
+				return null;
+			}
+
+			insertCharacterIntoPlayState(char, getSideGroupAnchor(key));
+
+			var added = getAddedCharacters(key);
+			added.push(char);
+
+			if (mirror) linkCharacterMirror(getSideGroupAnchor(key), char);
+
+			var index = getSideOriginalCharacters(key).length + added.length - 1;
+			var id = (newId != null && newId.length > 0) ? newId : (key + index);
+
+			registerOwnedCharId(id, char);
+			refreshSideIds(key);
+
+			return id;
+		});
+
+		setFunction("removeCharacter", function(id:String) {
+			var char = resolveRemovableCharacter(id);
+
+			if (char == null) {
+				trace("removeCharacter: '" + id + "' no es un personaje valido!");
+				return false;
+			}
+
+			if (findSideOfMainCharacter(char) != null) {
+				trace("removeCharacter: '" + id + "' es un personaje principal y no se puede eliminar!");
+				return false;
+			}
+
+			var side = findSideOfCharacter(char);
+			if (side != null) syncSideGroupAfterCharacterChange(side);
+
+			removeRuntimeCharacter(char);
+			return true;
+		});
+
+		
+		setFunction("getCharacterGroupIds", function(side:String = "opponent") {
+			var key = charSideFromString(side);
+			syncSideGroupAfterCharacterChange(key);
+			return getSideCharacterIds(key);
+		});
+
+		setFunction("hasCharacter", function(id:String) {
+			return resolveLuaCharacter(id) != null;
+		});
+
+	
+		setFunction("setCharacterMirrorAnim", function(id:String, mirror:Bool = true) {
+			var char = resolveLuaCharacter(id);
+			if (char == null) return false;
+
+			var found = false;
+
+			for (link in lua_CharDuplicates)
+				if (link.dst == char) {
+					link.anim = mirror;
+					found = true;
+				}
+
+			return found;
+		});
+
 		// scroll speed
 
 		var original_Scroll_Speed = PlayState.SONG.speed;
@@ -2828,14 +4156,14 @@ class LuaScript extends Script {
 			}
 			var visualizer = new AudioVisualizer(x, y, soundObjs, barCount, width, height);
 			lua_Sprites.set(id, visualizer);
-			trace('AudioVisualizer SUCCESS: Created visualizer $id with ${soundObjs.length} sounds and $barCount bars.');
+
 		});
 
 		setFunction("setVisualizerMode", function(id:String, mode:String = "up") {
 			if (lua_Sprites.exists(id) && Std.isOfType(lua_Sprites.get(id), AudioVisualizer)) {
 				var vis:AudioVisualizer = cast lua_Sprites.get(id);
 				vis.setMode(mode);
-				trace('AudioVisualizer SUCCESS: $id mode set to $mode.');
+
 			} else {
 			    trace('AudioVisualizer ERROR: Could not set mode on $id (not found or not a visualizer)');
 			}
@@ -2845,7 +4173,7 @@ class LuaScript extends Script {
 			if (lua_Sprites.exists(id) && Std.isOfType(lua_Sprites.get(id), AudioVisualizer)) {
 				var vis:AudioVisualizer = cast lua_Sprites.get(id);
 				vis.setBars(count);
-				trace('AudioVisualizer SUCCESS: $id bars set to $count');
+
 			} else {
 			    trace('AudioVisualizer ERROR: Could not change bars on $id (not found or not a visualizer)');
 			}
@@ -2867,7 +4195,7 @@ class LuaScript extends Script {
 				}
 				if (soundObjs.length > 0) {
 					vis.setSounds(soundObjs);
-					trace('AudioVisualizer SUCCESS: $id audio changed to $soundId');
+
 				} else {
 				    trace('AudioVisualizer ERROR: No valid sounds found to change audio for $id');
 				}
@@ -2889,7 +4217,7 @@ class LuaScript extends Script {
 				}
 				if (parsedColors.length > 0) {
 					vis.setColors(parsedColors);
-					trace('AudioVisualizer SUCCESS: $id colors changed to $colorsStr.');
+
 				} else {
 				    trace('AudioVisualizer WARNING: No valid colors found in $colorsStr');
 				}
@@ -2921,9 +4249,32 @@ class LuaScript extends Script {
 			}
 		});
 
-		setFunction("playSound", function(id:String, ?forceRestart:Bool = false) {
-			if (lua_Sounds.get(id) != null)
-				lua_Sounds.get(id).play(forceRestart);
+		setFunction("playSound", function(id:String, ?arg2:Dynamic, ?tag:String) {
+			if (lua_Sounds.get(id) != null) {
+				var force:Bool = (arg2 != null && Std.isOfType(arg2, Bool)) ? cast arg2 : false;
+				lua_Sounds.get(id).play(force);
+			} else {
+				var vol:Float = (arg2 != null && (Std.isOfType(arg2, Float) || Std.isOfType(arg2, Int))) ? cast arg2 : 1.0;
+				var sndPath = Paths.sound(id);
+				if (Assets.exists(sndPath)) {
+					var snd = FlxG.sound.play(sndPath, vol);
+					if (tag != null && tag != "") lua_Sounds.set(tag, snd);
+				}
+			}
+		});
+
+		setFunction("soundFadeIn", function(tag:String, duration:Float, ?fromValue:Float = 0, ?toValue:Float = 1) {
+			var snd = (tag == null || tag == "" || tag == "music") ? FlxG.sound.music : lua_Sounds.get(tag);
+			if (snd != null) {
+				snd.fadeIn(duration, fromValue, toValue);
+			}
+		});
+
+		setFunction("soundFadeOut", function(tag:String, duration:Float, ?toValue:Float = 0) {
+			var snd = (tag == null || tag == "" || tag == "music") ? FlxG.sound.music : lua_Sounds.get(tag);
+			if (snd != null) {
+				snd.fadeOut(duration, toValue);
+			}
 		});
 
 		setFunction("stopSound", function(id:String) {
@@ -2956,7 +4307,8 @@ class LuaScript extends Script {
 		// tweens
 
 		setFunction("tween", function(obj:String, properties:Dynamic, duration:Float, ease:String, ?startDelay:Float = 0.0, ?onComplete:Dynamic) {
-			var spr:Dynamic = getActorByName(obj);
+			var spr:Dynamic = resolveSpriteTarget(obj);
+			if (spr == null) spr = getActorByName(obj);
 			if (spr != null) {
 				lua_Tweens.set('$obj.$properties', FlxTween.tween(spr, properties, duration, {
 					ease: CoolUtil.easeFromString(ease),
@@ -2973,13 +4325,116 @@ class LuaScript extends Script {
 			}
 		});
 
-		setFunction("tweenCancel", function(tween:String) {
+		setFunction(["tweenCancel", "cancelTween"], function(tween:String) {
 			var twn:FlxTween = lua_Tweens.get(tween);
 			if (twn != null) {
 				twn.cancel();
 				lua_Tweens.remove(tween);
 			} else {
 				trace('Tween $tween doesn\'t exist!', ERROR);
+			}
+		});
+
+		var doGenericTween = function(tag:String, vars:String, values:Dynamic, duration:Float, ?ease:String = 'linear') {
+			var obj:Dynamic = resolveSpriteTarget(vars);
+			if (obj == null) obj = getActorByName(vars);
+			if (obj == null) {
+				if (vars == "camGame" || vars == "camera") obj = FlxG.camera;
+				else if (vars == "camHUD") obj = PlayState.instance.camHUD;
+				else if (vars == "camOther") obj = PlayState.instance.camOther;
+			}
+			if (obj != null) {
+				var existing = lua_Tweens.get(tag);
+				if (existing != null) {
+					existing.cancel();
+					existing.destroy();
+					lua_Tweens.remove(tag);
+				}
+				var twn = FlxTween.tween(obj, values, duration, {
+					ease: CoolUtil.easeFromString(ease),
+					onComplete: function(t) {
+						lua_Tweens.remove(tag);
+						call("onTweenCompleted", [tag]);
+					}
+				});
+				lua_Tweens.set(tag, twn);
+			}
+		};
+
+		setFunction("doTweenX", function(tag:String, vars:String, value:Float, duration:Float, ?ease:String = 'linear') {
+			doGenericTween(tag, vars, {x: value}, duration, ease);
+		});
+
+		setFunction("doTweenY", function(tag:String, vars:String, value:Float, duration:Float, ?ease:String = 'linear') {
+			doGenericTween(tag, vars, {y: value}, duration, ease);
+		});
+
+		setFunction("doTweenAngle", function(tag:String, vars:String, value:Float, duration:Float, ?ease:String = 'linear') {
+			doGenericTween(tag, vars, {angle: value}, duration, ease);
+		});
+
+		setFunction("doTweenAlpha", function(tag:String, vars:String, value:Float, duration:Float, ?ease:String = 'linear') {
+			doGenericTween(tag, vars, {alpha: value}, duration, ease);
+		});
+
+		setFunction("doTweenZoom", function(tag:String, vars:String, value:Float, duration:Float, ?ease:String = 'linear') {
+			if (vars == "camGame" || vars == "camera") {
+				var existing = lua_Tweens.get(tag);
+				if (existing != null) {
+					existing.cancel();
+					existing.destroy();
+					lua_Tweens.remove(tag);
+				}
+				var twn = FlxTween.tween(FlxG.camera, {zoom: value}, duration, {
+					ease: CoolUtil.easeFromString(ease),
+					onComplete: function(t) {
+						lua_Tweens.remove(tag);
+						call("onTweenCompleted", [tag]);
+					}
+				});
+				lua_Tweens.set(tag, twn);
+			} else if (vars == "camHUD") {
+				var existing = lua_Tweens.get(tag);
+				if (existing != null) {
+					existing.cancel();
+					existing.destroy();
+					lua_Tweens.remove(tag);
+				}
+				var twn = FlxTween.tween(PlayState.instance.camHUD, {zoom: value}, duration, {
+					ease: CoolUtil.easeFromString(ease),
+					onComplete: function(t) {
+						lua_Tweens.remove(tag);
+						call("onTweenCompleted", [tag]);
+					}
+				});
+				lua_Tweens.set(tag, twn);
+			} else {
+				doGenericTween(tag, vars, {zoom: value}, duration, ease);
+			}
+		});
+
+		setFunction("doTweenColor", function(tag:String, vars:String, targetColor:Dynamic, duration:Float, ?ease:String = 'linear') {
+			var obj:Dynamic = getActorByName(vars);
+			if (obj != null) {
+				var existing = lua_Tweens.get(tag);
+				if (existing != null) {
+					existing.cancel();
+					existing.destroy();
+					lua_Tweens.remove(tag);
+				}
+				var col:FlxColor = FlxColor.WHITE;
+				if (Std.isOfType(targetColor, String)) col = FlxColor.fromString(cast targetColor);
+				else if (Std.isOfType(targetColor, Int)) col = cast targetColor;
+
+				var curCol:FlxColor = obj.color;
+				var twn = FlxTween.color(obj, duration, curCol, col, {
+					ease: CoolUtil.easeFromString(ease),
+					onComplete: function(t) {
+						lua_Tweens.remove(tag);
+						call("onTweenCompleted", [tag]);
+					}
+				});
+				lua_Tweens.set(tag, twn);
 			}
 		});
 
@@ -3028,466 +4483,180 @@ class LuaScript extends Script {
 			}
 		});
 
+		var tweenHelper = function(target:Dynamic, values:Dynamic, time:Float, ease:Float->Float, onComplete:String, callbackArg:String) {
+			if (target != null) {
+				PlayState.instance.tweenManager.tween(target, values, time, {
+					ease: ease,
+					onComplete: function(flxTween:FlxTween) {
+						if (onComplete != '' && onComplete != null) call(onComplete, [callbackArg]);
+					}
+				});
+			}
+		};
+
 		setFunction("tweenCameraPos", function(toX:Int, toY:Int, time:Float, onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(FlxG.camera, {x: toX, y: toY}, time, {
-				ease: FlxEase.linear,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(FlxG.camera, {x: toX, y: toY}, time, FlxEase.linear, onComplete, "camera");
 		});
 
-		setFunction("tweenCameraAngle", function(toAngle:Float, time:Float,ease:String = "linear", onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(FlxG.camera, {angle: toAngle}, time, {
-				ease: CoolUtil.easeFromString(ease),
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+		setFunction("tweenCameraAngle", function(toAngle:Float, time:Float, ease:String = "linear", onComplete:String = "") {
+			tweenHelper(FlxG.camera, {angle: toAngle}, time, CoolUtil.easeFromString(ease), onComplete, "camera");
 		});
 
-		setFunction("tweenCameraZoom", function(toZoom:Float, time:Float,ease:String = "linear", onComplete:String = "") {
-			if (PlayState.instance.cameraEventHandler != null) return;
-
-			PlayState.instance.tweenManager.tween(PlayState.instance, {defaultCamZoom: toZoom}, time, {
-				ease:  CoolUtil.easeFromString(ease),
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+		setFunction("tweenCameraZoom", function(toZoom:Float, time:Float, ease:String = "linear", onComplete:String = "") {
+			if (PlayState.instance.cameraEventHandler == null)
+				tweenHelper(PlayState.instance, {defaultCamZoom: toZoom}, time, CoolUtil.easeFromString(ease), onComplete, "camera");
 		});
 
 		setFunction("tweenHudPos", function(toX:Int, toY:Int, time:Float, onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(PlayState.instance.camHUD, {x: toX, y: toY}, time, {
-				ease: FlxEase.linear,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(PlayState.instance.camHUD, {x: toX, y: toY}, time, FlxEase.linear, onComplete, "camera");
 		});
 
 		setFunction("tweenHudAngle", function(toAngle:Float, time:Float, onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(PlayState.instance.camHUD, {angle: toAngle}, time, {
-				ease: FlxEase.linear,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(PlayState.instance.camHUD, {angle: toAngle}, time, FlxEase.linear, onComplete, "camera");
 		});
 
 		setFunction("tweenHudZoom", function(toZoom:Float, time:Float, onComplete:String = "") {
-			if (PlayState.instance.cameraEventHandler != null) return;
-
-			PlayState.instance.tweenManager.tween(PlayState.instance, {defaultHudCamZoom: toZoom}, time, {
-				ease: FlxEase.linear,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			if (PlayState.instance.cameraEventHandler == null)
+				tweenHelper(PlayState.instance, {defaultHudCamZoom: toZoom}, time, FlxEase.linear, onComplete, "camera");
 		});
 
 		setFunction("hudTween", function(a:Float, step:Float, c:Float, e:String) {
 			var t = step * 0.001 * c;
 			var ease = easeFromString(e);
+			var tweenAlpha = function(obj:FlxSprite) {
+				if (obj == null) return;
+				var start = obj.alpha;
+				PlayState.instance.tweenManager.num(start, a, t, {
+					ease: ease,
+					onUpdate: function(v) { obj.alpha = FlxMath.lerp(start, a, ease(v.percent)); },
+					onComplete: function(_) { obj.alpha = a; }
+				});
+			};
 
-			var hudObjs:Array<FlxSprite> = [
+			for (actor in [
 				PlayState.instance.healthBar,
 				PlayState.instance.healthBarBG,
 				PlayState.instance.scoreTxt,
 				PlayState.instance.timeBar,
 				PlayState.instance.ratingText
-			];
+			]) tweenAlpha(actor);
 
-			for (actor in hudObjs) {
-				if (actor == null) continue;
-
-				var start = actor.alpha;
-				var obj = actor;
-
-				PlayState.instance.tweenManager.num(start, a, t, {
-					ease: ease,
-					onUpdate: function(v) {
-						obj.alpha = FlxMath.lerp(start, a, ease(v.percent));
-					},
-					onComplete: function(_) {
-						obj.alpha = a;
-					}
-				});
-			}
-
-			if (PlayState.instance.iconP1 != null) {
-				for (icon in PlayState.instance.iconP1) {
-					if (icon == null) continue;
-
-					var start = icon.alpha;
-					var obj = icon;
-
-					PlayState.instance.tweenManager.num(start, a, t, {
-						ease: ease,
-						onUpdate: function(v) {
-							obj.alpha = FlxMath.lerp(start, a, ease(v.percent));
-						},
-						onComplete: function(_) {
-							obj.alpha = a;
-						}
-					});
-				}
-			}
-
-			if (PlayState.instance.iconP2 != null) {
-				for (icon in PlayState.instance.iconP2) {
-					if (icon == null) continue;
-
-					var start = icon.alpha;
-					var obj = icon;
-
-					PlayState.instance.tweenManager.num(start, a, t, {
-						ease: ease,
-						onUpdate: function(v) {
-							obj.alpha = FlxMath.lerp(start, a, ease(v.percent));
-						},
-						onComplete: function(_) {
-							obj.alpha = a;
-						}
-					});
-				}
-			}
+			forEachHudIcon(tweenAlpha);
 		});
 
 		setFunction("hudSet", function(a:Float) {
-		for (actor in [
-			PlayState.instance.healthBar,
-			PlayState.instance.healthBarBG,
-			PlayState.instance.scoreTxt,
-			PlayState.instance.timeBar,
-			PlayState.instance.ratingText
-		]) {
-			if (actor != null)
-				actor.alpha = a;
-		}
-
-		// iconP1
-		if (PlayState.instance.iconP1 != null) {
-			for (icon in PlayState.instance.iconP1) {
-				if (icon != null)
-					icon.alpha = a;
+			for (actor in [
+				PlayState.instance.healthBar,
+				PlayState.instance.healthBarBG,
+				PlayState.instance.scoreTxt,
+				PlayState.instance.timeBar,
+				PlayState.instance.ratingText
+			]) {
+				if (actor != null)
+					actor.alpha = a;
 			}
-		}
 
-		// iconP2
-		if (PlayState.instance.iconP2 != null) {
-			for (icon in PlayState.instance.iconP2) {
-				if (icon != null)
-					icon.alpha = a;
-			}
-		}
-	});
-
-
+			forEachHudIcon(function(icon) { icon.alpha = a; });
+		});
 
 		setFunction("tweenPos", function(id:String, toX:Int, toY:Int, time:Float, ?onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {x: toX, y: toY}, time, {
-					ease: FlxEase.linear,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {x: toX, y: toY}, time, FlxEase.linear, onComplete, id);
 		});
 
 		setFunction("tweenPosXAngle", function(id:String, toX:Int, toAngle:Float, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {x: toX, angle: toAngle}, time, {
-					ease: FlxEase.linear,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {x: toX, angle: toAngle}, time, FlxEase.linear, onComplete, id);
 		});
 
 		setFunction("tweenPosYAngle", function(id:String, toY:Int, toAngle:Float, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {y: toY, angle: toAngle}, time, {
-					ease: FlxEase.linear,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {y: toY, angle: toAngle}, time, FlxEase.linear, onComplete, id);
 		});
 
 		setFunction("tweenAngle", function(id:String, toAngle:Int, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {angle: toAngle}, time, {
-					ease: FlxEase.quintInOut,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {angle: toAngle}, time, FlxEase.quintInOut, onComplete, id);
 		});
 
 		setFunction("tweenCameraPosOut", function(toX:Int, toY:Int, time:Float, onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(FlxG.camera, {x: toX, y: toY}, time, {
-				ease: FlxEase.cubeOut,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(FlxG.camera, {x: toX, y: toY}, time, FlxEase.cubeOut, onComplete, "camera");
 		});
 
 		setFunction("tweenCameraAngleOut", function(toAngle:Float, time:Float, onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(FlxG.camera, {angle: toAngle}, time, {
-				ease: FlxEase.cubeOut,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(FlxG.camera, {angle: toAngle}, time, FlxEase.cubeOut, onComplete, "camera");
 		});
 
 		setFunction("tweenCameraZoomOut", function(toZoom:Float, time:Float, onComplete:String = "") {
-			if (PlayState.instance.cameraEventHandler != null) return;
-
-			PlayState.instance.tweenManager.tween(PlayState.instance, {defaultCamZoom: toZoom}, time, {
-				ease: FlxEase.cubeOut,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			if (PlayState.instance.cameraEventHandler == null)
+				tweenHelper(PlayState.instance, {defaultCamZoom: toZoom}, time, FlxEase.cubeOut, onComplete, "camera");
 		});
 
 		setFunction("tweenHudPosOut", function(toX:Int, toY:Int, time:Float, onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(PlayState.instance.camHUD, {x: toX, y: toY}, time, {
-				ease: FlxEase.cubeOut,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(PlayState.instance.camHUD, {x: toX, y: toY}, time, FlxEase.cubeOut, onComplete, "camera");
 		});
 
 		setFunction("tweenHudAngleOut", function(toAngle:Float, time:Float, onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(PlayState.instance.camHUD, {angle: toAngle}, time, {
-				ease: FlxEase.cubeOut,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(PlayState.instance.camHUD, {angle: toAngle}, time, FlxEase.cubeOut, onComplete, "camera");
 		});
 
 		setFunction("tweenHudZoomOut", function(toZoom:Float, time:Float, onComplete:String = "") {
-			if (PlayState.instance.cameraEventHandler != null) return;
-
-			PlayState.instance.tweenManager.tween(PlayState.instance, {defaultHudCamZoom: toZoom}, time, {
-				ease: FlxEase.cubeOut,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			if (PlayState.instance.cameraEventHandler == null)
+				tweenHelper(PlayState.instance, {defaultHudCamZoom: toZoom}, time, FlxEase.cubeOut, onComplete, "camera");
 		});
 
 		setFunction("tweenPosOut", function(id:String, toX:Int, toY:Int, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {x: toX, y: toY}, time, {
-					ease: FlxEase.cubeOut,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {x: toX, y: toY}, time, FlxEase.cubeOut, onComplete, id);
 		});
 
 		setFunction("tweenPosXAngleOut", function(id:String, toX:Int, toAngle:Float, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {x: toX, angle: toAngle}, time, {
-					ease: FlxEase.cubeOut,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {x: toX, angle: toAngle}, time, FlxEase.cubeOut, onComplete, id);
 		});
 
 		setFunction("tweenPosYAngleOut", function(id:String, toY:Int, toAngle:Float, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {y: toY, angle: toAngle}, time, {
-					ease: FlxEase.cubeOut,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {y: toY, angle: toAngle}, time, FlxEase.cubeOut, onComplete, id);
 		});
 
 		setFunction("tweenAngleOut", function(id:String, toAngle:Int, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {angle: toAngle}, time, {
-					ease: FlxEase.cubeOut,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {angle: toAngle}, time, FlxEase.cubeOut, onComplete, id);
 		});
 
 		setFunction("tweenCameraPosIn", function(toX:Int, toY:Int, time:Float, onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(FlxG.camera, {x: toX, y: toY}, time, {
-				ease: FlxEase.cubeIn,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(FlxG.camera, {x: toX, y: toY}, time, FlxEase.cubeIn, onComplete, "camera");
 		});
 
 		setFunction("tweenCameraAngleIn", function(toAngle:Float, time:Float, onComplete:String = "") {
-
-			PlayState.instance.tweenManager.tween(FlxG.camera, {angle: toAngle}, time, {
-				ease: FlxEase.cubeIn,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(FlxG.camera, {angle: toAngle}, time, FlxEase.cubeIn, onComplete, "camera");
 		});
 
 		setFunction("tweenCameraZoomIn", function(toZoom:Float, time:Float, onComplete:String = "") {
-			if (PlayState.instance.cameraEventHandler != null) return;
-
-			PlayState.instance.tweenManager.tween(PlayState.instance, {defaultCamZoom: toZoom}, time, {
-				ease: FlxEase.quintInOut,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			if (PlayState.instance.cameraEventHandler == null)
+				tweenHelper(PlayState.instance, {defaultCamZoom: toZoom}, time, FlxEase.quintInOut, onComplete, "camera");
 		});
 
 		setFunction("tweenHudPosIn", function(toX:Int, toY:Int, time:Float, onComplete:String = "") {
-			PlayState.instance.tweenManager.tween(PlayState.instance.camHUD, {x: toX, y: toY}, time, {
-				ease: FlxEase.cubeIn,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(PlayState.instance.camHUD, {x: toX, y: toY}, time, FlxEase.cubeIn, onComplete, "camera");
 		});
 
 		setFunction("tweenHudAngleIn", function(toAngle:Float, time:Float, onComplete:String = "") {
-			PlayState.instance.tweenManager.tween(PlayState.instance.camHUD, {angle: toAngle}, time, {
-				ease: FlxEase.cubeIn,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			tweenHelper(PlayState.instance.camHUD, {angle: toAngle}, time, FlxEase.cubeIn, onComplete, "camera");
 		});
 
 		setFunction("tweenHudZoomIn", function(toZoom:Float, time:Float, onComplete:String = "") {
-			if (PlayState.instance.cameraEventHandler != null) return;
-			PlayState.instance.tweenManager.tween(PlayState.instance, {defaultHudCamZoom: toZoom}, time, {
-				ease: FlxEase.cubeIn,
-				onComplete: function(flxTween:FlxTween) {
-					if (onComplete != '' && onComplete != null) {
-						call(onComplete, ["camera"]);
-					}
-				}
-			});
+			if (PlayState.instance.cameraEventHandler == null)
+				tweenHelper(PlayState.instance, {defaultHudCamZoom: toZoom}, time, FlxEase.cubeIn, onComplete, "camera");
 		});
 
 		setFunction("tweenPosIn", function(id:String, toX:Int, toY:Int, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {x: toX, y: toY}, time, {
-					ease: FlxEase.cubeIn,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {x: toX, y: toY}, time, FlxEase.cubeIn, onComplete, id);
 		});
 
 		setFunction("tweenPosXAngleIn", function(id:String, toX:Int, toAngle:Float, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {x: toX, angle: toAngle}, time, {
-					ease: FlxEase.cubeIn,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {x: toX, angle: toAngle}, time, FlxEase.cubeIn, onComplete, id);
 		});
 
 		setFunction("tweenPosYAngleIn", function(id:String, toY:Int, toAngle:Float, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {y: toY, angle: toAngle}, time, {
-					ease: FlxEase.cubeIn,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {y: toY, angle: toAngle}, time, FlxEase.cubeIn, onComplete, id);
 		});
 
 		setFunction("tweenAngleIn", function(id:String, toAngle:Int, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {angle: toAngle}, time, {
-					ease: FlxEase.cubeIn,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {angle: toAngle}, time, FlxEase.cubeIn, onComplete, id);
 		});
 
 		setFunction("tweenLetterSpacing", function(id:String, toSpacing:Float, time:Float, easeStr:String = "", onComplete:String = "") {
@@ -3531,107 +4700,46 @@ class LuaScript extends Script {
 		});
 
 		setFunction("tweenFadeIn", function(id:String, toAlpha:Float, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {alpha: toAlpha}, time, {
-					ease: FlxEase.circIn,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {alpha: toAlpha}, time, FlxEase.circIn, onComplete, id);
 		});
 
 		setFunction("tweenFadeOut", function(id:String, toAlpha:Float, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {alpha: toAlpha}, time, {
-					ease: FlxEase.circOut,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {alpha: toAlpha}, time, FlxEase.circOut, onComplete, id);
 		});
 
 		setFunction("tweenFadeCubeInOut", function(id:String, toAlpha:Float, time:Float, onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id), {alpha: toAlpha}, time, {
-					ease: FlxEase.cubeInOut,
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
-		});
-		setFunction("tweenScaleX", function(id:String, toScale:Float, time:Float, easeStr:String = "", onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id).scale, {x: toScale}, time, {
-					ease: CoolUtil.easeFromString(easeStr),
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
-		});
-		setFunction("tweenScaleY", function(id:String, toScale:Float, time:Float, easeStr:String = "", onComplete:String = "") {
-			if (getActorByName(id) != null)
-				PlayState.instance.tweenManager.tween(getActorByName(id).scale, {y: toScale}, time, {
-					ease: CoolUtil.easeFromString(easeStr),
-					onComplete: function(flxTween:FlxTween) {
-						if (onComplete != '' && onComplete != null) {
-							call(onComplete, [id]);
-						}
-					}
-				});
+			tweenHelper(getActorByName(id), {alpha: toAlpha}, time, FlxEase.cubeInOut, onComplete, id);
 		});
 
-		setFunction("tweenScale", function(id:String, toScale:Float, time:Float, easeStr:String = "", onComplete:String = "") {
+		setFunction(["tweenScaleX", "tweenActorScaleX"], function(id:String, toScale:Float, time:Float, easeStr:String = "", onComplete:String = "") {
 			var actor = getActorByName(id);
-				if (actor != null) {
-					PlayState.instance.tweenManager.tween(actor.scale, {x: toScale, y: toScale}, time, {
-						ease: CoolUtil.easeFromString(easeStr),
-						onComplete: function(flxTween:FlxTween) {
-							if (onComplete != '' && onComplete != null) {
-								call(onComplete, [id]);
-							}
-						}
-					});
-				}
-			});
+			tweenHelper(actor != null ? actor.scale : null, {x: toScale}, time, CoolUtil.easeFromString(easeStr), onComplete, id);
+		});
 
-		setFunction("tweenActorProperty", function(id:String, prop:String, value:Dynamic, time:Float, easeStr:String = "linear") {
+		setFunction(["tweenScaleY", "tweenActorScaleY"], function(id:String, toScale:Float, time:Float, easeStr:String = "", onComplete:String = "") {
 			var actor = getActorByName(id);
+			tweenHelper(actor != null ? actor.scale : null, {y: toScale}, time, CoolUtil.easeFromString(easeStr), onComplete, id);
+		});
+
+		setFunction(["tweenScale", "tweenActorScale", "doTweenScale"], function(id:String, toScale:Float, time:Float, easeStr:String = "", onComplete:String = "") {
+			var actor = getActorByName(id);
+			tweenHelper(actor != null ? actor.scale : null, {x: toScale, y: toScale}, time, CoolUtil.easeFromString(easeStr), onComplete, id);
+		});
+
+
+		setFunction("tweenActorProperty", function(id:Dynamic, prop:String, value:Dynamic, time:Float, easeStr:String = "linear") {
+			var actor = getActorByName(Std.string(id));
 			var ease = easeFromString(easeStr);
 
 			if (actor != null && Reflect.getProperty(actor, prop) != null) {
 				var startVal = Reflect.getProperty(actor, prop);
-				#if MODCHARTING_TOOLS
-				var si = getStrumIndexForId(id);
-				var mirrored:Bool = (prop == 'x' && si >= 0 && isOpponentMirrorActive());
-				var base = getStrumBaseX(si, startVal);
-				var startAuthor:Dynamic = mirrored ? modcharting.NoteMovement.mirrorX(base, startVal) : startVal;
-				#else
-				var startAuthor:Dynamic = startVal;
-				#end
-
-				PlayState.instance.tweenManager.num(startAuthor, value, time, {
+				PlayState.instance.tweenManager.num(startVal, value, time, {
 					onUpdate: function(tween:FlxTween) {
-						var ting = FlxMath.lerp(startAuthor, value, ease(tween.percent));
-						#if MODCHARTING_TOOLS
-						if (mirrored)
-							ting = modcharting.NoteMovement.mirrorX(base, ting);
-						#end
+						var ting = FlxMath.lerp(startVal, value, ease(tween.percent));
 						Reflect.setProperty(actor, prop, ting);
 					},
 					ease: ease,
 					onComplete: function(tween:FlxTween) {
-						#if MODCHARTING_TOOLS
-						if (mirrored)
-							value = modcharting.NoteMovement.mirrorX(base, value);
-						#end
 						Reflect.setProperty(actor, prop, value);
 					}
 				});
@@ -3892,23 +5000,18 @@ class LuaScript extends Script {
 				}
 			});
 
-		setFunction("setActorProperty", function(id:String, prop:String, value:Dynamic) {
-			var actor = getActorByName(id);
-			if (actor != null && Reflect.getProperty(actor, prop) != null) {
-				#if MODCHARTING_TOOLS
-				var si = getStrumIndexForId(id);
-				if (prop == 'x' && si >= 0 && isOpponentMirrorActive())
-					value = modcharting.NoteMovement.mirrorX(getStrumBaseX(si, actor.x), value);
-				#end
+		setFunction("setActorProperty", function(id:Dynamic, prop:String, value:Dynamic) {
+			var actor = getActorByName(Std.string(id));
+			if (actor != null) {
 				Reflect.setProperty(actor, prop, value);
 			}
 		});
 
 		setFunction("tweenActorColor", function(id:String, r1:Int, g1:Int, b1:Int, r2:Int, g2:Int, b2:Int, time:Float, onComplete:String = "") {
-			var actor = getActorByName(id);
-
-			if (getActorByName(id) != null) {
-				FlxTween.color(actor, time, FlxColor.fromRGB(r1, g1, b1, 255), FlxColor.fromRGB(r2, g2, b2, 255), {
+			var actor:FlxSprite = getActorByName(id);
+			if (actor != null) {
+				var currentAlpha:Int = Std.int(actor.alpha * 255);
+				FlxTween.color(actor, time, FlxColor.fromRGB(r1, g1, b1, currentAlpha), FlxColor.fromRGB(r2, g2, b2, currentAlpha), {
 					ease: FlxEase.circIn,
 					onComplete: function(flxTween:FlxTween) {
 						if (onComplete != '' && onComplete != null) {
@@ -3919,6 +5022,7 @@ class LuaScript extends Script {
 			}
 		});
 
+
 		setFunction("tweenActorColorTrans", function(id:String, r1:Int, g1:Int, b1:Int, r2:Int, g2:Int, b2:Int, time:Float, onComplete:String = "") {
 			var actor = getActorByName(id);
 
@@ -3926,6 +5030,10 @@ class LuaScript extends Script {
 				FlxTween.num(0, 1, time, {
 					ease: FlxEase.circIn,
 					onUpdate: function(tween:FlxTween) {
+						if (actor == null || !actor.exists || actor.colorTransform == null) {
+							tween.cancel();
+							return;
+						}
 						var t = tween.scale;
 
 						var r = Std.int(r1 + (r2 - r1) * t);
@@ -3965,12 +5073,28 @@ class LuaScript extends Script {
 
 			if (seperated_path.length > 1) {
 				if (object != null) {
-					#if MODCHARTING_TOOLS
-					var si = getStrumIndexForId(seperated_path[0]);
-					if (property == 'x' && si >= 0 && isOpponentMirrorActive())
-						value = modcharting.NoteMovement.mirrorX(getStrumBaseX(si, object.x), value);
-					#end
-					Reflect.setProperty(object, property, value);
+
+					var root = getActorByName(seperated_path[0]);
+					if (Std.isOfType(root, Character) && seperated_path.length >= 2 && seperated_path[1] == "scale") {
+						var c:Character = cast root;
+						var num:Null<Float> = (value is Float) ? value : Std.parseFloat(value);
+
+						if (num == null)
+							num = (c.graphicSize != 0) ? c.scale.x / c.graphicSize : 1.0;
+
+						var multY:Float = (c.graphicSize != 0) ? c.scale.y / c.graphicSize : 1.0;
+
+						if (seperated_path.length == 2)
+							applyActorScale(c, num, num);
+						else if (property == 'x')
+							applyActorScale(c, num, multY);
+						else if (property == 'y')
+							applyActorScale(c, (c.graphicSize != 0) ? c.scale.x / c.graphicSize : 1.0, num);
+						else
+							applyActorScale(c, num, num);
+					}
+					else
+						Reflect.setProperty(object, property, value);
 				}
 			} else {
 				if (Reflect.getProperty(PlayState.instance, property) != null)
@@ -3978,7 +5102,7 @@ class LuaScript extends Script {
 				else
 					Reflect.setProperty(PlayState, property, value);
 			}
-			} catch (e:Dynamic) {}
+			} catch (e:Dynamic) { Main.logSilentError(e, "LuaScript: set property on PlayState"); }
 		});
 
 	setFunction("get", function(property:Dynamic):Dynamic {
@@ -4003,7 +5127,7 @@ class LuaScript extends Script {
 				else
 					return Reflect.getProperty(PlayState, property);
 			}
-		} catch (e:Dynamic) {}
+		} catch (e:Dynamic) { Main.logSilentError(e, "LuaScript: get property from PlayState"); }
 		return null;
 	});
 
@@ -4043,27 +5167,52 @@ class LuaScript extends Script {
 			return Reflect.getProperty(object != Type.resolveClass(class_name) ? object : Type.resolveClass(class_name), property);
 		});
 
-		setFunction("setProperty", function(object:String, property:String, value:Dynamic) {
+		setFunction("setProperty", function(object:String, ?property:Dynamic, ?value:Dynamic) {
 			try {
+				var targetObj = object;
+				var targetProp = property;
+				var targetVal = value;
+
+				// Psych compatibility: setProperty('boyfriend.x', 500)
+				if (value == null && property != null && object.indexOf('.') != -1) {
+					var split = object.split('.');
+					targetObj = split[0];
+					targetProp = split.slice(1).join('.');
+					targetVal = property;
+				}
+
 				#if CAMERA_TOOLS
 				if (PlayState.instance.cameraEventHandler != null)
 				{
-					var camObj = object.toLowerCase();
+					var camObj = Std.string(targetObj).toLowerCase();
 					if (camObj == "camgame" || camObj == "camhud" || camObj == "camother") return;
 				}
 				#end
-				if (object != "") {
-					if (Reflect.getProperty(PlayState.instance, object) != null)
-						Reflect.setProperty(Reflect.getProperty(PlayState.instance, object), property, value);
-					else
-						Reflect.setProperty(Reflect.getProperty(PlayState, object), property, value);
+				if (targetObj != "") {
+					var rootObj:Dynamic = Reflect.getProperty(PlayState.instance, targetObj);
+					if (rootObj == null) rootObj = Reflect.getProperty(PlayState, targetObj);
+					if (rootObj == null) rootObj = getActorByName(targetObj);
+
+					if (rootObj != null) {
+						var propStr = Std.string(targetProp);
+						if (propStr.indexOf('.') != -1) {
+							var parts = propStr.split('.');
+							var cur:Dynamic = rootObj;
+							for (i in 0...parts.length - 1) {
+								if (cur != null) cur = Reflect.getProperty(cur, parts[i]);
+							}
+							if (cur != null) Reflect.setProperty(cur, parts[parts.length - 1], targetVal);
+						} else {
+							Reflect.setProperty(rootObj, propStr, targetVal);
+						}
+					}
 				} else {
-					if (Reflect.getProperty(PlayState.instance, property) != null)
-						Reflect.setProperty(PlayState.instance, property, value);
+					if (Reflect.getProperty(PlayState.instance, targetProp) != null)
+						Reflect.setProperty(PlayState.instance, targetProp, targetVal);
 					else
-						Reflect.setProperty(PlayState, property, value);
+						Reflect.setProperty(PlayState, targetProp, targetVal);
 				}
-			} catch (e:Dynamic) {}
+			} catch (e:Dynamic) { Main.logSilentError(e, "LuaScript: setProperty on PlayState"); }
 		});
 
 		setFunction("setProperties", function(properties:Array<Dynamic>) {
@@ -4096,24 +5245,97 @@ class LuaScript extends Script {
 						}
 					}
 				}
-			} catch (e:Dynamic) {}
+			} catch (e:Dynamic) { Main.logSilentError(e, "LuaScript: setProperties bulk set"); }
 		});
 
-		setFunction("getProperty", function(object:String, property:String) {
+		setFunction("getProperty", function(object:String, ?property:String) {
 			try {
+				// Psych compatibility: getProperty('boyfriend.x') or getProperty('curStep')
+				if (property == null || property == "") {
+					if (object.indexOf('.') != -1) {
+						var parts = object.split('.');
+						var cur:Dynamic = Reflect.getProperty(PlayState.instance, parts[0]);
+						if (cur == null) cur = Reflect.getProperty(PlayState, parts[0]);
+						if (cur == null) cur = getActorByName(parts[0]);
+						for (i in 1...parts.length) {
+							if (cur != null) cur = Reflect.getProperty(cur, parts[i]);
+						}
+						return cur;
+					} else {
+						var val:Dynamic = Reflect.getProperty(PlayState.instance, object);
+						if (val == null) val = Reflect.getProperty(PlayState, object);
+						return val;
+					}
+				}
+
 				if (object != "") {
-					if (Reflect.getProperty(PlayState.instance, object) != null)
-						return Reflect.getProperty(Reflect.getProperty(PlayState.instance, object), property);
-					else
-						return Reflect.getProperty(Reflect.getProperty(PlayState, object), property);
+					var root:Dynamic = Reflect.getProperty(PlayState.instance, object);
+					if (root == null) root = Reflect.getProperty(PlayState, object);
+					if (root == null) root = getActorByName(object);
+					if (root != null)
+						return Reflect.getProperty(root, property);
 				} else {
 					if (Reflect.getProperty(PlayState.instance, property) != null)
 						return Reflect.getProperty(PlayState.instance, property);
 					else
 						return Reflect.getProperty(PlayState, property);
 				}
-			} catch (e:Dynamic) {}
+			} catch (e:Dynamic) { Main.logSilentError(e, "LuaScript: getProperty from PlayState"); }
 			return null;
+		});
+
+		setFunction("getPropertyFromGroup", function(obj:String, index:Int, variable:Dynamic) {
+			try {
+				var realObject:Dynamic = Reflect.getProperty(PlayState.instance, obj);
+				if (realObject == null) realObject = Reflect.getProperty(PlayState, obj);
+				if (realObject != null) {
+					var member:Dynamic = null;
+					var membersList:Dynamic = Reflect.getProperty(realObject, "members");
+					if (membersList != null) {
+						member = membersList[index];
+					} else if (Std.isOfType(realObject, Array)) {
+						member = (cast realObject:Array<Dynamic>)[index];
+					}
+					if (member != null) {
+						if (variable == null || Std.string(variable) == "") return member;
+						var split = Std.string(variable).split(".");
+						var cur:Dynamic = member;
+						for (p in split) {
+							if (cur != null) cur = Reflect.getProperty(cur, p);
+						}
+						return cur;
+					}
+				}
+			} catch(e:Dynamic) { Main.logSilentError(e, "LuaScript: getPropertyFromGroup"); }
+			return null;
+		});
+
+		setFunction("setPropertyFromGroup", function(obj:String, index:Int, variable:Dynamic, value:Dynamic) {
+			try {
+				var realObject:Dynamic = Reflect.getProperty(PlayState.instance, obj);
+				if (realObject == null) realObject = Reflect.getProperty(PlayState, obj);
+				if (realObject != null) {
+					var member:Dynamic = null;
+					var membersList:Dynamic = Reflect.getProperty(realObject, "members");
+					if (membersList != null) {
+						member = membersList[index];
+					} else if (Std.isOfType(realObject, Array)) {
+						member = (cast realObject:Array<Dynamic>)[index];
+					}
+					if (member != null) {
+						var split = Std.string(variable).split(".");
+						if (split.length == 1) {
+							Reflect.setProperty(member, split[0], value);
+						} else {
+							var cur:Dynamic = member;
+							for (i in 0...split.length - 1) {
+								if (cur != null) cur = Reflect.getProperty(cur, split[i]);
+							}
+							if (cur != null) Reflect.setProperty(cur, split[split.length - 1], value);
+						}
+					}
+				}
+			} catch(e:Dynamic) { Main.logSilentError(e, "LuaScript: setPropertyFromGroup"); }
 		});
 
 		setFunction("getPropertyFromClass", function(className:String, variable:String) {
@@ -4203,7 +5425,7 @@ class LuaScript extends Script {
 			PlayState.instance.resyncVocals();
 		});
 
-		setFunction("getCharFromEvent", function(eventId:String) {
+		setFunction(["getCharFromEvent", "charFromEvent"], function(eventId:String) {
 			switch (eventId.toLowerCase()) {
 				case "girlfriend" | "gf" | "player3" | "2":
 					return "girlfriend";
@@ -4214,19 +5436,6 @@ class LuaScript extends Script {
 			}
 
 			return eventId;
-		});
-
-		setFunction("charFromEvent", function(id:String) {
-			switch (id.toLowerCase()) {
-				case "girlfriend" | "gf" | "player3" | "2":
-					return "girlfriend";
-				case "dad" | "opponent" | "player2" | "1":
-					return "dad";
-				case "bf" | "boyfriend" | "player" | "player1" | "0":
-					return "boyfriend";
-			}
-
-			return id;
 		});
 
 		setFunction("tweenStageColorSwap", function(prop:String, value:Dynamic, time:Float, easeStr:String = "linear") {
@@ -4332,8 +5541,21 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
         });
 
 		setFunction("createCustomShader", function(id:String, frag:String, ?vert:String) {
-			var _vert:String = Assets.exists(Paths.vert(vert)) ? Assets.getText(Paths.vert(vert)) : null;
-			lua_Custom_Shaders.set(id, new CustomShader(Assets.getText(Paths.frag(frag)), _vert));
+			var vertTarget:String = (vert != null && vert != "") ? vert : frag;
+			var _vert:String = null;
+			var _frag:String = Assets.exists(Paths.frag(frag)) ? Assets.getText(Paths.frag(frag)) : (sys.FileSystem.exists('mods/' + utilities.Options.getData("curMod") + '/shaders/' + frag + '.frag') ? sys.io.File.getContent('mods/' + utilities.Options.getData("curMod") + '/shaders/' + frag + '.frag') : null);
+			if (vertTarget != null) {
+				if (Assets.exists(Paths.vert(vertTarget)))
+					_vert = Assets.getText(Paths.vert(vertTarget));
+				else if (sys.FileSystem.exists('mods/' + utilities.Options.getData("curMod") + '/shaders/' + vertTarget + '.vert'))
+					_vert = sys.io.File.getContent('mods/' + utilities.Options.getData("curMod") + '/shaders/' + vertTarget + '.vert');
+			}
+			if (_frag != null) {
+				var cs = new CustomShader(_frag, _vert);
+				cs.fragFileName = frag + ".frag";
+				cs.vertFileName = vertTarget + ".vert";
+				lua_Custom_Shaders.set(id, cs);
+			}
 		});
 
 		setFunction("setActorCustomShader", function(id:String, actor:String) {
@@ -4341,19 +5563,15 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 				return;
 
 			var funnyCustomShader:CustomShader = lua_Custom_Shaders.get(id);
-			if (getCharacterByName(actor) != null) {
-				var character = getCharacterByName(actor);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					for (c in 0...character.otherCharacters.length) {
-						character.otherCharacters[c].shader = funnyCustomShader;
-					}
-					return;
-				}
+			var char = getCharacterByName(actor);
+			if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0) {
+				for (c in 0...char.otherCharacters.length)
+					char.otherCharacters[c].shader = funnyCustomShader;
+				return;
 			}
-			var actor = getActorByName(actor);
-
-			if (actor != null && funnyCustomShader != null)
-				actor.shader = funnyCustomShader;
+			var spr = getActorByName(actor);
+			if (spr != null && funnyCustomShader != null)
+				spr.shader = funnyCustomShader;
 		});
 
 		setFunction("setActorNoCustomShader", function(actor:String) {
@@ -4379,34 +5597,37 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 			cameraFromString(camera).filters = null;
 		});
 
-		setFunction("getCustomShaderBool", function(id:String, property:String) {
+		setFunction(["getCustomShaderBool", "getShaderBool"], function(id:String, property:String) {
 			var funnyCustomShader:CustomShader = lua_Custom_Shaders.get(id);
-			return funnyCustomShader.getBool(property);
+			return funnyCustomShader != null ? funnyCustomShader.getBool(property) : false;
 		});
 
-		setFunction("getCustomShaderInt", function(id:String, property:String) {
+		setFunction(["getCustomShaderInt", "getShaderInt"], function(id:String, property:String) {
 			var funnyCustomShader:CustomShader = lua_Custom_Shaders.get(id);
-			return funnyCustomShader.getInt(property);
+			return funnyCustomShader != null ? funnyCustomShader.getInt(property) : 0;
 		});
 
-		setFunction("getCustomShaderFloat", function(id:String, property:String) {
+		setFunction(["getCustomShaderFloat", "getShaderFloat"], function(id:String, property:String) {
 			var funnyCustomShader:CustomShader = lua_Custom_Shaders.get(id);
-			return funnyCustomShader.getFloat(property);
+			return funnyCustomShader != null ? funnyCustomShader.getFloat(property) : 0.0;
 		});
 
-		setFunction("setCustomShaderBool", function(id:String, property:String, value:Bool) {
+		setFunction(["setCustomShaderBool", "setShaderBool"], function(id:String, property:String, value:Bool) {
 			var funnyCustomShader:CustomShader = lua_Custom_Shaders.get(id);
-			funnyCustomShader.setBool(property, value);
+			if (funnyCustomShader != null)
+				funnyCustomShader.setBool(property, value);
 		});
 
-		setFunction("setCustomShaderInt", function(id:String, property:String, value:Int) {
+		setFunction(["setCustomShaderInt", "setShaderInt"], function(id:String, property:String, value:Int) {
 			var funnyCustomShader:CustomShader = lua_Custom_Shaders.get(id);
-			funnyCustomShader.setInt(property, value);
+			if (funnyCustomShader != null)
+				funnyCustomShader.setInt(property, value);
 		});
 
-		setFunction("setCustomShaderFloat", function(id:String, property:String, value:Float) {
+		setFunction(["setCustomShaderFloat", "setShaderFloat"], function(id:String, property:String, value:Float) {
 			var funnyCustomShader:CustomShader = lua_Custom_Shaders.get(id);
-			funnyCustomShader.setFloat(property, value);
+			if (funnyCustomShader != null)
+				funnyCustomShader.setFloat(property, value);
 		});
 
 		setFunction(["tweenShader", "tweenShaderProperty"],
@@ -4421,7 +5642,9 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 				}
 			});
 
-		setFunction("initShader", function(id:String, classOrFrag:String, ?vert:String) {
+		setFunction(["initShader", "initLuaShader"], function(id:String, ?classOrFrag:String, ?vert:String) {
+			if (classOrFrag == null || classOrFrag == "")
+				classOrFrag = id;
 			try {
 				var effectClass = Type.resolveClass('Shaders.' + classOrFrag);
 				if (effectClass != null) {
@@ -4433,9 +5656,21 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 			} catch(e:Dynamic) {
 				trace('Error creating Haxe shader: ' + e);
 			}
-			if (Assets.exists(Paths.frag(classOrFrag))) {
-				var _vert:String = (vert != null && Assets.exists(Paths.vert(vert))) ? Assets.getText(Paths.vert(vert)) : null;
-				lua_Custom_Shaders.set(id, new CustomShader(Assets.getText(Paths.frag(classOrFrag)), _vert));
+			var _hasFrag:Bool = Assets.exists(Paths.frag(classOrFrag)) || sys.FileSystem.exists('mods/' + utilities.Options.getData("curMod") + '/shaders/' + classOrFrag + '.frag');
+			if (_hasFrag) {
+				var vertTarget:String = (vert != null && vert != "") ? vert : classOrFrag;
+				var _vert:String = null;
+				if (vertTarget != null) {
+					if (Assets.exists(Paths.vert(vertTarget)))
+						_vert = Assets.getText(Paths.vert(vertTarget));
+					else if (sys.FileSystem.exists('mods/' + utilities.Options.getData("curMod") + '/shaders/' + vertTarget + '.vert'))
+						_vert = sys.io.File.getContent('mods/' + utilities.Options.getData("curMod") + '/shaders/' + vertTarget + '.vert');
+				}
+				var _frag:String = Assets.exists(Paths.frag(classOrFrag)) ? Assets.getText(Paths.frag(classOrFrag)) : sys.io.File.getContent('mods/' + utilities.Options.getData("curMod") + '/shaders/' + classOrFrag + '.frag');
+				var cs = new CustomShader(_frag, _vert);
+				cs.fragFileName = classOrFrag + ".frag";
+				cs.vertFileName = vertTarget + ".vert";
+				lua_Custom_Shaders.set(id, cs);
 				return;
 			}
 
@@ -4445,52 +5680,41 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 			);
 		});
 
-
-
-		setFunction("setActorShader", function(actorStr:String, shaderName:String) {
+		setFunction(["setActorShader", "setSpriteShader"], function(actorStr:String, shaderName:String) {
 			if (!Options.getData("shaders"))
 				return;
 
 			var funnyCustomShader:CustomShader = lua_Custom_Shaders.get(shaderName);
 			if (funnyCustomShader != null) {
-				if (getCharacterByName(actorStr) != null) {
-					var character = getCharacterByName(actorStr);
-					if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-						for (c in 0...character.otherCharacters.length) {
-							character.otherCharacters[c].shader = funnyCustomShader;
-						}
-						return;
-					}
+				var char = getCharacterByName(actorStr);
+				if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0) {
+					for (c in 0...char.otherCharacters.length)
+						char.otherCharacters[c].shader = funnyCustomShader;
+					return;
 				}
 				var actor = getActorByName(actorStr);
-
-				if (actor != null && funnyCustomShader != null) {
+				if (actor != null)
 					actor.shader = funnyCustomShader;
-				}
 			} else
 				trace('Shader named $shaderName doesn\'t exist!', ERROR);
 		});
 
-		setFunction("removeActorShader", function(actorStr:String) {
+		setFunction(["removeActorShader", "removeSpriteShader"], function(actorStr:String) {
 			if (!Options.getData("shaders"))
 				return;
 
-			if (getCharacterByName(actorStr) != null) {
-				var character = getCharacterByName(actorStr);
-				if (character.otherCharacters != null && character.otherCharacters.length > 0) {
-					for (c in 0...character.otherCharacters.length) {
-						character.otherCharacters[c].shader = null;
-					}
-					return;
-				}
+			var char = getCharacterByName(actorStr);
+			if (char != null && char.otherCharacters != null && char.otherCharacters.length > 0) {
+				for (c in 0...char.otherCharacters.length)
+					char.otherCharacters[c].shader = null;
+				return;
 			}
 
 			var actor = getActorByName(actorStr);
-			if (actor != null) {
+			if (actor != null)
 				actor.shader = null;
-			} else {
+			else
 				trace('Actor named $actorStr doesn\'t exist!', ERROR);
-			}
 		});
 
 		setFunction("setCameraShader", function(camera:String, id:String) {
@@ -4643,6 +5867,31 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 				} else {
 					FlxG.log.warn('Shader parameter "$property" not found on shader $id.');
 				}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 			} else {
 				trace('Shader named $id doesn\'t exist!', ERROR);
 			}
@@ -4724,66 +5973,39 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 		});
 
 		// utilities
-		setFunction("arrayToCSV", function(data:Array<Int>, width:Int, invert:Bool):String {
-			return FlxStringUtil.arrayToCSV(data, width, invert);
-		});
-
-		setFunction("filterDigits", function(input:String):String {
-			return FlxStringUtil.filterDigits(input);
-		});
-
-		setFunction("formatArray", function(anyArray:Array<Dynamic>):String {
-			return FlxStringUtil.formatArray(anyArray);
-		});
-
-		setFunction("formatBytes", function(bytes:Float, precision:Int = 2):String {
-			return FlxStringUtil.formatBytes(bytes, precision);
-		});
-
-		setFunction("formatTime", function(seconds:Float, showMS:Bool = false):String {
-			return FlxStringUtil.formatTime(seconds, showMS);
-		});
-
-		setFunction("getClassName", function(object:Dynamic, simple:Bool = false):String {
-			return FlxStringUtil.getClassName(object, simple);
-		});
-
-		setFunction("printIP", function():Void {
-			trace('${FlxG.random.int(100, 999)}.${FlxG.random.int(1, 99)}.${FlxG.random.int(1, 99)}.${FlxG.random.int(1, 99)}');
-		});
-
-		setFunction("getIP", function():String {
-			return '${FlxG.random.int(100, 999)}.${FlxG.random.int(1, 99)}.${FlxG.random.int(1, 99)}.${FlxG.random.int(1, 99)}';
-		});
-
-		setFunction("getOption", function(saveStr:String) {
-			return Options.getData(saveStr);
-		});
-
-		setFunction("getCurrentMod", function(saveStr:String) {
-			return Options.getData("curMod");
-		});
-
-		setFunction("assetExists", function(path:String) {
-			return Assets.exists(path);
-		});
-
+		setFunction("arrayToCSV", function(data:Array<Int>, width:Int, invert:Bool):String return FlxStringUtil.arrayToCSV(data, width, invert));
+		setFunction("filterDigits", function(input:String):String return FlxStringUtil.filterDigits(input));
+		setFunction("formatArray", function(anyArray:Array<Dynamic>):String return FlxStringUtil.formatArray(anyArray));
+		setFunction("formatBytes", function(bytes:Float, precision:Int = 2):String return FlxStringUtil.formatBytes(bytes, precision));
+		setFunction("formatTime", function(seconds:Float, showMS:Bool = false):String return FlxStringUtil.formatTime(seconds, showMS));
+		setFunction("getClassName", function(object:Dynamic, simple:Bool = false):String return FlxStringUtil.getClassName(object, simple));
+		setFunction("printIP", function():Void trace('${FlxG.random.int(100, 999)}.${FlxG.random.int(1, 99)}.${FlxG.random.int(1, 99)}.${FlxG.random.int(1, 99)}'));
+		setFunction("getIP", function():String return '${FlxG.random.int(100, 999)}.${FlxG.random.int(1, 99)}.${FlxG.random.int(1, 99)}.${FlxG.random.int(1, 99)}');
+		setFunction("getOption", function(saveStr:String) return Options.getData(saveStr));
+		setFunction("getCurrentMod", function(saveStr:String) return Options.getData("curMod"));
+		setFunction("assetExists", function(path:String) return Assets.exists(path));
 		setFunction("fileSystemExists", function(path:String) {
+			if (path == null) return false;
+			var norm = StringTools.replace(path, "\\", "/");
+			if (norm.indexOf("../") != -1 || norm.indexOf("/..") != -1 || (norm.indexOf(":") != -1 && norm.indexOf(":") < 4) || StringTools.startsWith(norm, "/")) {
+				trace('[SECURITY ALERT] Blocked fileSystemExists path traversal attempt: ' + path, ERROR);
+				return false;
+			}
 			return sys.FileSystem.exists(path);
 		});
-
-		setFunction("existsInMod", function(path:String, mod:String) {
-			return Paths.existsInMod(path, mod);
-		});
-
-		setFunction("getText", function(path:String) {
-			return Assets.getText(path);
-		});
-
+		setFunction("existsInMod", function(path:String, mod:String) return Paths.existsInMod(path, mod));
+		setFunction("getText", function(path:String) return Assets.getText(path));
 		setFunction("getContent", function(path:String) {
+			if (path == null) return null;
+			var norm = StringTools.replace(path, "\\", "/");
+			// Sandbox enforcement: strictly prohibit directory traversal or arbitrary drive access
+			if (norm.indexOf("../") != -1 || norm.indexOf("/..") != -1 || (norm.indexOf(":") != -1 && norm.indexOf(":") < 4) || StringTools.startsWith(norm, "/")) {
+				trace('[SECURITY ALERT] Blocked getContent path traversal attempt: ' + path, ERROR);
+				return null;
+			}
+			if (!sys.FileSystem.exists(path)) return null;
 			return sys.io.File.getContent(path);
 		});
-
 		setFunction("parseJson", function(tag:String, content:String) {
 			lua_Jsons.set(tag, Json.parse(Assets.getText(Paths.json(content))));
 		});
@@ -4810,189 +6032,65 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 		});
 
 		// math
-		setFunction("bound", function(value:Float, ?Min:Float, ?Max:Float) {
-			return FlxMath.bound(value, Min, Max);
-		});
-
-		setFunction("boundTo", function(value:Float, Min:Float, Max:Float):Float {
-			return CoolUtil.boundTo(value, Min, Max);
-		});
-
+		setFunction("bound", function(value:Float, ?Min:Float, ?Max:Float) return FlxMath.bound(value, Min, Max));
+		setFunction("boundTo", function(value:Float, Min:Float, Max:Float):Float return CoolUtil.boundTo(value, Min, Max));
 		setFunction("distanceBetween", function(SpriteA:String, SpriteB:String) {
-			if (getActorByName(SpriteA) != null && getActorByName(SpriteB) != null)
-				return FlxMath.distanceBetween(getActorByName(SpriteA), getActorByName(SpriteB));
-			else
-				return 0;
+			var a = getActorByName(SpriteA), b = getActorByName(SpriteB);
+			return (a != null && b != null) ? FlxMath.distanceBetween(a, b) : 0;
 		});
-
 		setFunction("distanceToMouse", function(sprite:String) {
-			if (getActorByName(sprite) != null)
-				return FlxMath.distanceToMouse(getActorByName(sprite));
-			else
-				return 0;
+			var a = getActorByName(sprite);
+			return a != null ? FlxMath.distanceToMouse(a) : 0;
 		});
-
 		setFunction("distanceToPoint", function(sprite:String, x:Float, y:Float) {
-			var point:FlxPoint = new FlxPoint(x, y);
-			if (getActorByName(sprite) != null)
-				return FlxMath.distanceToPoint(getActorByName(sprite), point);
-			else
-				return 0;
+			var a = getActorByName(sprite);
+			return a != null ? FlxMath.distanceToPoint(a, new FlxPoint(x, y)) : 0;
 		});
-
-		setFunction("dotProduct", function(ax:Float, ay:Float, bx:Float, by:Float) {
-			return FlxMath.dotProduct(ax, ay, bx, by);
-		});
-
-		setFunction("equal", function(aValueA:Float, aValueB:Float, aDiff:Float = FlxMath.EPSILON) {
-			return FlxMath.equal(aValueA, aValueB, aDiff);
-		});
-
-		setFunction("fastCos", function(n:Float) {
-			return FlxMath.fastCos(n);
-		});
-
-		setFunction("fastSin", function(n:Float) {
-			return FlxMath.fastSin(n);
-		});
-
-		setFunction("fastTan", function(n:Float) {
-			return FlxMath.fastSin(n) / FlxMath.fastCos(n);
-		});
-
-		setFunction("fceil", function(n:Float) {
-			return Math.fceil(n);
-		});
-
-		setFunction("ffloor", function(n:Float) {
-			return Math.ffloor(n);
-		});
-
-		setFunction("fround", function(n:Float) {
-			return Math.fround(n);
-		});
-
-		setFunction("isFinite", function(n:Float) {
-			return Math.isFinite(n);
-		});
-
-		setFunction("isNaN", function(n:Float) {
-			return Math.isNaN(n);
-		});
-
-		setFunction("getDecimals", function(n:Float) {
-			return FlxMath.getDecimals(n);
-		});
-
-		setFunction("inBounds", function(value:Float, min:Null<Float>, max:Null<Float>) {
-			return FlxMath.inBounds(value, min, max);
-		});
-
+		setFunction("dotProduct", function(ax:Float, ay:Float, bx:Float, by:Float) return FlxMath.dotProduct(ax, ay, bx, by));
+		setFunction("equal", function(aValueA:Float, aValueB:Float, aDiff:Float = FlxMath.EPSILON) return FlxMath.equal(aValueA, aValueB, aDiff));
+		setFunction("fastCos", function(n:Float) return FlxMath.fastCos(n));
+		setFunction("fastSin", function(n:Float) return FlxMath.fastSin(n));
+		setFunction("fastTan", function(n:Float) return FlxMath.fastSin(n) / FlxMath.fastCos(n));
+		setFunction("fceil", function(n:Float) return Math.fceil(n));
+		setFunction("ffloor", function(n:Float) return Math.ffloor(n));
+		setFunction("fround", function(n:Float) return Math.fround(n));
+		setFunction("isFinite", function(n:Float) return Math.isFinite(n));
+		setFunction("isNaN", function(n:Float) return Math.isNaN(n));
+		setFunction("getDecimals", function(n:Float) return FlxMath.getDecimals(n));
+		setFunction("inBounds", function(value:Float, min:Null<Float>, max:Null<Float>) return FlxMath.inBounds(value, min, max));
 		setFunction("isDistanceToMouseWithin", function(sprite:String, distance:Float, includeEqual:Bool = false) {
-			if (getActorByName(sprite) != null)
-				return FlxMath.isDistanceToMouseWithin(getActorByName(sprite), distance, includeEqual);
-			else
-				return false;
+			var a = getActorByName(sprite);
+			return a != null ? FlxMath.isDistanceToMouseWithin(a, distance, includeEqual) : false;
 		});
-
 		setFunction("isDistanceToPointWithin", function(sprite:String, x:Float, y:Float, distance:Float, includeEqual:Bool = false) {
-			var point:FlxPoint = new FlxPoint(x, y);
-			if (getActorByName(sprite) != null)
-				return FlxMath.isDistanceToPointWithin(getActorByName(sprite), point, distance, includeEqual);
-			else
-				return false;
+			var a = getActorByName(sprite);
+			return a != null ? FlxMath.isDistanceToPointWithin(a, new FlxPoint(x, y), distance, includeEqual) : false;
 		});
-
 		setFunction("isDistanceWithin", function(SpriteA:String, SpriteB:String, distance:Float, includeEqual:Bool = false) {
-			if (getActorByName(SpriteA) != null && getActorByName(SpriteB) != null)
-				return FlxMath.isDistanceWithin(getActorByName(SpriteA), getActorByName(SpriteB), distance, includeEqual);
-			else
-				return false;
+			var a = getActorByName(SpriteA), b = getActorByName(SpriteB);
+			return (a != null && b != null) ? FlxMath.isDistanceWithin(a, b, distance, includeEqual) : false;
 		});
-
-		setFunction("isEven", function(n:Float) {
-			return FlxMath.isEven(n);
-		});
-
-		setFunction("isOdd", function(n:Float) {
-			return FlxMath.isOdd(n);
-		});
-
-		setFunction("lerp", function(a:Float, b:Float, ratio:Float) {
-			return FlxMath.lerp(a, b, ratio);
-		});
-
-		setFunction("maxAdd", function(value:Int, amount:Int, max:Int, min:Int = 1) {
-			return FlxMath.maxAdd(value, amount, max, min);
-		});
-
-		setFunction("maxInt", function(a:Int, b:Int) {
-			return FlxMath.maxInt(a, b);
-		});
-
-		setFunction("minInt", function(a:Int, b:Int) {
-			return FlxMath.minInt(a, b);
-		});
-
-		setFunction("numericComparison", function(a:Float, b:Float) {
-			return FlxMath.numericComparison(a, b);
-		});
-
-		setFunction("perlin", function(x:Float, y:Float, z:Float) {
-			return perlin.perlin(x, y, z);
-		});
-
-		setFunction("pointInCoordinates", function(pointX:Float, pointY:Float, rectX:Float, rectY:Float, rectWidth:Float, rectHeight:Float) {
-			return FlxMath.pointInCoordinates(pointX, pointX, rectX, rectY, rectWidth, rectHeight);
-		});
-
-		setFunction("random", function() {
-			return Math.random();
-		});
-
-		setFunction("randomBool", function(chance:Float):Bool {
-			return FlxG.random.bool(chance);
-		});
-
-		setFunction("randomFloat", function(min:Float, max:Float):Float {
-			return FlxG.random.float(min, max);
-		});
-
-		setFunction("randomInt", function(min:Int, max:Int):Int {
-			return FlxG.random.int(min, max);
-		});
-
-		setFunction("remapToRange", function(value:Float, start1:Float, stop1:Float, start2:Float, stop2:Float) {
-			return FlxMath.remapToRange(value, start1, stop1, start2, stop2);
-		});
-
-		setFunction("round", function(v:Float) {
-			return Math.round(v);
-		});
-
-		setFunction("roundDecimal", function(value:Float, percision:Int) {
-			return FlxMath.roundDecimal(value, percision);
-		});
-
-		setFunction("sameSign", function(a:Float, b:Float) {
-			return FlxMath.sameSign(a, b);
-		});
-
-		setFunction("signOf", function(n:Float) {
-			return FlxMath.signOf(n);
-		});
-
-		setFunction("sinh", function(n:Float) {
-			return FlxMath.sinh(n);
-		});
-
-		setFunction("vectorLength", function(dx:Float, dy:Float) {
-			return FlxMath.vectorLength(dx, dy);
-		});
-
-		setFunction("wrap", function(value:Int, min:Int, max:Int) {
-			return FlxMath.wrap(value, min, max);
-		});
+		setFunction("isEven", function(n:Float) return FlxMath.isEven(n));
+		setFunction("isOdd", function(n:Float) return FlxMath.isOdd(n));
+		setFunction("lerp", function(a:Float, b:Float, ratio:Float) return FlxMath.lerp(a, b, ratio));
+		setFunction("maxAdd", function(value:Int, amount:Int, max:Int, min:Int = 1) return FlxMath.maxAdd(value, amount, max, min));
+		setFunction("maxInt", function(a:Int, b:Int) return FlxMath.maxInt(a, b));
+		setFunction("minInt", function(a:Int, b:Int) return FlxMath.minInt(a, b));
+		setFunction("numericComparison", function(a:Float, b:Float) return FlxMath.numericComparison(a, b));
+		setFunction("perlin", function(x:Float, y:Float, z:Float) return perlin.perlin(x, y, z));
+		setFunction("pointInCoordinates", function(pointX:Float, pointY:Float, rectX:Float, rectY:Float, rectWidth:Float, rectHeight:Float) return FlxMath.pointInCoordinates(pointX, pointX, rectX, rectY, rectWidth, rectHeight));
+		setFunction("random", function() return Math.random());
+		setFunction("randomBool", function(chance:Float):Bool return FlxG.random.bool(chance));
+		setFunction("randomFloat", function(min:Float, max:Float):Float return FlxG.random.float(min, max));
+		setFunction("randomInt", function(min:Int, max:Int):Int return FlxG.random.int(min, max));
+		setFunction("remapToRange", function(value:Float, start1:Float, stop1:Float, start2:Float, stop2:Float) return FlxMath.remapToRange(value, start1, stop1, start2, stop2));
+		setFunction("round", function(v:Float) return Math.round(v));
+		setFunction("roundDecimal", function(value:Float, percision:Int) return FlxMath.roundDecimal(value, percision));
+		setFunction("sameSign", function(a:Float, b:Float) return FlxMath.sameSign(a, b));
+		setFunction("signOf", function(n:Float) return FlxMath.signOf(n));
+		setFunction("sinh", function(n:Float) return FlxMath.sinh(n));
+		setFunction("vectorLength", function(dx:Float, dy:Float) return FlxMath.vectorLength(dx, dy));
+		setFunction("wrap", function(value:Int, min:Int, max:Int) return FlxMath.wrap(value, min, max));
 
 		#if MODCHARTING_TOOLS
 		if (PlayState.SONG.modchartingTools) {
@@ -5114,6 +6212,8 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 			for (i in 0...PlayState.instance.iconP1.length) {
 				lua_Sprites.set("iconP1_" + i, PlayState.instance.iconP1[i]);
 				lua_Sprites.set("iconp1" + i, PlayState.instance.iconP1[i]);
+				lua_Sprites.set("iconp1_" + i, PlayState.instance.iconP1[i]);
+				lua_Sprites.set("iconsp1_" + i, PlayState.instance.iconP1[i]);
 			}
 		}
 
@@ -5123,6 +6223,8 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 			for (i in 0...PlayState.instance.iconP2.length) {
 				lua_Sprites.set("iconP2_" + i, PlayState.instance.iconP2[i]);
 				lua_Sprites.set("iconp2" + i, PlayState.instance.iconP2[i]);
+				lua_Sprites.set("iconp2_" + i, PlayState.instance.iconP2[i]);
+				lua_Sprites.set("iconsp2_" + i, PlayState.instance.iconP2[i]);
 			}
 		}
 
@@ -5195,20 +6297,27 @@ setFunction("setStageColorSwap", function(prop:String, value:Dynamic) {
 	}
 
 	public override function call(func:String, ?arguments:Array<Any>):Bool {
-		if (arguments == null)
-			arguments = [];
-
-		for (script in otherScripts) {
-			cast(script, LuaScript).call(func, arguments);
+		if (otherScripts != null && otherScripts.length > 0) {
+			var args = arguments ?? [];
+			for (script in otherScripts) {
+				cast(script, LuaScript).call(func, args);
+			}
 		}
 
 		Lua.getglobal(lua, func);
-
-		for (arg in arguments) {
-			Convert.toLua(lua, arg);
+		if (!Lua.isfunction(lua, -1)) {
+			Lua.pop(lua, 1);
+			return false;
 		}
 
-		if (Lua.pcall(lua, arguments.length, 1, 0) != Lua.LUA_OK) {
+		if (arguments != null) {
+			for (arg in arguments) {
+				Convert.toLua(lua, arg);
+			}
+		}
+
+		var argCount:Int = arguments != null ? arguments.length : 0;
+		if (Lua.pcall(lua, argCount, 1, 0) != Lua.LUA_OK) {
 			Lua.pop(lua, 1);
 			return false;
 		} else {

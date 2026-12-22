@@ -17,7 +17,7 @@ using cpp.Function;
 class DiscordClient {
 	public static var started(default, null):Bool = false;
 	public static var active(default, null):Bool = false;
-	public static var defaultID(default, null):String = "1461846984208941353";
+	public static var defaultID(default, null):String = "1298618086416711762";
 	public static var ID(default, set):String = defaultID;
 	public static var presence(default, null):DiscordRichPresence = new DiscordRichPresence();
 	public static var onError(default, null):FlxTypedSignal<(Int, String) -> Void> = new FlxTypedSignal<(Int, String) -> Void>();
@@ -201,14 +201,12 @@ class DiscordClient {
 		presence.startTimestamp = Std.int(startTimestamp / 1000);
 		presence.endTimestamp = Std.int(endTimestamp / 1000);
 		
-		// Si especificaste un botón, lo agrega
 		if (buttonLabel != null && buttonLabel != "" && buttonUrl != null && buttonUrl != "") {
 			var btn:DiscordButton = new DiscordButton();
 			btn.label = buttonLabel;
 			btn.url = buttonUrl;
 			presence.buttons[0] = btn;
 		} else {
-			// Botón por defecto para el servidor (puedes cambiar este link)
 			var btn:DiscordButton = new DiscordButton();
 			btn.label = "perroxd";
 			btn.url = "https://discord.gg/bGrBry2gc3"; 

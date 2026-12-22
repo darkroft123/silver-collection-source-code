@@ -1,7 +1,6 @@
 package game;
 
 import openfl.utils.Assets;
-import utilities.Options;
 import shaders.NoteColors;
 import shaders.ColorSwap;
 import game.SongLoader.SongData;
@@ -13,7 +12,6 @@ import flixel.graphics.frames.FlxFramesCollection;
 import flixel.math.FlxMath;
 import flixel.math.FlxRect;
 
-using StringTools;
 
 class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.addons.effects.FlxSkewedSprite #end {
 	public static var fallbackArrowConfigs:Map<String, Array<String>> = new Map();
@@ -37,12 +35,16 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 	public var missesSustains:Bool = false;
 
 	public var sustainLength:Float = 0;
+	#if !MODCHARTING_TOOLS
 	public var isSustainNote:Bool = false;
+	#end
 
 	public inline function getParentNote():Note {
 		var parent:Note = this;
-		while (parent != null && parent.isSustainNote) {
+		var iterations:Int = 0;
+		while (parent != null && parent.isSustainNote && parent.prevNote != parent && iterations < 500) {
 			parent = parent.prevNote;
+			iterations++;
 		}
 		return parent;
 	}
@@ -50,6 +52,26 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 	public static var swagWidth:Float = 160 * 0.7;
 
 	public var sustainScaleY:Float = 1;
+
+	/**
+	 * Milliseconds this sustain piece has to cover, measured from the BPM map.
+	 *
+	 * Set when the chain is built, and it has to be set before `speed` is assigned
+	 * because that is what bakes the piece's height. `NaN` falls back to the step at
+	 * the note's own time.
+	 *
+	 * Without this the height came from the live `stepCrochet`, which during
+	 * `startSong()` is still the tempo of the *last* section of the chart, so every
+	 * sustain in the song was sized against the wrong tempo unless the song happened
+	 * to be constant.
+	 */
+	public var sustainMs:Float = Math.NaN;
+
+	/** This piece's own duration, falling back to the step it starts on. */
+	function segmentMs():Float {
+		if (!Math.isNaN(sustainMs) && sustainMs > 0) return sustainMs;
+		return Conductor.getStepDurationAt(strumTime);
+	}
 
 	public var xOffset:Float = 0;
 	public var yOffset:Float = 0;
@@ -72,6 +94,8 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 
 	public var colorSwap:ColorSwap;
 	public var affectedbycolor:Bool = false;
+	public var customNoteColor:Array<Float> = null;
+	public var noteColor:Array<Float> = null;
 
 	public var hasDefaultAnim:Bool = false;
 	public var hasHoldAnim:Bool = false;
@@ -93,8 +117,10 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 
 	#if MODCHARTING_TOOLS
 	public var mesh:modcharting.SustainStrip = null;
-	public var z:Float = 0;
+
 	public var _meshDiag:Bool = false;
+	#else
+	public var z:Float = 0;
 	#end
 
 	public static final SCALE_MULT:Float = 1.474;
@@ -116,14 +142,78 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 	public static final beats:Array<Int> = [4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192];
 
 	public static var framesCache:Map<String, FlxAtlasFrames> = new Map();
+	public static var customNoteDominantColorCache:Map<String, Array<Float>> = new Map();
+	
+	static function usesPreciseSustains(skin:String, ?note:Note):Bool {
+		if (note != null && note.frameWidth > 50) return true;
+		var ps = PlayState.instance;
+		var uiScale:Float = (ps != null && ps.ui_settings != null && ps.ui_settings.length > 0) ? Std.parseFloat(ps.ui_settings[0]) : 1.0;
+		return uiScale < 2.0 && (skin == null ? "" : skin.toLowerCase()) != "pixel";
+	}
 
-	static function usesPreciseSustains(skin:String):Bool {
-		var s = (skin == null) ? "" : skin.toLowerCase();
-		switch (s) {
-			case "pixel":
-				return false;
-			default:
-				return true;
+	/**
+	 * Resolves the arrow config path for a type/skin. `customType` picks the
+	 * skin-first order, `editorFallback` the order used when there is no PlayState.
+	 */
+	static function loadArrowConfig(arrow_Type:String, skin:String, customType:Bool, editorFallback:Bool):Array<String> {
+		var capType = arrow_Type != null && arrow_Type.length > 0 ? (arrow_Type.charAt(0).toUpperCase() + arrow_Type.substr(1)) : arrow_Type;
+		var lowerType = arrow_Type != null ? arrow_Type.toLowerCase() : arrow_Type;
+		var candidates:Array<String> = editorFallback
+			? [
+				'ui skins/$skin/$arrow_Type', 'ui skins/$skin/$lowerType', 'ui skins/$skin/$capType',
+				'ui skins/default/$arrow_Type', 'ui skins/default/$lowerType', 'ui skins/default/$capType',
+				'ui skins/default/default'
+			]
+			: (customType
+				? [
+					'ui skins/$skin/$arrow_Type', 'ui skins/$skin/$lowerType', 'ui skins/$skin/$capType',
+					'ui skins/default/$arrow_Type', 'ui skins/default/$lowerType', 'ui skins/default/$capType',
+					'ui skins/$skin/default'
+				]
+				: [
+					'ui skins/default/$arrow_Type', 'ui skins/default/$lowerType', 'ui skins/default/$capType',
+					'ui skins/$skin/default',
+					'ui skins/default/default'
+				]);
+
+		for (i in 0...candidates.length - 1)
+			if (Assets.exists(Paths.txt(candidates[i]))) return CoolUtil.coolTextFile(Paths.txt(candidates[i]));
+
+		return CoolUtil.coolTextFile(Paths.txt(candidates[candidates.length - 1]));
+	}
+
+	static function loadTypeConfig(arrow_Type:String):Array<String> {
+		if (arrow_Type == null || arrow_Type == "")
+			return CoolUtil.coolTextFile(Paths.txt('arrow types/default'));
+
+		var candidates:Array<String> = [
+			'arrow types/$arrow_Type',
+			'arrow types/${arrow_Type.toLowerCase()}',
+			'arrow types/${arrow_Type.toUpperCase()}',
+			'arrow types/${arrow_Type.charAt(0).toUpperCase() + arrow_Type.substr(1).toLowerCase()}',
+			'arrow types/${arrow_Type.charAt(0).toUpperCase() + arrow_Type.substr(1)}'
+		];
+
+		for (c in candidates) {
+			if (Assets.exists(Paths.txt(c)))
+				return CoolUtil.coolTextFile(Paths.txt(c));
+		}
+
+		return CoolUtil.coolTextFile(Paths.txt('arrow types/default'));
+	}
+
+	/** Bakes one hold segment's height. Shared by construction and `set_speed`. */
+	static function applySustainHeight(note:Note, segMs:Float, speed:Float):Void {
+		if (usesPreciseSustains(note.song != null ? note.song.ui_Skin : null, note)) {
+			note.scale.y = (0.45 * segMs * Math.abs(speed)) / note.frameHeight;
+			note.updateHitbox();
+			note.centerOffsets();
+			if (note.antialiasing)
+				note.scale.y += 1 / note.frameHeight;
+		} else {
+			note.scale.y = note.scale.x * segMs / 100 * SCALE_MULT * speed;
+			note.updateHitbox();
+			note.centerOffsets();
 		}
 	}
 
@@ -232,22 +322,18 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 			var swap = ColorSwap.colorSwapCache.get(colorKey);
 			note.colorSwap = swap;
 
-			if (note.affectedbycolor)
-				note.shader = swap.shader;
-
 			swap.r = col[0];
 			swap.g = col[1];
 			swap.b = col[2];
+
+			if (note.affectedbycolor)
+				note.shader = swap.isIdentity() ? null : swap.shader;
 
 			for (sustain in note.sustains) {
 				sustain.colorSwap = swap;
 
 				if (sustain.affectedbycolor)
-					sustain.shader = swap.shader;
-
-				sustain.colorSwap.r = swap.r;
-				sustain.colorSwap.g = swap.g;
-				sustain.colorSwap.b = swap.b;
+					sustain.shader = swap.isIdentity() ? null : swap.shader;
 			}
 		}
 	}
@@ -266,6 +352,8 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 
 		var result:FlxAtlasFrames = null;
 		var hasCustomType:Bool = (PlayState.instance != null && PlayState.instance.types != null && PlayState.instance.types.contains(note.arrow_Type));
+		var capType = note.arrow_Type != null && note.arrow_Type.length > 0 ? (note.arrow_Type.charAt(0).toUpperCase() + note.arrow_Type.substr(1)) : note.arrow_Type;
+		var lowerType = note.arrow_Type != null ? note.arrow_Type.toLowerCase() : note.arrow_Type;
 
 		if (hasCustomType) {
 			var basePath = 'ui skins/${note.song.ui_Skin}/arrows/';
@@ -273,8 +361,16 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 
 			if (Assets.exists(Paths.image('$basePath${note.arrow_Type}', 'shared')))
 				result = Paths.getSparrowAtlas('$basePath${note.arrow_Type}', 'shared', disallowGPU);
+			else if (lowerType != note.arrow_Type && Assets.exists(Paths.image('$basePath$lowerType', 'shared')))
+				result = Paths.getSparrowAtlas('$basePath$lowerType', 'shared', disallowGPU);
+			else if (capType != note.arrow_Type && Assets.exists(Paths.image('$basePath$capType', 'shared')))
+				result = Paths.getSparrowAtlas('$basePath$capType', 'shared', disallowGPU);
 			else if (Assets.exists(Paths.image('$defaultSkinPath${note.arrow_Type}', 'shared')))
 				result = Paths.getSparrowAtlas('$defaultSkinPath${note.arrow_Type}', 'shared', disallowGPU);
+			else if (lowerType != note.arrow_Type && Assets.exists(Paths.image('$defaultSkinPath$lowerType', 'shared')))
+				result = Paths.getSparrowAtlas('$defaultSkinPath$lowerType', 'shared', disallowGPU);
+			else if (capType != note.arrow_Type && Assets.exists(Paths.image('$defaultSkinPath$capType', 'shared')))
+				result = Paths.getSparrowAtlas('$defaultSkinPath$capType', 'shared', disallowGPU);
 			else if (Assets.exists(Paths.image('${basePath}default', 'shared')))
 				result = Paths.getSparrowAtlas('${basePath}default', 'shared', disallowGPU);
 			else
@@ -284,6 +380,10 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 
 			if (Assets.exists(Paths.image('$basePath${note.arrow_Type}', 'shared')))
 				result = Paths.getSparrowAtlas('$basePath${note.arrow_Type}', 'shared', disallowGPU);
+			else if (lowerType != note.arrow_Type && Assets.exists(Paths.image('$basePath$lowerType', 'shared')))
+				result = Paths.getSparrowAtlas('$basePath$lowerType', 'shared', disallowGPU);
+			else if (capType != note.arrow_Type && Assets.exists(Paths.image('$basePath$capType', 'shared')))
+				result = Paths.getSparrowAtlas('$basePath$capType', 'shared', disallowGPU);
 			else if (Assets.exists(Paths.image('ui skins/${note.song.ui_Skin}/arrows/default', 'shared')))
 				result = Paths.getSparrowAtlas('ui skins/${note.song.ui_Skin}/arrows/default', 'shared', disallowGPU);
 			else
@@ -294,11 +394,21 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 		return result;
 	}
 
+	public static function clearFallbackCaches():Void {
+		fallbackArrowConfigs.clear();
+		fallbackTypeConfigs.clear();
+		sustainFallbackCache.clear();
+		customNoteDominantColorCache.clear();
+	}
+
 	public var strumlineID:Int = -1;
+	public var keyCount:Int = 4;
+	public var multAlpha:Float = 1.0;
 
 	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?character:Int = 0, ?arrowType:String = "default",
-			?song:SongData, ?characters:Array<Int>, ?mustPress:Bool = false, ?inEditor:Bool = false, ?strumlineID:Int = -1) {
+			?song:SongData, ?characters:Array<Int>, ?mustPress:Bool = false, ?inEditor:Bool = false, ?strumlineID:Int = -1, ?customKeyCount:Null<Int> = null) {
 		super();
+		moves = false;
 
 		if (prevNote == null) prevNote = this;
 
@@ -318,10 +428,14 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 		this.noteData = noteData;
 		alignmentKey = '${noteData}_${arrowType}_${sustainNote ? 1 : 0}';
 
-		var localKeyCount:Int = mustPress ? (song != null ? song.playerKeyCount : 4) : (song != null ? song.keyCount : 4);
+		var localKeyCount:Int = customKeyCount != null ? customKeyCount : (mustPress ? (song != null ? song.playerKeyCount : 4) : (song != null ? song.keyCount : 4));
+		this.keyCount = localKeyCount;
 
-
-		speed = song != null ? song.speed : 1.0;
+		var baseSpeed:Float = song != null ? song.speed : 1.0;
+		if (!inEditor && Options.getData("useCustomScrollSpeed"))
+			baseSpeed = Options.getData("customScrollSpeed");
+		var mult:Float = (!inEditor && PlayState.songMultiplier > 0) ? PlayState.songMultiplier : 1.0;
+		speed = baseSpeed / mult;
 		originalSpeed = speed;
 
 		x += 100;
@@ -332,39 +446,39 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 		var animationName:String = "purple";
 		if (NoteVariables.animationDirections != null && (localKeyCount - 1) >= 0 && (localKeyCount - 1) < NoteVariables.animationDirections.length) {
 			var animDirs = NoteVariables.animationDirections[localKeyCount - 1];
-			if (animDirs != null && noteData >= 0 && noteData < animDirs.length) {
-				animationName = animDirs[noteData];
+			if (animDirs != null && animDirs.length > 0) {
+				var safeData = (noteData >= 0) ? (noteData % animDirs.length) : 0;
+				animationName = animDirs[safeData];
 			}
 		}
 
 		setupNoteAnimations(animationName);
 
 		var ps = PlayState.instance;
-		var lmaoStuff:Float = 1.0;
+		var noteScale:Float = 1.0;
 
 		if (!inEditor) {
 			var uiSettings:Array<String> = ps != null ? ps.ui_settings : null;
 			var maniaSize:Array<String> = ps != null ? ps.mania_size : null;
 
-			var uiScale = getConfigFloat(uiSettings, 0, 0.7);
-			var uiMult = getConfigFloat(uiSettings, 2, 1.0);
+			var uiScale:Float = getConfigFloat(uiSettings, 0, 0.7);
+			var uiMult:Float = getConfigFloat(uiSettings, 2, 1.0);
+			var mSizeIndex:Int = localKeyCount - 1;
+			var mSizeVal:Float = mSizeIndex >= 0 ? getConfigFloat(maniaSize, mSizeIndex, 0.0) : 0.0;
 
-			var mSizeVal:Float = 0.0;
-			var mSizeIndex:Int = isSustainNote ? 3 : (localKeyCount - 1);
-			if (maniaSize != null && mSizeIndex >= 0 && mSizeIndex < maniaSize.length) {
-				mSizeVal = getConfigFloat(maniaSize, mSizeIndex, 0.0);
+			var isHighResSprite:Bool = frameWidth > 50;
+			var isPixelSkin:Bool = uiScale >= 2.0;
+
+			if (isPixelSkin && isHighResSprite) {
+				noteScale = 0.7 * (uiMult - mSizeVal);
+				antialiasing = Options.getData("antialiasing");
+			} else {
+				noteScale = uiScale * (uiMult - mSizeVal);
+				antialiasing = (uiSettings != null && uiSettings.length > 3 && uiSettings[3] == "true") && Options.getData("antialiasing");
 			}
 
-			lmaoStuff = uiScale * (uiMult - mSizeVal);
-
-			if (isSustainNote)
-				scale.set(lmaoStuff, uiScale * (uiMult - mSizeVal));
-			else
-				scale.set(lmaoStuff, lmaoStuff);
-
+			scale.set(noteScale, noteScale);
 			updateHitbox();
-
-			antialiasing = (uiSettings != null && uiSettings.length > 3 && uiSettings[3] == "true") && Options.getData("antialiasing");
 		}
 
 		x += swagWidth * noteData;
@@ -373,55 +487,23 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 
 		var arrowConfig:Array<String> = null;
 		var typeConfig:Array<String> = null;
+		var skin:String = song != null ? song.ui_Skin : "default";
 
 		if (ps != null) {
 			if (!ps.arrow_Configs.exists(arrow_Type)) {
-				if (ps.types.contains(arrow_Type)) {
-					if (Assets.exists(Paths.txt("ui skins/" + (song != null ? song.ui_Skin : "default") + "/" + arrow_Type))) {
-						ps.arrow_Configs.set(arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/" + (song != null ? song.ui_Skin : "default") + "/" + arrow_Type)));
-					} else if (Assets.exists(Paths.txt("ui skins/default/" + arrow_Type))) {
-						ps.arrow_Configs.set(arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/default/" + arrow_Type)));
-					} else {
-						ps.arrow_Configs.set(arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/" + (song != null ? song.ui_Skin : "default") + "/default")));
-					}
-				} else {
-					if (Assets.exists(Paths.txt("ui skins/default/" + arrow_Type))) {
-						ps.arrow_Configs.set(arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/default/" + arrow_Type)));
-					} else if (Assets.exists(Paths.txt("ui skins/" + (song != null ? song.ui_Skin : "default") + "/default"))) {
-						ps.arrow_Configs.set(arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/" + (song != null ? song.ui_Skin : "default") + "/default")));
-					} else {
-						ps.arrow_Configs.set(arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/default/default")));
-					}
-				}
-
-				ps.type_Configs.set(arrow_Type,
-					Assets.exists(Paths.txt("arrow types/" + arrow_Type))
-						? CoolUtil.coolTextFile(Paths.txt("arrow types/" + arrow_Type))
-						: CoolUtil.coolTextFile(Paths.txt("arrow types/default")));
-
+				ps.arrow_Configs.set(arrow_Type, loadArrowConfig(arrow_Type, skin, ps.types.contains(arrow_Type), false));
+				ps.type_Configs.set(arrow_Type, loadTypeConfig(arrow_Type));
 				ps.setupNoteTypeScript(arrow_Type);
 			}
-
 			arrowConfig = ps.arrow_Configs.get(arrow_Type);
 			typeConfig = ps.type_Configs.get(arrow_Type);
 		} else {
-			if (!fallbackArrowConfigs.exists(arrow_Type)) {
-				var skin = song != null ? song.ui_Skin : "default";
-				if (Assets.exists(Paths.txt("ui skins/" + skin + "/" + arrow_Type))) {
-					fallbackArrowConfigs.set(arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/" + skin + "/" + arrow_Type)));
-				} else if (Assets.exists(Paths.txt("ui skins/default/" + arrow_Type))) {
-					fallbackArrowConfigs.set(arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/default/" + arrow_Type)));
-				} else {
-					fallbackArrowConfigs.set(arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/default/default")));
-				}
-			}
-			if (!fallbackTypeConfigs.exists(arrow_Type)) {
-				fallbackTypeConfigs.set(arrow_Type,
-					Assets.exists(Paths.txt("arrow types/" + arrow_Type))
-						? CoolUtil.coolTextFile(Paths.txt("arrow types/" + arrow_Type))
-						: CoolUtil.coolTextFile(Paths.txt("arrow types/default")));
-			}
-			arrowConfig = fallbackArrowConfigs.get(arrow_Type);
+			var arrowKey = '$arrow_Type|$skin';
+			if (!fallbackArrowConfigs.exists(arrowKey))
+				fallbackArrowConfigs.set(arrowKey, loadArrowConfig(arrow_Type, skin, true, true));
+			if (!fallbackTypeConfigs.exists(arrow_Type))
+				fallbackTypeConfigs.set(arrow_Type, loadTypeConfig(arrow_Type));
+			arrowConfig = fallbackArrowConfigs.get(arrowKey);
 			typeConfig = fallbackTypeConfigs.get(arrow_Type);
 		}
 
@@ -436,16 +518,25 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 		missDamage = (typeConfig != null && typeConfig.length > 2) ? Std.parseFloat(typeConfig[2]) : 0.0475;
 		playMissOnMiss = (typeConfig != null && typeConfig.length > 4 && typeConfig[4] != null) ? (typeConfig[4] == "true") : shouldHit;
 
-		if (typeConfig[3] != null)
+		if (typeConfig != null && typeConfig.length > 3 && typeConfig[3] != null)
 			heldMissDamage = Std.parseFloat(typeConfig[3]);
 
-		offset.y += finalYOffset * lmaoStuff;
+		offset.y += finalYOffset * noteScale;
 
 		if (downscroll && sustainNote && !inEditor)
 			flipY = true;
 
 		if (isSustainNote && prevNote != null) {
 			alpha = 1;
+
+			var parentNoteObj = getParentNote();
+			if (parentNoteObj != null) {
+				affectedbycolor = parentNoteObj.affectedbycolor;
+				colorSwap = affectedbycolor ? parentNoteObj.colorSwap : null;
+				shader = colorSwap != null ? colorSwap.shader : null;
+				customNoteColor = parentNoteObj.customNoteColor;
+				noteColor = parentNoteObj.noteColor;
+			}
 
 			prevNoteStrumtime = prevNote.strumTime;
 			prevNoteIsSustainNote = prevNote.isSustainNote;
@@ -460,46 +551,118 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 			if (prevNote.isSustainNote) {
 				if (prevNote.animation != null && prevNote.hasHoldAnim)
 					prevNote.animation.play("hold");
-
-				if (usesPreciseSustains(song.ui_Skin)) {
-					// Precise sustain height (Codename-style): each hold segment spans one step of
-					// note travel, so its pixel height == stepCrochet * 0.45 * |speed|.
-					prevNote.scale.y = (0.45 * Conductor.stepCrochet * Math.abs(prevNote.speed)) / prevNote.frameHeight;
-					prevNote.updateHitbox();
-					prevNote.centerOffsets();
-					if (prevNote.antialiasing)
-						prevNote.scale.y += 1 / prevNote.frameHeight;
-				} else {
-					prevNote.scale.y *= Conductor.stepCrochet / 100 * SCALE_MULT * speed;
-					prevNote.updateHitbox();
-					prevNote.centerOffsets();
-				}
+				applySustainHeight(prevNote, prevNote.segmentMs(), prevNote.speed);
 			}
 
 			updateHitbox();
 			centerOffsets();
 			sustainScaleY = scale.y;
 
-			offset.y += finalYOffset * lmaoStuff;
+			offset.y += finalYOffset * noteScale;
 		}
 
-		if (arrowConfig != null && arrowConfig.length > 5 && arrowConfig[5] != null && arrowConfig[5] == "true")
+		if (!isSustainNote && arrowConfig != null && arrowConfig.length > 5 && arrowConfig[5] != null && arrowConfig[5].trim().toLowerCase() == "true")
 			affectedbycolor = true;
 
-		var noteColor:Array<Float> = cast NoteColors.getNoteColor(animationName);
-		var noteColorKey = (affectedbycolor && noteColor != null ? Std.string(noteColor) : "default") + "_" + noteSaturation + "_" + noteBrightness;
+		applyNoteColor(animationName, noteSaturation, noteBrightness);
+	}
 
-		if (!ColorSwap.colorSwapCache.exists(noteColorKey))
-			ColorSwap.colorSwapCache.set(noteColorKey, new ColorSwap());
+	public function getCustomNoteColor(?animName:String):Array<Float> {
+		if (arrow_Type == null || arrow_Type == "" || arrow_Type == "default")
+			return null;
 
-		colorSwap = ColorSwap.colorSwapCache.get(noteColorKey);
+		var currentUiSkin:String = (song != null && song.ui_Skin != null) ? song.ui_Skin : "default";
+		var directionName:String = animName != null ? animName : (animation != null && animation.curAnim != null ? animation.curAnim.name : "");
+		var cacheKey:String = '${arrow_Type}_${currentUiSkin}_$directionName';
 
-		var useShader:Bool = affectedbycolor || noteSaturation != 0 || noteBrightness != 0;
+		if (customNoteDominantColorCache.exists(cacheKey))
+			return customNoteDominantColorCache.get(cacheKey);
 
-		if (useShader)
-			shader = colorSwap.shader;
-		else
-			shader = null;
+		// Method 1: direct dominant color from current frame pixels (like Character Editor)
+		try {
+			useFramePixels = true;
+			if (framePixels != null && frameWidth > 0 && frameHeight > 0) {
+				var domInt:Int = utilities.CoolUtil.dominantColorFrame(this);
+				if (domInt != 0 && (domInt & 0x00FFFFFF) != 0) {
+					var flxCol = flixel.util.FlxColor.fromInt(domInt);
+					var colArray:Array<Float> = [flxCol.red, flxCol.green, flxCol.blue];
+					customNoteDominantColorCache.set(cacheKey, colArray);
+					return colArray;
+				}
+			}
+		} catch (e:Dynamic) {}
+
+		// Method 2: scan through atlas frames to locate colored pixels
+		if (frames != null && frames.frames != null && frames.frames.length > 0) {
+			if (directionName != "") {
+				for (fr in frames.frames) {
+					if (fr != null && fr.name != null && fr.name.startsWith(directionName) && fr.parent != null && fr.parent.bitmap != null && fr.frame != null && fr.frame.width > 2 && fr.frame.height > 2) {
+						var rect = fr.frame;
+						var domInt:Int = utilities.CoolUtil.extractDominantColorFromRect(
+							fr.parent.bitmap,
+							Std.int(rect.x),
+							Std.int(rect.y),
+							Std.int(rect.width),
+							Std.int(rect.height)
+						);
+						if (domInt != 0 && (domInt & 0x00FFFFFF) != 0) {
+							var flxCol = flixel.util.FlxColor.fromInt(domInt);
+							var colArray:Array<Float> = [flxCol.red, flxCol.green, flxCol.blue];
+							customNoteDominantColorCache.set(cacheKey, colArray);
+							return colArray;
+						}
+					}
+				}
+			}
+			for (fr in frames.frames) {
+				if (fr != null && fr.parent != null && fr.parent.bitmap != null && fr.frame != null && fr.frame.width > 2 && fr.frame.height > 2) {
+					var rect = fr.frame;
+					var domInt:Int = utilities.CoolUtil.extractDominantColorFromRect(
+						fr.parent.bitmap,
+						Std.int(rect.x),
+						Std.int(rect.y),
+						Std.int(rect.width),
+						Std.int(rect.height)
+					);
+					if (domInt != 0 && (domInt & 0x00FFFFFF) != 0) {
+						var flxCol = flixel.util.FlxColor.fromInt(domInt);
+						var colArray:Array<Float> = [flxCol.red, flxCol.green, flxCol.blue];
+						customNoteDominantColorCache.set(cacheKey, colArray);
+						return colArray;
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	function applyNoteColor(animationName:String, noteSaturation:Float, noteBrightness:Float):Void {
+		var currentUiSkin:String = (song != null && song.ui_Skin != null) ? song.ui_Skin : "default";
+		if (!isSustainNote && Options.getData("forceSkinShader_" + currentUiSkin) == true)
+			affectedbycolor = true;
+
+		var customCol:Array<Float> = null;
+		if (arrow_Type != null && arrow_Type != "" && arrow_Type != "default") {
+			customCol = getCustomNoteColor(animationName);
+		}
+		this.customNoteColor = customCol;
+
+		var noteColor:Array<Float> = null;
+		if (affectedbycolor && customCol != null) {
+			noteColor = customCol;
+		}
+		if (noteColor == null) {
+			noteColor = cast NoteColors.getNoteColor(animationName);
+		}
+		this.noteColor = (customCol != null) ? customCol : noteColor;
+
+		var noteColorKey:String = (affectedbycolor && noteColor != null ? Std.string(noteColor) : "default") + "_" + noteSaturation + "_" + noteBrightness;
+
+		if (!isSustainNote) {
+			if (!ColorSwap.colorSwapCache.exists(noteColorKey))
+				ColorSwap.colorSwapCache.set(noteColorKey, new ColorSwap());
+			colorSwap = ColorSwap.colorSwapCache.get(noteColorKey);
+		}
 
 		if (colorSwap != null) {
 			if (affectedbycolor && noteColor != null) {
@@ -515,6 +678,8 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 			colorSwap.saturation = noteSaturation;
 			colorSwap.brightness = noteBrightness;
 		}
+
+		shader = (affectedbycolor || noteSaturation != 0 || noteBrightness != 0) && colorSwap != null && !colorSwap.isIdentity() ? colorSwap.shader : null;
 	}
 	public var correctionOffset:Float = 0;
 	@:allow(states.PlayState)
@@ -536,22 +701,44 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 	}
 
 	override function update(elapsed:Float) {
-		super.update(elapsed);
+		if (animation != null && animation.curAnim != null && animation.curAnim.numFrames > 1)
+			super.update(elapsed);
 
-		angle = modAngle + localAngle;
+		var targetAngle:Float = modAngle + localAngle;
+		if (angle != targetAngle)
+			angle = targetAngle;
 		calculateCanBeHit();
 
 		if (!inEditor && tooLate && alpha > 0.3)
 			alpha = 0.3;
 	}
 
+	@:noCompletion
+	override function set_angle(Value:Float):Float
+	{
+		if (animation == null)
+		{
+			angle = Value;
+			return Value;
+		}
+		return super.set_angle(Value);
+	}
+
 	override function destroy()
 	{
+		flixel.tweens.FlxTween.cancelTweensOf(this);
+		if (PlayState.instance != null && PlayState.instance.tweenManager != null)
+			PlayState.instance.tweenManager.cancelTweensOf(this);
 		prevNote = null;
 		sustains = null;
 		characters = null;
 		song = null;
-		sustainClipRect = null;
+		clipRect = null;
+		if (sustainClipRect != null)
+		{
+			sustainClipRect.put();
+			sustainClipRect = null;
+		}
 		#if MODCHARTING_TOOLS
 		if (mesh != null)
 		{
@@ -592,33 +779,16 @@ class Note extends #if MODCHARTING_TOOLS modcharting.FlxSprite3D #else flixel.ad
 
 	@:noCompletion
 	function set_speed(speed:Float):Float {
-		if (Options.getData("useCustomScrollSpeed"))
-			speed = Options.getData("customScrollSpeed") / PlayState.songMultiplier;
-
-		if (isSustainNote && !inEditor && animation != null && !animation?.curAnim?.name?.endsWith('end')) {
-			var ps = PlayState.instance;
-			var uiSettings:Array<String> = ps != null ? ps.ui_settings : null;
-			var maniaSize:Array<String> = ps != null ? ps.mania_size : null;
-
-			var s0 = getConfigFloat(uiSettings, 0, 0.7);
-			var s2 = getConfigFloat(uiSettings, 2, 1.0);
-			var m3 = getConfigFloat(maniaSize, 3, 0.0);
-
-			scale.y = s0 * (s2 - m3);
-			scale.y *= Conductor.stepCrochet / 100 * SCALE_MULT * speed;
-
-			updateHitbox();
-			centerOffsets();
+		// The `holdend` cap has no successor and keeps its uniform scale (Codename-style),
+		// so only the hold bodies are resized to the step height.
+		var isHoldEnd:Bool = animation != null && animation.curAnim != null && animation.curAnim.name == "holdend";
+		if (isSustainNote && !inEditor && animation != null && !isHoldEnd) {
+			applySustainHeight(this, segmentMs(), speed);
+			sustainScaleY = scale.y;
 		}
 
 		return this.speed = speed;
 	}
-}
-
-typedef NoteType = {
-	var shouldHit:Bool;
-	var hitDamage:Float;
-	var missDamage:Float;
 }
 
 typedef StrumJson = {
@@ -628,3 +798,4 @@ typedef StrumJson = {
 typedef JsonData = {
 	var values:Array<StrumJson>;
 }
+

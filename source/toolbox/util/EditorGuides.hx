@@ -7,13 +7,6 @@ import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import game.Character;
 
-/**
- * Una linea / rectangulo solido hecho con un sprite de 1x1 estirado.
- *
- * Es mucho mas barato que hacer `makeGraphic()` cada vez que cambia el tamaño
- * (que es lo que hacia el editor viejo con los cuadros rojos), asi que se puede
- * actualizar cada frame sin problemas de memoria.
- */
 class GuideLine extends FlxSprite {
 	public function new(?lineColor:FlxColor) {
 		super(0, 0);
@@ -25,7 +18,6 @@ class GuideLine extends FlxSprite {
 		moves = false;
 		active = false;
 
-		// escalamos desde la esquina superior izquierda para que setRect() sea exacto
 		origin.set(0, 0);
 		offset.set(0, 0);
 	}
@@ -36,17 +28,6 @@ class GuideLine extends FlxSprite {
 	}
 }
 
-/**
- * Todas las guias visuales del editor de personajes.
- *
- * - Punto de carga del stage (el "cubo rojo") + linea de piso.
- * - Caja de carga: el rectangulo que el stage usa para posicionar al personaje
- *   (`x = punto.x - width/2`, `y = punto.y - height`).
- * - Caja del sprite: donde se dibuja realmente el frame actual DESPUES de aplicar
- *   los offsets. La diferencia entre las dos cajas ES el offset, dibujada como una "L".
- * - Cruz + rectangulo de la camara: que es lo que va a ver la camara en el juego
- *   con el zoom del stage.
- */
 class EditorGuides extends FlxTypedGroup<FlxSprite> {
 	public var showAnchor:Bool = true;
 	public var showLoadBox:Bool = true;
@@ -148,16 +129,12 @@ class EditorGuides extends FlxTypedGroup<FlxSprite> {
 		for (line in box)
 			line.visible = true;
 
-		box[0].setRect(X, Y, Width, lineSize); // arriba
-		box[1].setRect(X, Y + Height - lineSize, Width, lineSize); // abajo
-		box[2].setRect(X, Y, lineSize, Height); // izquierda
-		box[3].setRect(X + Width - lineSize, Y, lineSize, Height); // derecha
+		box[0].setRect(X, Y, Width, lineSize); // top
+		box[1].setRect(X, Y + Height - lineSize, Width, lineSize); // bottom
+		box[2].setRect(X, Y, lineSize, Height); // left
+		box[3].setRect(X + Width - lineSize, Y, lineSize, Height); // right
 	}
 
-	/**
-	 * Devuelve el rectangulo donde REALMENTE se dibuja el frame actual del personaje,
-	 * tomando en cuenta offset de la animacion, escala y origen.
-	 */
 	public static function getDrawRect(character:Character):Array<Float> {
 		var scaleX:Float = Math.abs(character.scale.x);
 		var scaleY:Float = Math.abs(character.scale.y);
@@ -176,15 +153,6 @@ class EditorGuides extends FlxTypedGroup<FlxSprite> {
 		return [x, y, w, h];
 	}
 
-	/**
-	 * Actualiza todas las guias.
-	 * @param character personaje que se esta editando.
-	 * @param basePoint punto del stage (el "cubo rojo" original, sin positionOffset).
-	 * @param camTarget a donde va a mirar la camara en el juego.
-	 * @param gameZoom zoom del stage (camera_Zoom), para el rectangulo de vision.
-	 * @param editorZoom zoom actual del editor, para que los textos no se deformen.
-	 * @param ghost personaje fantasma (puede ser null).
-	 */
 	public function updateGuides(character:Character, basePoint:FlxPoint, camTarget:FlxPoint, gameZoom:Float, editorZoom:Float, ?ghost:Character) {
 		if (character == null)
 			return;
@@ -195,7 +163,7 @@ class EditorGuides extends FlxTypedGroup<FlxSprite> {
 
 		var labelScale:Float = 1 / Math.max(editorZoom, 0.1);
 
-		// --- piso + ancla del stage ---
+		// --- floor + stage anchor ---
 		var anchorX:Float = basePoint.x;
 		var anchorY:Float = basePoint.y;
 
@@ -214,7 +182,6 @@ class EditorGuides extends FlxTypedGroup<FlxSprite> {
 			anchorCube.setRect(anchorX - (cube * 0.5), anchorY - (cube * 0.5), cube, cube);
 			anchorShifted.setRect(shiftedX - (cube * 0.35), shiftedY - (cube * 0.35), cube * 0.7, cube * 0.7);
 
-			// linea en "L" del punto del stage hasta el punto ya movido por positionOffset
 			posLinkX.setRect(Math.min(anchorX, shiftedX), anchorY - (lineSize * 0.5), Math.abs(shiftedX - anchorX), lineSize);
 			posLinkY.setRect(shiftedX - (lineSize * 0.5), Math.min(anchorY, shiftedY), lineSize, Math.abs(shiftedY - anchorY));
 
@@ -223,14 +190,12 @@ class EditorGuides extends FlxTypedGroup<FlxSprite> {
 			anchorLabel.setPosition(anchorX + (10 * labelScale), anchorY + (6 * labelScale));
 		}
 
-		// --- caja de carga (lo que usa el stage para posicionar) ---
 		setBox(loadBox, character.x, character.y, character.width, character.height, showLoadBox);
 
-		// --- caja real del sprite ---
+		// --- actual sprite box ---
 		var rect:Array<Float> = getDrawRect(character);
 		setBox(spriteBox, rect[0], rect[1], rect[2], rect[3], showSpriteBox);
 
-		// --- link del offset entre las dos cajas ---
 		var showLink:Bool = showOffsetLink && showLoadBox && showSpriteBox;
 		offsetLinkX.visible = offsetLinkY.visible = showLink;
 		offsetLabel.visible = showLink && showLabels;
@@ -247,7 +212,7 @@ class EditorGuides extends FlxTypedGroup<FlxSprite> {
 			offsetLabel.setPosition(character.x + (8 * labelScale), character.y - (22 * labelScale));
 		}
 
-		// --- caja del ghost ---
+		// --- ghost box ---
 		if (ghost != null && showGhostBox && ghost.visible) {
 			var ghostRect:Array<Float> = getDrawRect(ghost);
 			setBox(ghostBox, ghostRect[0], ghostRect[1], ghostRect[2], ghostRect[3], true);

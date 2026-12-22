@@ -11,9 +11,7 @@ import openfl.filters.ShaderFilter;
 import openfl.display.ShaderParameter;
 import states.PlayState;
 import game.Conductor;
-import utilities.Options;
 
-using StringTools;
 
 private typedef ScheduledEvent = {
 	var step:Null<Int>;
@@ -88,14 +86,17 @@ class XmlScript extends Script {
 			return;
 		}
 
-		if (!Assets.exists(Paths.frag(shader))) {
+		var _frag:String = Assets.exists(Paths.frag(shader)) ? Assets.getText(Paths.frag(shader)) : (sys.FileSystem.exists('mods/' + utilities.Options.getData("curMod") + '/shaders/' + shader + '.frag') ? sys.io.File.getContent('mods/' + utilities.Options.getData("curMod") + '/shaders/' + shader + '.frag') : null);
+		if (_frag == null) {
 			trace('$PREFIX WARNING: Shader source "$shader" not found (no file ${shader}.frag)', WARNING);
 			return;
 		}
 
 		var vert:String = Assets.exists(Paths.vert(shader))
-			? Assets.getText(Paths.vert(shader)) : null;
-		var cs = new CustomShader(Assets.getText(Paths.frag(shader)), vert);
+			? Assets.getText(Paths.vert(shader)) : (sys.FileSystem.exists('mods/' + utilities.Options.getData("curMod") + '/shaders/' + shader + '.vert') ? sys.io.File.getContent('mods/' + utilities.Options.getData("curMod") + '/shaders/' + shader + '.vert') : null);
+		var cs = new CustomShader(_frag, vert);
+		cs.fragFileName = shader + ".frag";
+		cs.vertFileName = shader + ".vert";
 		LuaScript.lua_Custom_Shaders.set(name, cs);
 
 		// Parse <Property> children (case-insensitive)

@@ -1,40 +1,29 @@
 package states;
 
+import game.Conductor;
 import haxe.Json;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import utilities.MusicUtilities;
+import utilities.Options;
 import ui.Option;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import openfl.utils.Assets;
-import shaders.Shaders.GreyscaleEffect;
-import utilities.SpecialDate;
-import utilities.MusicTransition;
-import utilities.Options;
-import utilities.NoteVariables;
-import game.Conductor;
-import flixel.system.debug.log.LogStyle;
-#if DISCORD_ALLOWED
-import utilities.DiscordClient;
-#end
+
 using utilities.BackgroundUtil;
 
 class OptionsMenu extends MusicBeatState {
 	public var curSelected:Int = 0;
-	var visibleItems:Int = 5;
 
-	 var greyscale:GreyscaleEffect;
 	public var inMenu = false;
-	public var selectorGraphics:FlxTypedGroup<FlxSprite> = new FlxTypedGroup<FlxSprite>();
 
 	public var pages:Map<String, Array<Option>> = [
 		"Categories" => [
 			new PageOption("Gameplay", "Gameplay", "Change gameplay-related options,\nsuch as downscroll and ghost tapping."),
 			new PageOption("Graphics", "Graphics", "Change graphical-related options,\nsuch as max FPS."),
 			new PageOption("Misc", "Misc", "Change miscellaneous options that\ndon't fit in the other categories."),
-			new PageOption("Plus Options", "Plus Options", "More Options"),
 			#if MODDING_ALLOWED
 			new PageOption("Mod Options", "Mod Options", "Change options for specific mods."),
 			#end
@@ -62,7 +51,6 @@ class OptionsMenu extends MusicBeatState {
 			new PageOption("Info Display", "Info Display", "Change optiosn related to the info display.\n(FPS counter, memory display, etc)."),
 			new PageOption("Optimizations", "Optimizations", "Change optimization options, such as anitaliasing."),
 			new GameSubStateOption("Max FPS", substates.MaxFPSMenu, "Change the maximum framerate."),
-			new BoolOption("VSync", "vSync", "Toggle VSync."),
 			new BoolOption("Bigger Score Text", "biggerScoreInfo", "When toggled, the score text will have a larger font."),
 			new BoolOption("Bigger Info Text", "biggerInfoText", "When toggled, the time bar will have a larger font."),
 			new StringSaveOption("Time Bar Style", ["leather engine", "psych engine", "old kade engine"], "timeBarStyle", "Change the style of the time bar."),
@@ -80,7 +68,6 @@ class OptionsMenu extends MusicBeatState {
 			new StringSaveOption("Play As", ["bf", "opponent"], "playAs", "Change which side of the chart you play."),
 			new BoolOption("Disable Debug Menus", "disableDebugMenus", "Disable debug menus, such as the chart editor."),
 			new BoolOption("Invisible Notes", "invisibleNotes", "Makes notes invisible.\n(why would you want this?)"),
-			new ResetOption("Reset to Default", "Resets ALL settings back to factory defaults.\nThis cannot be undone."),
 			new BoolOption("Auto Pause", "autoPause", "Will the game automatically pause when losing focus."),
 			#if (target.threaded)
 			new BoolOption("Load Asynchronously", "loadAsynchronously", "Loads some elements of the game will be loaded\nasyncrnously to speed up load times."),
@@ -99,12 +86,8 @@ class OptionsMenu extends MusicBeatState {
 			new BoolOption("Antialiasing", "antialiasing",
 				"When toggled, antialiasing will be enabled,\nmaking sprites smoother at the cost of some performance.\n(Should only really matter on really low-end devices)"),
 			new BoolOption("Low Quality", "lowQuality", "When toggled, the game will not load\nunneeded sprites to improve performance.\n(when possible)"),
-			new BoolOption( "Memory clean", "memoryCleaner", "Automatically frees unused memory\nto improve performance and reduce lag during gameplay."),
-			new ConfirmBoolOption( "Disable Scripts", "forceDisableScripts", "When enabled, scripts with shaders will be disabled.\n" + "This can improve performance and prevent shader-related issues,\n" + "but mechanics, events and other scripts will still work.", "WARNING!", "Disabling this might flag your score\non the leaderboard.\n\nAre you sure?"),
-			new ConfirmBoolOption("Disable Modcharts", "disableModcharts", "When enabled, modcharts will be disabled.\nModcharts might be required for some songs.", "WARNING!", "Disabling this might flag your score\non the leaderboard.\n\nAre you sure?"),
 			new BoolOption("Health Icons", "healthIcons", "Toggles health icons."),
 			new BoolOption("Health Bar", "healthBar", "Toggles the health bar."),
-			new StringSaveOption("Health Bar Style", ["default", "gradient", "by type"], "healthBarStyle", "Change the color style of the health bar."),
 			new BoolOption("Ratings and Combo", "ratingsAndCombo", "When toggled, ratings and combo popups will be displayed."),
 			new BoolOption("Chars And BGs", "charsAndBGs", "When not toggled, the game will\nhide characters and stages while ingame."),
 			new BoolOption("Menu Backgrounds", "menuBGs", "When not toggled, color rectangles will be\nloaded instead of the menu background image."),
@@ -112,7 +95,8 @@ class OptionsMenu extends MusicBeatState {
 				"When toggled, the game will load optimized spritesheets,\nremoving all unneeded animations (when possible)"),
 			new BoolOption("Animated Backgrounds", "animatedBGs",
 				"When not toggled, the game will load non-animated\nversions of stage sprites (when possible)"),
-
+			new BoolOption("Preload Stage Events", "preloadChangeBGs",
+				"When toggled, the game will preload stage change events,\nincreasing memory usage,\nbut will prevent lag spikes on stage change."),
 			new BoolOption("Persistent Cached Data", "memoryLeaks",
 				"When toggled, the game will never clear stored memory,\nspeeding up load times.\n(WARNING: Can lead to VERY high memory usage)"),
 			new BoolOption("VRAM Sprites", "vramSprites",
@@ -127,28 +111,24 @@ class OptionsMenu extends MusicBeatState {
 			new DisplayFontOption("Display Font", [
 				"_sans",
 				Assets.getFont(Paths.font("vcr.ttf")).fontName,
-				Assets.getFont(Paths.font("consola.ttf")).fontName,
 				Assets.getFont(Paths.font("pixel.otf")).fontName
 			],
 				"infoDisplayFont", "Change the font used for the info display."),
 			new BoolOption("FPS Counter", "fpsCounter", "Should the FPS counter be shown?"),
 			new BoolOption("Memory Counter", "memoryCounter", "Should the memory counter be shown?"),
 			new BoolOption("Version Display", "versionDisplay", "Should the engine version be shown?"),
-			new BoolOption("Commit Hash", "showCommitHash", "Should the hash for the current commit be shown?"),
-			#if DISCORD_ALLOWED
-			new BoolOption("Discord", "showDiscord","Should the Discord be shown? , Good leak")
-			#end
+			new BoolOption("Commit Hash", "showCommitHash", "Should the hash for the current commit be shown?")
 		],
 		"Judgements" => [
 			new PageOption("Back", "Gameplay", "Go back to the gameplay menu."),
 			new GameSubStateOption("Timings", substates.JudgementMenu, "Edit the timings for ratings."),
-			new StringSaveOption("Rating Mode", ["psych", "simple", "complex", "codename"], "ratingType", "Change how ratings are calculated."),
+			new StringSaveOption("Rating Mode", ["psych", "simple", "complex"], "ratingType", "Change how ratings are calculated."),
 			new BoolOption("Marvelous Ratings", "marvelousRatings", "When toggled, marvelous ratings will be shown,\nelse, sick will be the max rating."),
 			new BoolOption("Show Rating Count", "sideRatings", "Should ratings be shown on the side of the screen?")
 		],
 		"Input Options" => [
 			new PageOption("Back", "Gameplay", "Go back to the gameplay menu."),
-			new StringSaveOption("Input Mode", ["standard", "rhythm", "cne", "psych"], "inputSystem", "Change how inputs work."),
+			new StringSaveOption("Input Mode", ["standard", "rhythm"], "inputSystem", "Change how inputs work."),
 			new BoolOption("Anti Mash", "antiMash", "When toggled, mashing keys will punish the player."),
 			new BoolOption("Shit gives Miss", "missOnShit", "When toggled, getting a \"shit\" rating will also count as a miss."),
 			new BoolOption("Ghost Tapping", "ghostTapping", "When not toggled, hitting a key\nat the wrong time will give a miss."),
@@ -171,12 +151,11 @@ class OptionsMenu extends MusicBeatState {
 		],
 		"Screen Effects" => [
 			new PageOption("Back", "Graphics", "Go back to the graphics menu."),
-			new StringSaveOption("Camera Tracks Direction", ["None", "Normal", "CNE"], "cameraTracksDirections", "Change how the camera tracks note directions."),
+			new BoolOption("Camera Tracks Direction", "cameraTracksDirections", "When toggled, the camera will follow the direction of the note."),
 			new BoolOption("Camera Bounce", "cameraZooms", "When toggled, the game and hud will zoom in on beat."),
 			new BoolOption("Flashing Lights", "flashingLights", "Toggles flashing lights."),
 			new BoolOption("Screen Shake", "screenShakes", "Toggles screen shake effects."),
-			new ConfirmBoolOption("Shaders", "shaders", "Toggles shaders.", "WARNING!", "Disabling this might flag your score\non the leaderboard.\n\nAre you sure?"),
-			new ConfirmBoolOption("Disable Camera Events", "disableCameraEvents", "When enabled, camera events will be disabled.", "WARNING!", "Are you sure you want to disable\ncamera events?")
+			new BoolOption("Shaders", "shaders", "Toggles shaders.")
 		],
 		"Developer Options" => [
 			new PageOption("Back", "Categories", "Go back to the main menu."),
@@ -190,20 +169,6 @@ class OptionsMenu extends MusicBeatState {
 			new StepperSaveDeveloperOption("Chart Backup Interval", 1, 10, "backupDuration", 1,
 				"Change how long the game will wait\nbefore creating a chart backup.\n(in minutes.)"),
 		],
-		"Plus Options" => [
-			new PageOption("Back", "Categories", "Go back to the main menu."),
-			new RestartConfirmBoolOption("DPI Awareness", "dpiAware", "Forces native HD resolution. Disabling causes blur.", "Restart Required", "This change requires a game restart. Restart now?"),
-			new BoolOption("V-slice Camera", "vsliceCamera", "When enabled, camera uses Tween instead of lerp for turn movement."),
-			new BoolOption("Trail", "trails", "When toggled, disable trail in sprites"),
-			new BoolOption("Animations\n in Ghost Tapping","animGhostTapping","When enabled, pressing keys without notes will play sing animations."),
-			new BoolOption("NoteTimer", "noteTimer", "When toggled, disables the circular note timer UI."),
-			new BoolOption("SkipTimer", "skipTimer", "When toggled, disables the 'PRESS SHIFT TO SKIP INTRO' message."),
-			new BoolOption("GradientTimeBar", "gradientTimeBar", "When toggled, enables gradient colors on the time bar."),
-			new BoolOption("Enable Pause", "enablePause", "When enabled, allows the player to pause the game."),
-			new BoolOption("???", "???", "???"),
-			new GameSubStateOption("Window Header Color", substates.WindowColorSubstate, "Change the window header color.")
-		],
-
 		#if MODDING_ALLOWED
 		"Mod Options" => [new PageOption("Back", "Categories", "Go back to the main menu."),]
 		#end
@@ -215,6 +180,7 @@ class OptionsMenu extends MusicBeatState {
 	public static var instance:OptionsMenu;
 
 	public var menuBG:FlxSprite;
+	public var bgOverlay:FlxSprite;
 
 	public static var playing:Bool = false;
 
@@ -224,15 +190,9 @@ class OptionsMenu extends MusicBeatState {
 	public var descriptionText:FlxText;
 	public var descriptionBackground:FlxSprite;
 
-	public var categoryText:FlxText;
-	public var categoryTextString:String;
-	public var categoryBackground:FlxSprite;
-
-	override public function new(defaultPage:String = "Categories", backgroundColor:FlxColor = 0xFF52605b) {
+	override public function new(defaultPage:String = "Categories", backgroundColor:FlxColor = 0xFFea71fd) {
 		this.defaultPage = defaultPage;
 		this.backgroundColor = backgroundColor;
-
-		  this.categoryTextString = defaultPage;
 		super();
 	}
 
@@ -251,9 +211,9 @@ class OptionsMenu extends MusicBeatState {
 							pages.get(mod).push(new StringSaveOption(option.name, option.values, option.save, option.description, mod));
 						#if HSCRIPT_ALLOWED
 						case "state":
-							pages.get(mod).push(new GameStateOption(option.name, new modding.custom.CustomState(option.script), option.description));
+							pages.get(mod).push(new GameStateOption(option.name, () -> new modding.custom.CustomState(option.script), option.description));
 						case "substate":
-							pages.get(mod).push(new GameSubStateOption(option.name, new modding.custom.CustomSubstate(option.script), option.description));
+							pages.get(mod).push(new GameSubStateOption(option.name, () -> new modding.custom.CustomSubstate(option.script), option.description));
 						#end
 						default:
 							throw 'Option type \'${option.type}\' is not a valid option type!';
@@ -265,14 +225,9 @@ class OptionsMenu extends MusicBeatState {
 	#end
 
 	public override function create():Void {
-		#if DISCORD_ALLOWED
-		DiscordClient.changePresence("Options Menu", null);
-		#end
-
-
+		#if MODDING_ALLOWED
 		addModOptions();
-		greyscale = new GreyscaleEffect();
-
+		#end
 		MusicBeatState.windowNameSuffix = "";
 		instance = this;
 
@@ -282,50 +237,14 @@ class OptionsMenu extends MusicBeatState {
 		menuBG.screenCenter();
 		add(menuBG);
 
-		var w:Int = Std.int(FlxG.width * 0.865);
-		var h:Int = Std.int(FlxG.height * 0.865);
+		bgOverlay = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, FlxColor.BLACK);
+		bgOverlay.alpha = 0.5;
+		bgOverlay.scrollFactor.set();
+		add(bgOverlay);
 
-		var s = new FlxSprite().makeGraphic(w, h, 0xFF292a2a);
-		s.screenCenter();
-		s.y += 35;
-		s.scrollFactor.set();
-		s.shader = greyscale.shader;
-
-		add(s);
-
-		    greyscale.radius = 0.015; greyscale.borderSize = 0.0005; greyscale.smoothness = 0.0005;greyscale.bordersEnabled = true; greyscale.update(0);
-
-		categoryBackground = new FlxSprite(0, 0);
-		categoryBackground.makeGraphic(FlxG.width, 80, FlxColor.BLACK);
-		add(categoryBackground);
-		categoryText = new FlxText(0, 20, FlxG.width, categoryTextString);
-
-		categoryText.setFormat(
-			Paths.font("vcr.ttf"), 
-			48,                  
-			FlxColor.WHITE,    
-			CENTER              
-		);
-
-		add(categoryText);
-
-		
 		super.create();
 
-		add(selectorGraphics);
 		add(page);
-
-		for (i in 0...visibleItems)
-		{
-			var spr = new FlxSprite();
-
-			spr.makeGraphic(1000, 80, FlxColor.GRAY); // tamaño del gráfico
-			spr.screenCenter(X);
-			spr.scrollFactor.set();
-
-			selectorGraphics.add(spr);
-		}
-
 
 		loadPage(defaultPage);
 
@@ -334,9 +253,10 @@ class OptionsMenu extends MusicBeatState {
 		descriptionBackground.alpha = 0.5;
 		add(descriptionBackground);
 
-		descriptionText = new FlxText(0, 0, FlxG.width - 200, "");
+		descriptionText = new FlxText();
 		descriptionText.alignment = CENTER;
-		descriptionText.color = FlxColor.CYAN;
+		descriptionText.borderStyle = OUTLINE;
+		descriptionText.borderColor = FlxColor.BLACK;
 		descriptionText.screenCenter(X);
 		descriptionText.y = FlxG.height - 80;
 		descriptionText.size = 32;
@@ -344,23 +264,12 @@ class OptionsMenu extends MusicBeatState {
 		descriptionText.borderSize = 2;
 		add(descriptionText);
 
-		MusicTransition.to(
-				(SpecialDate.matches(4) && Options.getData("???"))
-					? Paths.music("no preguntes solo gozalo")
-					: MusicUtilities.getOptionsMusic(),
-				0.7,
-				true,
-				0.5
-			);
+		FlxG.sound.playMusic(MusicUtilities.getOptionsMusic(), 0.7, true);
 		OptionsMenu.playing = true;
 	}
 
 	public function loadPage(loadedPageName:String):Void {
 		pageName = loadedPageName;
-
-
-		 if(categoryText != null)
-        categoryText.text = loadedPageName;
 
 		inMenu = true;
 		instance.curSelected = 0;
@@ -375,68 +284,17 @@ class OptionsMenu extends MusicBeatState {
 		}
 
 		inMenu = false;
-		updateVisibleItems();
+		var bruh:Int = 0;
 
-	}
-	private function updateVisibleItems():Void
-	{
-		var half:Int = Math.floor(visibleItems / 2);
-		var startIndex:Int = curSelected - half;
-
-		if (startIndex < 0)
-			startIndex = 0;
-
-		if (page.length <= visibleItems)
-			startIndex = 0;
-		else if (startIndex > page.length - visibleItems)
-			startIndex = page.length - visibleItems;
-
-		for (i in 0...page.length)
-		{
-			var x = page.members[i];
-
-			if (i >= startIndex && i < startIndex + visibleItems)
-			{
-				x.visible = true;
-
-				var visibleIndex:Int = i - startIndex;
-				x.alphabetText.targetY = visibleIndex;
-				
-				var target_y = (flixel.FlxG.height * 0.2) + (visibleIndex * 90);
-				x.alphabetText.y = target_y;
-
-				var bg = selectorGraphics.members[visibleIndex];
-				if (bg != null)
-				{
-					bg.visible = true;
-					bg.y = x.alphabetText.y - 20;
-
-					if (i == curSelected)
-						bg.color = flixel.util.FlxColor.WHITE;   
-					else
-						bg.color = flixel.util.FlxColor.GRAY;   
-				}
-
-			}
-			else
-			{
-				x.visible = false;
-			}
-		}
-
-		for (i in 0...selectorGraphics.length)
-		{
-			if (i >= Math.min(visibleItems, page.length))
-				selectorGraphics.members[i].visible = false;
+		for (x in instance.page.members) {
+			x.alphabetText.targetY = bruh - instance.curSelected;
+			bruh++;
 		}
 	}
-
-
 
 	public function goBack() {
 		if (pageName != defaultPage) {
 			loadPage((cast(page.members[0], PageOption).pageName) ?? "Categories");
-
 			return;
 		}
 
@@ -477,35 +335,7 @@ class OptionsMenu extends MusicBeatState {
 			if (controls.DOWN_P) {
 				curSelected++;
 				FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
-			}	
-
-			if (controls.ACCEPT) {
-				var selectedOption = page.members[curSelected];
-				if (selectedOption != null)
-					selectedOption.onPress();
 			}
-
-			if (FlxG.mouse.justPressed) {
-				for (i in 0...page.members.length) {
-					var option = page.members[i];
-					var clicked = false;
-					if (option.alphabetText != null && option.alphabetText.overlapsPoint(FlxG.mouse.getWorldPosition())) {
-						clicked = true;
-					} else if (Std.isOfType(option, ui.Option.BoolOption)) {
-						var boolOpt:ui.Option.BoolOption = cast option;
-						if (boolOpt.checkbox != null && boolOpt.checkbox.overlapsPoint(FlxG.mouse.getWorldPosition())) {
-							clicked = true;
-						}
-					}
-					
-					if (clicked) {
-						curSelected = i;
-						option.onPress();
-						break;
-					}
-				}
-			}
-
 
 			if (controls.BACK)
 				goBack();
@@ -520,7 +350,12 @@ class OptionsMenu extends MusicBeatState {
 		if (curSelected >= page.length)
 			curSelected = 0;
 
-		updateVisibleItems();
+		var bruh = 0;
+
+		for (x in page.members) {
+			x.alphabetText.targetY = bruh - curSelected;
+			bruh++;
+		}
 
 		descriptionText.text = page.members[curSelected].optionDescription;
 		descriptionText.screenCenter(X);
@@ -529,24 +364,15 @@ class OptionsMenu extends MusicBeatState {
 		descriptionBackground.setPosition(descriptionText.x - 10, descriptionText.y - 10);
 		descriptionBackground.setGraphicSize(descriptionText.width + 20, descriptionText.height + 25);
 		descriptionBackground.updateHitbox();
-		for (i in 0...page.length)
-		{
-			var x = page.members[i];
-
-			if (i == curSelected)
-				x.alpha = 1;
-			else
+		for (x in page.members) {
+			if (x.alphabetText.targetY != 0) {
 				x.alpha = 0.6;
-
-			if ((x is DeveloperOption || x is StepperSaveDeveloperOption) && !Options.getData("developer"))
+			} else {
+				x.alpha = 1;
+			}
+			if ((x is DeveloperOption || x is StepperSaveDeveloperOption) && !Options.getData("developer")) {
 				x.alpha *= 0.5;
+			}
 		}
-
-	}
-
-	override function destroy() {
-		if (instance == this)
-			instance = null;
-		super.destroy();
 	}
 }

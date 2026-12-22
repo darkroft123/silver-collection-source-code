@@ -4,7 +4,6 @@ import flixel.FlxCamera;
 import openfl.display.BitmapData;
 import game.Character;
 import flixel.math.FlxPoint;
-import utilities.CoolUtil;
 import flixel.FlxSprite;
 import flixel.util.FlxColor;
 import flixel.math.FlxAngle;
@@ -13,7 +12,6 @@ import flixel.system.FlxAssets;
 import flixel.graphics.frames.FlxFrame;
 import flixel.graphics.FlxGraphic;
 
-using StringTools;
 
 class Shaders {
 	public static function newEffect(?name:String = "3d"):Dynamic {
@@ -45,9 +43,9 @@ class VortexEffect extends ShaderEffect
 	public function new():Void
 	{
         shader.uTime.value = [0, 0, 0];
-        red = 2.5*0.7;
-        green = 1.0*0.7;
-        blue = 1.5*0.7;
+        red = 2.5 * 0.7;
+        green = 1.0 * 0.7;
+        blue = 1.5 * 0.7;
         shader.spiralColor.value = [red, green, blue];
         update(0);
 	}
@@ -86,14 +84,14 @@ class VortexShader extends FlxShader
 	@:glFragmentSource('
     #pragma header
 
-    //forked from https://www.shadertoy.com/view/Md3SWH
+    // forked from https://www.shadertoy.com/view/Md3SWH
     
     uniform float iTime;
     uniform vec3 spiralColor;
-    float radius = 20.0;
-    float radiusInv = 0.05;
+    const float radius = 20.0;
+    const float radiusInv = 0.05;
 
-    uniform vec3 uTime; //colorswap stuff
+    uniform vec3 uTime; // colorswap stuff
     vec3 rgb2hsv(vec3 c)
     {
         vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -112,9 +110,9 @@ class VortexShader extends FlxShader
         return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
     }
     
-    //noise funcs: https://gist.github.com/patriciogonzalezvivo/670c22f3966e662d2f83
-    float mod289(float x){return x - floor(x * (1.0 / 289.0)) * 289.0;}
-    vec4 mod289(vec4 x){return x - floor(x * (1.0 / 289.0)) * 289.0;}
+    // noise funcs: https://gist.github.com/patriciogonzalezvivo/670c22f3966e662d2f83
+    float mod289(float x){return x - floor(x * 0.0034602076) * 289.0;}
+    vec4 mod289(vec4 x){return x - floor(x * 0.0034602076) * 289.0;}
     vec4 perm(vec4 x){return mod289(((x * 34.0) + 1.0) * x);}
     
     float noise(vec3 p){
@@ -130,88 +128,73 @@ class VortexShader extends FlxShader
         vec4 k3 = perm(c);
         vec4 k4 = perm(c + 1.0);
     
-        vec4 o1 = fract(k3 * (1.0 / 41.0));
-        vec4 o2 = fract(k4 * (1.0 / 41.0));
+        vec4 o1 = fract(k3 * 0.0243902439);
+        vec4 o2 = fract(k4 * 0.0243902439);
     
-        vec4 o3 = o2 * d.z + o1 * (1.0 - d.z);
-        vec2 o4 = o3.yw * d.x + o3.xz * (1.0 - d.x);
+        vec4 o3 = mix(o1, o2, d.z);
+        vec2 o4 = mix(o3.xz, o3.yw, d.x);
     
-        return o4.y * d.y + o4.x * (1.0 - d.y);
+        return mix(o4.x, o4.y, d.y);
     }
     
     float fbm(vec3 pos)
     {
         vec3 q = pos;
-        float f  = 0.5*noise( q ); q = q*2.01;
-        f += 0.2500*noise( q ); q = q*2.02;
-        f += 0.1250*noise( q ); q = q*2.03;
-        f += 0.0625*noise( q ); q = q*2.01;
+        float f = 0.5000 * noise(q); q = q * 2.02;
+        f += 0.2500 * noise(q); q = q * 2.03;
+        f += 0.1250 * noise(q);
         return f;
     }
     
-    float galaxyNoise(vec2 uv, float angle, float speed)
+    float galaxyNoise(vec2 uv, float dist, float angle, float speed)
     {
-        float dist = length(uv);    
-        float percent = max(0., (radius - dist) * radiusInv);
+        float percent = (radius - dist) * radiusInv;
         float theta = iTime * speed + percent * percent * angle;
-        vec2 cs = vec2(cos(theta), sin(theta));
-        uv *= mat2(cs.x, -cs.y, cs.y, cs.x);
+        float s = sin(theta);
+        float c = cos(theta);
+        uv = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
         
         float n = abs(fbm(vec3(uv, iTime) * 0.2) - 0.5) * 2.5;
         float nSmall = smoothstep(0.2, 0.0, n);
         
-        float result = 0.;
-        result += nSmall * 0.6;
-        result += n;
-        result += smoothstep(0.75, 1., percent);
-        result *= smoothstep(0.2, 0.7, percent);
-        return pow(result, 2.);
+        float result = (nSmall * 0.6 + n + smoothstep(0.75, 1.0, percent)) * smoothstep(0.2, 0.7, percent);
+        return result * result;
     }
     
     vec3 galaxy(vec2 uv)
     {
-        float f = 0.;
-        f += galaxyNoise(uv * 1.0, 9.0, 0.15) * 0.5;
-        f += galaxyNoise(uv * 1.3, 11.0, -0.1) * 0.6;
-        f += galaxyNoise(uv * 1.6, 8.0, 0.1) * 0.7;
-        f = max(0., f);
+        float dist = length(uv);
+        if (dist >= 16.0) return vec3(0.0);
+
+        float f = galaxyNoise(uv, dist, 9.0, 0.15) * 0.5;
+        if (dist < 12.3077) f += galaxyNoise(uv * 1.3, dist * 1.3, 11.0, -0.1) * 0.6;
+        if (dist < 10.0) f += galaxyNoise(uv * 1.6, dist * 1.6, 8.0, 0.1) * 0.7;
+        f = max(0.0, f);
         
-        vec3 color = mix(spiralColor, vec3(0.0, 0.0, 0.0), length(uv) * radiusInv); 
-        color *= f;
-        
-        return color;
+        vec3 color = mix(spiralColor, vec3(0.0), dist * radiusInv);
+        return color * f;
     }
     
     void main()
     {
-        vec2 uv = openfl_TextureCoordv.xy-0.5;
-    
-        //vec2 uv = (fragCoord.xy / iResolution.xy - vec2(0.5)) * vec2(iResolution.x / iResolution.y, 1.);
-        uv *= 5. + 0. * cos(iTime * 0.3);
-        vec4 color = vec4(galaxy(uv * 3.),1.0);
+        vec2 uv = (openfl_TextureCoordv.xy - 0.5) * 15.0;
+        vec3 col = galaxy(uv);
 
-        vec4 swagColor = vec4(rgb2hsv(vec3(color[0], color[1], color[2])), color[3]);
-        swagColor[0] = swagColor[0] + uTime[0];
-        swagColor[1] = swagColor[1] + uTime[1];
-        swagColor[2] = swagColor[2] * (1.0 + uTime[2]);
-        if(swagColor[1] < 0.0)
-        {
-            swagColor[1] = 0.0;
+        if (dot(col, col) > 0.000001 && (abs(uTime.x) + abs(uTime.y) + abs(uTime.z)) > 0.0001) {
+            vec3 swagColor = rgb2hsv(col);
+            swagColor.x += uTime.x;
+            swagColor.y = clamp(swagColor.y + uTime.y, 0.0, 1.0);
+            swagColor.z *= (1.0 + uTime.z);
+            col = hsv2rgb(swagColor);
         }
-        else if(swagColor[1] > 1.0)
-        {
-            swagColor[1] = 1.0;
-        }
-        gl_FragColor = vec4(hsv2rgb(vec3(swagColor[0], swagColor[1], swagColor[2])), swagColor[3]);
+        gl_FragColor = vec4(col, 1.0);
     }
-
     ')
 	public function new()
 	{
 		super();
 	}
 }
-
 
 class ThreeDEffect extends ShaderEffect {
 	public var shader(default, null):ThreeDShader = new ThreeDShader();
@@ -418,12 +401,16 @@ class GreyscaleEffect extends ShaderEffect
     public var smoothness(get, set):Float;
     public var borderSize(get, set):Float;
     public var bordersEnabled(get, set):Bool;
+    public var enter(get, set):Float;
+    public var iTime(get, set):Float;
 
     var _strength:Float = 0.0;
     var _radius:Float = 0.0;
     var _smoothness:Float = 0.0;
     var _borderSize:Float = 0.0;
     var _bordersEnabled:Bool = false;
+    var _enter:Float = 0.0;
+    var _iTime:Float = 0.0;
 
     function get_strength() return _strength;
     function set_strength(v:Float) { _strength = v; pushStrength(); return v; }
@@ -435,12 +422,18 @@ class GreyscaleEffect extends ShaderEffect
     function set_borderSize(v:Float) { _borderSize = v; pushBorderSize(); return v; }
     function get_bordersEnabled() return _bordersEnabled;
     function set_bordersEnabled(v:Bool) { _bordersEnabled = v; pushBordersEnabled(); return v; }
+    function get_enter() return _enter;
+    function set_enter(v:Float) { _enter = v; pushEnter(); return v; }
+    function get_iTime() return _iTime;
+    function set_iTime(v:Float) { _iTime = v; pushITime(); return v; }
 
     inline function pushStrength() { if (shader.strength.value == null) shader.strength.value = [_strength]; else shader.strength.value[0] = _strength; }
     inline function pushRadius() { if (shader.radius.value == null) shader.radius.value = [_radius]; else shader.radius.value[0] = _radius; }
     inline function pushSmoothness() { if (shader.smoothness.value == null) shader.smoothness.value = [_smoothness]; else shader.smoothness.value[0] = _smoothness; }
     inline function pushBorderSize() { if (shader.borderSize.value == null) shader.borderSize.value = [_borderSize]; else shader.borderSize.value[0] = _borderSize; }
     inline function pushBordersEnabled() { if (shader.bordersEnabled.value == null) shader.bordersEnabled.value = [_bordersEnabled ? 1.0 : 0.0]; else shader.bordersEnabled.value[0] = _bordersEnabled ? 1.0 : 0.0; }
+    inline function pushEnter() { if (shader.enter.value == null) shader.enter.value = [_enter]; else shader.enter.value[0] = _enter; }
+    inline function pushITime() { if (shader.iTime.value == null) shader.iTime.value = [_iTime]; else shader.iTime.value[0] = _iTime; }
 
     public function new():Void
     {
@@ -449,10 +442,14 @@ class GreyscaleEffect extends ShaderEffect
         pushSmoothness();
         pushBorderSize();
         pushBordersEnabled();
+        pushEnter();
+        pushITime();
     }
 
     override public function update(elapsed:Float):Void
     {
+        _iTime += elapsed;
+        pushITime();
     }
 }
 class GreyscaleShader extends FlxShader
@@ -504,15 +501,21 @@ vec4 col = texture(iChannel0, uv);
             vec3 colGray = vec3(gray);
             vec3 finalColor = mix(col.rgb, colGray, strength);
 
-            float flip = enter * (sin(iTime * 8.0) * 0.5 + 0.5);
-            vec3 whiteC = mix(vec3(1.0), vec3(0.0), flip);
+            float flip = enter * (sin(iTime * 10.0) * 0.5 + 0.5);
+            float activeGlow = (1.0 - clamp(strength, 0.0, 1.0)) * bordersEnabled;
+            float sweep = 0.5 + 0.5 * sin((uv.x * 4.0 + uv.y * 3.0) - iTime * 2.5);
+            vec3 shimmer = mix(vec3(0.65, 0.95, 1.0), vec3(1.0), sweep);
+            vec3 whiteC = mix(vec3(1.0), shimmer, activeGlow * 0.7);
+            whiteC = mix(whiteC, vec3(0.0), flip);
             vec3 blackC = mix(vec3(0.0), vec3(1.0), flip);
 
+            finalColor += vec3(0.22) * flip;
             finalColor = mix(finalColor, whiteC, whiteBorder);
             finalColor = mix(finalColor, blackC, blackBorder1);
             finalColor = mix(finalColor, blackC, blackBorder2);
 
-            fragColor = vec4(finalColor * mask, col.a * mask);
+            float outAlpha = col.a * mask;
+            fragColor = vec4(finalColor * outAlpha, outAlpha);
         }
 
         void main(){
@@ -558,7 +561,7 @@ class ChesslolShader extends FlxShader {
         float aspect_ratio = iResolution.y/iResolution.x;
         vec2 uv = fragCoord.xy / iResolution.x;
         uv -= vec2(0.45, 0.4 * aspect_ratio);
-        float rot = radians(-30. -iTime); // radians(45.0*sin(iTime));
+        float rot = radians(-30. -iTime);
         mat2 rotation_matrix = mat2(cos(rot), -sin(rot), sin(rot), cos(rot));
         uv = rotation_matrix * uv;
         vec2 scaled_uv = 12.0 * uv; 
@@ -605,6 +608,7 @@ class CutBitmapEffect extends ShaderEffect {
     public var time(default,set):Float = 0.0;
     public var hue(default,set):Float = 0.0;
     public var brightness(default,set):Float = 1.0;
+    public var contrast(default,set):Float = 1.0;
 
     public var strength(default,set):Float = 0.0;
     public var strengthChrom(default,set):Float = 0.0;
@@ -625,6 +629,12 @@ class CutBitmapEffect extends ShaderEffect {
         brightness = value;
         shader.brightness.value[0] = brightness;
         return brightness;
+    }
+
+    private function set_contrast(value:Float):Float {
+        contrast = value;
+        shader.contrast.value[0] = contrast;
+        return contrast;
     }
 
     private function set_side(value:Float):Float {
@@ -676,6 +686,7 @@ class CutBitmapEffect extends ShaderEffect {
         shader.iTime.value = [0];
         shader.hue.value = [0];
         shader.brightness.value = [1];
+        shader.contrast.value = [1];
         shader.strength.value = [0];
         shader.strengthChrom.value = [0];
     }
@@ -699,6 +710,7 @@ uniform float borderWidth;
 
 uniform float iTime;
 uniform float brightness;
+uniform float contrast;
 uniform float hue;
 
 uniform float strength;
@@ -765,7 +777,9 @@ vec4 specialShader(vec2 fragCoord)
         tf - floor(tf)
     );
     vec3 col = hueToRGB(hue) * (c * brightness);
-    return vec4(vec3(1.0) * col, 1.0);
+    col *= contrast;
+    col += vec3(brightness * 0.1);
+    return vec4(col, 1.0);
 }
 
 vec2 barDistFlat(vec2 uv, vec2 pos, float angleRad, float barLen)
@@ -1337,7 +1351,7 @@ class BloomShader extends FlxShader
         color.rgb *= contrast;
         color.rgb += vec3(brightness,brightness,brightness);
 
-        if (effect <= 0)
+        if (effect <= 0.0 || strength <= 0.0)
         {
             gl_FragColor = color;
             return;
@@ -1395,6 +1409,285 @@ class ChromAbShader extends FlxShader
 
 			gl_FragColor = col;
 		}')
+	public function new()
+	{
+		super();
+	}
+}
+
+class SnowCutEffect extends ShaderEffect {
+	public var shader(default, null):SnowCutShader = new SnowCutShader();
+
+	public var side(get, set):Float;
+	public var topX(get, set):Float;
+	public var bottomX(get, set):Float;
+	public var borderWidth(get, set):Float;
+	public var strength(get, set):Float;
+	public var hue1(get, set):Float;
+	public var hue2(get, set):Float;
+	public var specialRotation(get, set):Float;
+
+	var _side:Float = 0.0;
+	var _topX:Float = 0.0;
+	var _bottomX:Float = 0.0;
+	var _borderWidth:Float = 0.0;
+	var _strength:Float = 1.0;
+	var _hue1:Float = 0.0;
+	var _hue2:Float = 0.0;
+	var _specialRotation:Float = 0.0;
+
+	public var time(default, set):Float = 0.0;
+	public var iTime(get, set):Float;
+
+	function get_iTime() return time;
+	function set_iTime(v:Float) return set_time(v);
+
+	function set_time(v:Float):Float {
+		time = v;
+		if (shader != null && shader.iTime != null && shader.iTime.value != null)
+			shader.iTime.value[0] = time;
+		return time;
+	}
+
+	function get_side() return _side;
+	function set_side(v:Float) { _side = v; shader.side.value[0] = v; return v; }
+
+	function get_topX() return _topX;
+	function set_topX(v:Float) { _topX = v; shader.topX.value[0] = v; return v; }
+
+	function get_bottomX() return _bottomX;
+	function set_bottomX(v:Float) { _bottomX = v; shader.bottomX.value[0] = v; return v; }
+
+	function get_borderWidth() return _borderWidth;
+	function set_borderWidth(v:Float) { _borderWidth = v; shader.borderWidth.value[0] = v; return v; }
+
+	function get_strength() return _strength;
+	function set_strength(v:Float) { _strength = v; shader.strength.value[0] = v; return v; }
+
+	function get_hue1() return _hue1;
+	function set_hue1(v:Float) { _hue1 = v; shader.hue1.value[0] = v; return v; }
+
+	function get_hue2() return _hue2;
+	function set_hue2(v:Float) { _hue2 = v; shader.hue2.value[0] = v; return v; }
+
+	function get_specialRotation() return _specialRotation;
+	function set_specialRotation(v:Float) { _specialRotation = v; shader.specialRotation.value[0] = v; return v; }
+
+	override public function update(elapsed:Float):Void {
+		iTime += elapsed;
+	}
+
+	public function new() {
+		shader.side.value = [0.0];
+		shader.topX.value = [0.0];
+		shader.bottomX.value = [0.0];
+		shader.borderWidth.value = [0.0];
+		shader.strength.value = [1.0];
+		shader.hue1.value = [0.0];
+		shader.hue2.value = [0.0];
+		shader.specialRotation.value = [0.0];
+		shader.iTime.value = [0.0];
+	}
+}
+
+class SnowCutShader extends FlxShader
+{
+	@:glFragmentSource('
+		#pragma header
+
+#define iResolution vec3(openfl_TextureSize, 0.)
+#define iChannel0 bitmap
+#define texture flixel_texture2D
+
+uniform float side;
+uniform float topX;
+uniform float bottomX;
+uniform float borderWidth;
+
+uniform float iTime;
+uniform float strength;
+
+uniform float hue1;
+uniform float hue2;
+uniform float specialRotation;
+
+float snow(vec2 uv,float scale)
+{
+    
+	float _t = (iTime)*2.3;
+	uv*=scale;    
+	uv.x+=_t; 
+	vec2 s=floor(uv);
+    vec2 f=fract(uv);
+	vec2 p=.5+.35*sin(11.*fract(sin((s+scale)*mat2(7,3,6,5))*5.))-f;
+    float d=length(p);
+	float k=smoothstep(0.,d,sin(f.x+f.y)*0.003);
+	return k;
+}
+
+vec3 _globalmix(vec2 uv)
+{
+	float dd = 0.5-length(uv);
+	uv.x += sin(iTime*0.08);
+	uv.y += sin(uv.x*1.4)*0.2;
+	uv.x *= 0.1;
+	float c=snow(uv,30.)*.3;
+	c+=snow(uv,20.)*.5;
+	c+=snow(uv,15.)*.8;
+	c+=snow(uv,10.);
+	c+=snow(uv,8.);
+	c+=snow(uv,6.);
+	c+=snow(uv,5.);
+	c*=0.2/dd;
+	vec3 finalColor=(vec3(0.7,0.35,0.9))*c*30.0;
+    finalColor += vec3(1.1,0.55,0.9)*0.02/dd;
+    return finalColor;
+}
+
+vec3 hueRotate(vec3 color,float h)
+{
+    float angle = h * 6.2831853;
+
+    vec3 k = vec3(0.57735);
+    float c = cos(angle);
+    float s = sin(angle);
+
+    return color * c
+        + cross(k,color) * s
+        + k * dot(k,color) * (1.0-c);
+}
+
+vec4 specialShader(vec2 fragCoord)
+{
+    vec2 uvSnow = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;
+
+    float specialZoomX = 1.6;
+    float specialZoomY = 1.5;
+
+    float specialPosX = -0.2;
+    float specialPosY = 0.0;
+
+    uvSnow.x /= max(0.0001, specialZoomX);
+    uvSnow.y /= max(0.0001, specialZoomY);
+
+    uvSnow.x -= specialPosX;
+    uvSnow.y -= specialPosY;
+
+    float angle = radians(specialRotation);
+
+    float cs = cos(angle);
+    float sn = sin(angle);
+
+    uvSnow = vec2(
+        uvSnow.x * cs - uvSnow.y * sn,
+        uvSnow.x * sn + uvSnow.y * cs
+    );
+
+    float colorValue = clamp(uvSnow.y + 0.5, 0.0, 1.0);
+
+    vec3 color1 = hueRotate(vec3(1.0,0.0,0.0), hue1);
+    vec3 color2 = hueRotate(vec3(1.0,0.0,0.0), hue2);
+
+    vec3 gradientColor = mix(color1, color2, colorValue);
+
+    vec3 effectColor = _globalmix(uvSnow);
+
+    effectColor *= gradientColor;
+
+    return vec4(effectColor,1.0);
+}
+
+vec2 barDistFlat(vec2 uv, vec2 pos, float angleRad, float barLen)
+{
+    vec2 dir = vec2(cos(angleRad), sin(angleRad));
+    vec2 pa = uv - pos;
+    float t = clamp(dot(pa, dir) / barLen, 0.0, 1.0);
+    float d = length(pa - dir * (t * barLen)) * iResolution.x;
+    return vec2(d, t);
+}
+
+void main() {
+    vec2 uv = openfl_TextureCoordv.xy;
+    vec4 col = texture(iChannel0, uv);
+
+    vec2 p1 = vec2(topX + 0.65, 0.0);
+    vec2 p2 = vec2(bottomX + 0.55, 1.0);
+    float d = (uv.x - p1.x) * (p2.y - p1.y) - (uv.y - p1.y) * (p2.x - p1.x);
+    bool cutSide = side > 0.5 ? (d > 0.0) : (d < 0.0);
+
+    
+    if (uv.y > 0.0 && uv.y < 0.3 && uv.x > 0.62825 && uv.x < 1.0) col = vec4(0.0,0.0,0.0,1.0);
+
+    if (cutSide)
+        col = specialShader(openfl_TextureCoordv * iResolution.xy);
+
+    vec2 pa = uv - p1;
+    vec2 ba = p2 - p1;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    float dist = length(pa - ba * h) * iResolution.x;
+
+    float bwOuter = borderWidth + 15.0;
+    float bwMiddle = borderWidth + 15.0 * 0.66;
+    float bwInner = borderWidth + 15.0 * 0.33;
+
+    if (!cutSide) {
+        if (dist < bwInner) col = vec4(0.0,0.0,0.0,1.0);
+        else if (dist < bwMiddle) col = vec4(1.0,1.0,1.0,1.0);
+        else if (dist < bwOuter) col = vec4(0.0,0.0,0.0,1.0);
+    }
+
+    if (uv.y < 0.0) col = vec4(0.0,0.0,0.0,1.0);
+    else if (uv.y > 0.0 && uv.y < 0.143 && uv.x > 0.128 && uv.x < 0.481) col = vec4(0.0,0.0,0.0,1.0);
+    else if (uv.x > 0.08 && uv.x < 0.128){
+        float yMax = 0.07 + (uv.x - 0.104) * tan(radians(70.0));
+        if (uv.y > 0.0 && uv.y < yMax) col = vec4(0.0,0.0,0.0,1.0);
+    }
+    else if (uv.x > 0.481 && uv.x < 0.527){
+        float yMax = 0.092 - (uv.x - 0.497) * tan(radians(70.0));
+        if (uv.y > 0.0 && uv.y < yMax) col = vec4(0.0,0.0,0.0,1.0);
+    }
+    else if (uv.y > 0.853 && uv.y < 1.0 && uv.x > 0.137 && uv.x < 0.453) col = vec4(0.0,0.0,0.0,1.0);
+    if (uv.x > 0.05 && uv.x < 0.137){
+        float yMin = 1.0 + (uv.x - 0.09) * tan(radians(-70.0));
+        if (uv.y > yMin && uv.y < 1.0)
+        col = vec4(0.0,0.0,0.0,1.0);
+    }
+
+    if (uv.x > 0.453 && uv.x < 0.557){
+        float yMin = 1.0 + (uv.x - 0.50) * tan(radians(-110.0));
+        if (uv.y > yMin && uv.y < 1.0)
+        col = vec4(0.0,0.0,0.0,1.0);
+    }
+
+    vec2 d1 = barDistFlat(uv, vec2(0.08, 0.0), radians(70.0), 0.15);
+    vec2 d2 = barDistFlat(uv, vec2(0.477, 0.136), radians(-70.0), 0.15);
+    vec2 d3 = barDistFlat(uv, vec2(0.545, 1.0), radians(-84.2), 1.1);
+    vec2 d4 = barDistFlat(uv, vec2(0.09, 1.0), radians(-70.0), 0.15);
+    vec2 d5 = barDistFlat(uv, vec2(0.128, 0.132), radians(0.0), 0.35);
+    vec2 d7 = barDistFlat(uv, vec2(0.62825, 0.3), radians(0.0), 0.4);
+    vec2 d8 = barDistFlat(uv, vec2(0.5, 1.0), radians(-110.0), 0.15);
+    vec2 d9 = barDistFlat(uv, vec2(0.14, 0.862), radians(0.0), 0.31);
+
+    float factor1 = 0.5;
+    float factor2 = 0.5;
+    float factor3 = 0.5;
+    float factor4 = 0.5;
+    float factor5 = 0.9;
+    float factor7 = 1.0;
+    float factor8 = 0.5;
+    float factor9 = 0.9;
+
+    if (d2.x < bwOuter * factor2 && d2.y > 0.0 && d2.y < 1.0) col = (d2.x < bwInner * factor2) ? vec4(1.0) : vec4(0.0,0.0,0.0,1.0);
+    if (d4.x < bwOuter * factor4 && d4.y > 0.0 && d4.y < 1.0) col = (d4.x < bwInner * factor4) ? vec4(1.0) : vec4(0.0,0.0,0.0,1.0);
+    if (d1.x < bwOuter * factor1 && d1.y > 0.0 && d1.y < 1.0) col = (d1.x < bwInner * factor1) ? vec4(1.0) : vec4(0.0,0.0,0.0,1.0);
+    if (d3.x < bwOuter * factor3 && d3.y > 0.0 && d3.y < 1.0) col = (d3.x < bwInner * factor3) ? vec4(1.0) : vec4(0.0,0.0,0.0,1.0);
+    if (d5.x < bwOuter * factor5 && d5.y > 0.0 && d5.y < 1.0) col = (d5.x < bwInner * factor5) ? vec4(1.0) : vec4(0.0,0.0,0.0,1.0);
+    if (d7.x < bwOuter * factor7 && d7.y > 0.0 && d7.y < 1.0) col = (d7.x < bwInner * factor7) ? vec4(1.0) : vec4(0.0,0.0,0.0,1.0);
+    if (d8.x < bwOuter * factor8 && d8.y > 0.0 && d8.y < 1.0) col = (d8.x < bwInner * factor8) ? vec4(1.0) : vec4(0.0,0.0,0.0,1.0);
+    if (d9.x < bwOuter * factor9 && d9.y > 0.0 && d9.y < 1.0) col = (d9.x < bwInner * factor9) ? vec4(1.0) : vec4(0.0,0.0,0.0,1.0);
+
+    gl_FragColor = col;
+}')
 	public function new()
 	{
 		super();

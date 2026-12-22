@@ -220,7 +220,7 @@ class CameraSystem
 			var anim = camChar.curAnimName().toLowerCase();
 			
 			var offsetSing:Float = (mode == "CNE") ? 30 : 50;
-			var tilt:Float = (mode == "CNE") ? 1.5 : 0;
+			var tilt:Float = (mode == "CNE") ? 2 : 0;
 
 			switch (anim)
 			{

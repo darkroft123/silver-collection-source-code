@@ -40,21 +40,10 @@ import ui.HealthIcon;
 import utilities.DiscordClient;
 #end
 
-using StringTools;
 
-/**
- * Editor de personajes.
- *
- * Cambios grandes respecto a la version vieja:
- * - Guias visuales (caja de carga / caja del sprite / ancla del stage / camara).
- * - Ghost estilo Codename Engine (sigue al personaje, modo "offsets del archivo", snapshot).
- * - Offsets con mouse, repeticion de tecla, undo/redo, copiar/pegar y edicion masiva.
- * - Los inputs de texto ya no rompen los controles (antes escribir "s" cambiaba de animacion).
- */
 @:publicFields
 class CharacterCreator extends MusicBeatState {
 	/* ------------------------------------------------------------------ */
-	/* PERSONAJES                                                          */
 	/* ------------------------------------------------------------------ */
 	var char:Character;
 	var ghost:Character;
@@ -66,7 +55,6 @@ class CharacterCreator extends MusicBeatState {
 	var ghostAnimList:Array<String> = [];
 	var curAnim:Int = 0;
 
-	/** 0 = player 1 (bf), 1 = player 2 (dad), 2 = gf. Solo afecta la posicion. */
 	var charSlot:Int = 1;
 
 	/* ------------------------------------------------------------------ */
@@ -82,7 +70,6 @@ class CharacterCreator extends MusicBeatState {
 	var uiVisible:Bool = true;
 
 	/* ------------------------------------------------------------------ */
-	/* CAMARAS                                                             */
 	/* ------------------------------------------------------------------ */
 	var camFollow:FlxObject;
 	var gridCam:FlxCamera;
@@ -232,7 +219,6 @@ class CharacterCreator extends MusicBeatState {
 	var lastMouseWorld:FlxPoint = FlxPoint.get();
 	var dragAccum:FlxPoint = FlxPoint.get();
 
-	/* puntos reusables (antes se sacaba un FlxPoint del pool cada frame y nunca se devolvia) */
 	var _midpoint:FlxPoint = FlxPoint.get();
 	var _camTarget:FlxPoint = FlxPoint.get();
 
@@ -285,15 +271,11 @@ class CharacterCreator extends MusicBeatState {
 
 		loadCharacterList();
 
-		// grupo que contiene todo lo que se dibuja en el mundo, para poder reordenar
-		// capas de verdad (antes remove/add no reordenaba nada porque flixel reusa
-		// el slot vacio que deja el remove)
 		world = new FlxGroup();
 		add(world);
 
 		char = makeCharacter(daAnim);
 
-		// personaje vacio: no carga nada hasta que se prenda el ghost
 		ghost = makeCharacter("");
 		ghost.visible = false;
 		setupGhostLook();
@@ -453,10 +435,6 @@ class CharacterCreator extends MusicBeatState {
 		}
 	}
 
-	/**
-	 * Reconstruye el orden de dibujado. `clear()` no destruye nada, solo vacia la
-	 * lista, asi que se puede llamar las veces que haga falta.
-	 */
 	function rebuildWorld() {
 		world.clear();
 
@@ -501,7 +479,6 @@ class CharacterCreator extends MusicBeatState {
 	}
 
 	/* ================================================================== */
-	/* POSICION                                                            */
 	/* ================================================================== */
 	function applyCharacterPosition() {
 		positionCharacter(char);
@@ -511,11 +488,6 @@ class CharacterCreator extends MusicBeatState {
 		positionCharacter(ghost);
 	}
 
-	/**
-	 * Se usa stage.setPosition en vez de getCharacterPos porque es el que sabe
-	 * acomodar a cada integrante de un grupo; getCharacterPos solo movia el sprite
-	 * del grupo y dejaba a los personajes en 0,0.
-	 */
 	function positionCharacter(character:Character) {
 		if (character == null || stage == null)
 			return;
@@ -529,10 +501,6 @@ class CharacterCreator extends MusicBeatState {
 		stage.setPosition(character, getStagePoint(), scroll, 0, stage.useAbsolutePositions);
 	}
 
-	/**
-	 * El personaje que se ve. En un grupo, el sprite de `char` es un logo invisible,
-	 * asi que todo lo visual (camara, guias, foco) tiene que usar el principal.
-	 */
 	function visibleCharacter():Character {
 		if (char == null)
 			return null;
@@ -556,11 +524,6 @@ class CharacterCreator extends MusicBeatState {
 		}
 	}
 
-	/**
-	 * La misma cuenta que hace PlayState para seguir al personaje, incluyendo los
-	 * offsets de camara del stage (que el editor viejo se salteaba, por eso la cruz
-	 * no coincidia con el juego).
-	 */
 	function getCameraTarget():FlxPoint {
 		var target:Character = visibleCharacter();
 
@@ -605,16 +568,11 @@ class CharacterCreator extends MusicBeatState {
 	/* UI                                                                  */
 	/* ================================================================== */
 	function createEditorUI() {
-		// primero las tabs y despues el menu, asi los paneles de los dropdowns se
-		// dibujan por encima de todo lo demas
 		createTabs();
 		createEditorMenu();
 	}
 
 	function createEditorMenu() {
-		// se ubica arriba a la izquierda del area de juego: los dropdowns se abren
-		// hacia abajo sobre el stage, asi una lista larga (mods, stages) no queda
-		// tapada por las tabs de la derecha
 		editor = new FlxUITabMenu(null, [{name: "Editor", label: "Editor"}, {name: "Ghost", label: "Ghost"}], true);
 		editor.resize(EDITOR_WIDTH, EDITOR_HEIGHT);
 		editor.x = EDITOR_X;
@@ -697,7 +655,6 @@ class CharacterCreator extends MusicBeatState {
 		tabEditor.add(makeText(150, 120, 0, "Position"));
 		tabEditor.add(makeText(150, 160, 0, "Group Member"));
 
-		// se agregan al final para que los paneles queden por encima de los labels
 		tabEditor.add(groupDropDown);
 		tabEditor.add(slotDropDown);
 		tabEditor.add(stageDropdown);
@@ -779,7 +736,6 @@ class CharacterCreator extends MusicBeatState {
 		tabGhost.add(ghostBlendCheck);
 
 		var ghostCopyButton:FlxUIButton = new FlxUIButton(190, 150, "Copy Character (H)", () -> {
-			// snapshotGhostFromCharacter ya prende el ghost solo
 			snapshotGhostFromCharacter();
 		});
 		ghostCopyButton.resize(155, ghostCopyButton.height);
@@ -803,10 +759,6 @@ class CharacterCreator extends MusicBeatState {
 		blockPressWhileScrolling.push(ghostAnimDropDown);
 	}
 
-	/**
-	 * El ghost arranca apagado: se crea un personaje vacio para que el slider de alpha
-	 * tenga a quien apuntar, y recien cuando lo prendes se carga de verdad.
-	 */
 	function setGhostEnabled(value:Bool) {
 		ghostEnabled = value;
 
@@ -907,8 +859,6 @@ class CharacterCreator extends MusicBeatState {
 		checkFlipX.checked = char.config.defaultFlipX;
 		checkFlipX.callback = () -> {
 			char.config.defaultFlipX = checkFlipX.checked;
-			// en el editor el personaje se crea siempre como enemigo, asi que
-			// flipX == defaultFlipX, y se invierte cuando esta del lado del player
 			char.flipX = char.isPlayer ? !checkFlipX.checked : checkFlipX.checked;
 			applyCharacterPosition();
 			markUnsaved();
@@ -1417,7 +1367,6 @@ class CharacterCreator extends MusicBeatState {
 	/* LEYENDA                                                             */
 	/* ================================================================== */
 
-	/** para no tener que adivinar que significa cada recuadro de colores */
 	function createLegend() {
 		legend = new FlxTypedGroup<FlxSprite>();
 
@@ -1500,14 +1449,12 @@ class CharacterCreator extends MusicBeatState {
 	/* ================================================================== */
 	/* HELPERS DE UI                                                       */
 	/* ================================================================== */
-	/** texto estilo funkin: blanco con borde negro */
 	function makeText(x:Float, y:Float, width:Float, text:String, size:Int = 11):FlxText {
 		var label:FlxText = new FlxText(x, y, width, text, size);
 		label.setFormat(Paths.font("vcr.ttf"), size, FlxColor.WHITE, LEFT);
 		return label;
 	}
 
-	/** titulo de seccion: amarillo con una linea abajo */
 	function makeHeader(tab:FlxUI, x:Float, y:Float, text:String) {
 		var header:FlxText = makeText(x, y, 0, text.toUpperCase(), 12);
 		header.color = 0xFFFFE23B;
@@ -1523,7 +1470,6 @@ class CharacterCreator extends MusicBeatState {
 		tab.add(line);
 	}
 
-	/** los checkbox de flixel-ui vienen con el texto negro y sin borde */
 	function styleCheckbox(check:FlxUICheckBox):FlxUICheckBox {
 		check.button.label.color = FlxColor.WHITE;
 		check.button.label.borderStyle = FlxTextBorderStyle.NONE;
@@ -1565,7 +1511,6 @@ class CharacterCreator extends MusicBeatState {
 		stage.visible = stage.foregroundSprites.visible = stage.infrontOfGFSprites.visible = value;
 	}
 
-	/** llena el dropdown con los personajes que trae el grupo, si es un grupo */
 	function refreshGroupMembers() {
 		if (groupDropDown == null)
 			return;
@@ -1647,13 +1592,11 @@ class CharacterCreator extends MusicBeatState {
 	}
 
 	/* ================================================================== */
-	/* CARGAR PERSONAJES                                                   */
 	/* ================================================================== */
 	function destroyCharacter(character:Character) {
 		if (character == null)
 			return;
 
-		// el editor viejo se olvidaba del trail: quedaba en pantalla apuntando a un
 		// sprite ya destruido
 		if (character.coolTrail != null) {
 			world.remove(character.coolTrail, true);
@@ -1716,10 +1659,6 @@ class CharacterCreator extends MusicBeatState {
 			syncGhostToCharacter();
 	}
 
-	/**
-	 * Deja al ghost identico al personaje actual (mismo sheet, escala y flip).
-	 * Es el "snapshot" que se usa para comparar lo que vas cambiando.
-	 */
 	function snapshotGhostFromCharacter() {
 		destroyCharacter(ghost);
 
@@ -1748,11 +1687,6 @@ class CharacterCreator extends MusicBeatState {
 		syncGhostToCharacter();
 	}
 
-	/**
-	 * Con "offsets del archivo" activado, el ghost usa los offsets guardados en disco
-	 * y el personaje los que estas editando: la diferencia se ve al instante.
-	 * Si esta desactivado, el ghost copia los offsets actuales.
-	 */
 	function reloadGhostOffsets() {
 		if (ghost == null || ghost.curCharacter == "")
 			return;
@@ -1798,7 +1732,6 @@ class CharacterCreator extends MusicBeatState {
 	}
 
 	/* ================================================================== */
-	/* ANIMACIONES                                                         */
 	/* ================================================================== */
 	function getIdleName():String {
 		return char.dancesLeftAndRight ? "danceRight" : "idle";
@@ -1825,11 +1758,6 @@ class CharacterCreator extends MusicBeatState {
 		updateAnimText();
 	}
 
-	/**
-	 * Rehace la lista de animaciones respetando el orden del config. Los Map de haxe
-	 * no tienen orden garantizado, por eso antes la lista salia distinta cada vez que
-	 * abrias el editor.
-	 */
 	function refreshAnimList(keepCurrent:Bool = true) {
 		var previous:String = keepCurrent ? getCurrentAnimName() : null;
 
@@ -1847,7 +1775,6 @@ class CharacterCreator extends MusicBeatState {
 				animList.push(anim);
 		}
 
-		// todas las animaciones tienen que tener offset o el editor crashea al moverlo
 		for (anim in animList) {
 			if (!char.animOffsets.exists(anim))
 				char.animOffsets.set(anim, [0, 0]);
@@ -1874,7 +1801,6 @@ class CharacterCreator extends MusicBeatState {
 		updateAnimText();
 	}
 
-	/** se mantienen los nombres viejos por si algun script los llama */
 	function genBoyOffsets(pushList:Bool = true):Void {
 		if (pushList)
 			refreshAnimList();
@@ -2009,11 +1935,6 @@ class CharacterCreator extends MusicBeatState {
 		return (char.offsetsFlipWhenPlayer && char.isPlayer) || (char.offsetsFlipWhenEnemy && !char.isPlayer);
 	}
 
-	/**
-	 * Cuando cambia si los offsets van volteados o no, en vez de recargar el archivo
-	 * (que se comia todo lo que estabas editando) se invierte la X de lo que ya hay
-	 * en memoria.
-	 */
 	function handleFlipChange(wasFlipped:Bool) {
 		if (offsetsAreFlipped() != wasFlipped) {
 			for (anim => offsets in char.animOffsets)
@@ -2117,11 +2038,6 @@ class CharacterCreator extends MusicBeatState {
 		showWarning("Offset applied to every animation.");
 	}
 
-	/**
-	 * Alinea el canvas del frame actual con el del idle usando los datos de recorte
-	 * del sparrow. Sirve cuando el sheet fue exportado con "trim" y cada animacion
-	 * quedo corrida. Es beta a proposito: siempre podes deshacer con CTRL+Z.
-	 */
 	function autoAlignToIdle() {
 		if (char.atlasMode) {
 			showWarning("Auto align does not work with texture atlases.");
@@ -2235,7 +2151,6 @@ class CharacterCreator extends MusicBeatState {
 		char.isPlayer = value;
 		char.flipX = !char.flipX;
 
-		// en el juego la camara tambien se espeja cuando el personaje esta flipeado
 		char.cameraOffset[0] = -char.cameraOffset[0];
 
 		if (offsetsAreFlipped() != wasFlipped) {
@@ -2326,7 +2241,6 @@ class CharacterCreator extends MusicBeatState {
 		var ctrl:Bool = FlxG.keys.pressed.CONTROL;
 		var alt:Bool = FlxG.keys.pressed.ALT;
 
-		/* --- guardar / undo / copiar --- */
 		if (ctrl) {
 			if (FlxG.keys.justPressed.S) {
 				if (shift)
@@ -2449,7 +2363,6 @@ class CharacterCreator extends MusicBeatState {
 			showWarning("Ghost copied from the current character.", 1.5);
 		}
 
-		/* --- animaciones --- */
 		if (!ctrl) {
 			if (FlxG.keys.justPressed.W) {
 				curAnim--;
@@ -2482,7 +2395,6 @@ class CharacterCreator extends MusicBeatState {
 						char.animation.pause();
 				}
 
-				// se avanza con vuelta para no pedirle un frame negativo o de mas a flixel
 				if (FlxG.keys.justPressed.COMMA)
 					stepFrame(-1);
 
@@ -2532,7 +2444,6 @@ class CharacterCreator extends MusicBeatState {
 		anim.curFrame = ((anim.curFrame + direction) % total + total) % total;
 	}
 
-	/** repeticion de tecla: el primer toque va al instante, despues cada 0.06s */
 	function checkArrow(index:Int, pressed:Bool, justPressed:Bool, elapsed:Float):Bool {
 		if (!pressed) {
 			arrowTimers[index] = 0;
@@ -2572,7 +2483,6 @@ class CharacterCreator extends MusicBeatState {
 
 		var overUI:Bool = mouseOverUI();
 
-		/* arrastrar el offset con el click izquierdo encima del personaje */
 		if (FlxG.mouse.justPressed && !overUI && mouseOverCharacter()) {
 			draggingOffset = true;
 			dragAccum.set(0, 0);
@@ -2586,7 +2496,6 @@ class CharacterCreator extends MusicBeatState {
 			dragAccum.x += mouseWorldX - lastMouseWorld.x;
 			dragAccum.y += mouseWorldY - lastMouseWorld.y;
 
-			// se mueve de a pixeles enteros para no ensuciar el archivo de offsets
 			var stepX:Float = Math.round(dragAccum.x);
 			var stepY:Float = Math.round(dragAccum.y);
 
@@ -2602,7 +2511,6 @@ class CharacterCreator extends MusicBeatState {
 		}
 
 		#if FLX_MOUSE_ADVANCED
-		/* click derecho: mover la camara */
 		if (FlxG.mouse.justPressedRight && !overUI)
 			draggingCamera = true;
 
@@ -2630,8 +2538,6 @@ class CharacterCreator extends MusicBeatState {
 		if (!uiVisible)
 			return false;
 
-		// se usan los tamaños con los que se crearon los paneles: pedirle width/height
-		// a un FlxSpriteGroup recorre todos sus miembros y esto corre cada frame
 		return pointInBox(FlxG.mouse.screenX, FlxG.mouse.screenY, tabs.x, tabs.y - 20, TABS_WIDTH, TABS_HEIGHT + 20)
 			|| pointInBox(FlxG.mouse.screenX, FlxG.mouse.screenY, editor.x, editor.y - 20, EDITOR_WIDTH, EDITOR_HEIGHT + 20);
 	}
@@ -2649,7 +2555,6 @@ class CharacterCreator extends MusicBeatState {
 		legend.visible = value && showLegend;
 	}
 
-	/* ------------------------- guias / hud ---------------------------- */
 	function updateGuides() {
 		if (guides == null || char == null)
 			return;
@@ -2670,7 +2575,6 @@ class CharacterCreator extends MusicBeatState {
 				warningText.text = "";
 		}
 
-		// el texto de la animacion muestra el frame actual, asi que se refresca siempre
 		updateAnimText();
 
 		legend.visible = showLegend && uiVisible;
@@ -2678,7 +2582,6 @@ class CharacterCreator extends MusicBeatState {
 		moveText.text = getHelpText();
 
 		if (showFullHelp) {
-			// la ayuda larga va al centro, que es la unica zona libre entre los
 			// dos paneles
 			moveText.alignment = LEFT;
 			moveText.setPosition(EDITOR_X + EDITOR_WIDTH + 60, 60);
@@ -2763,8 +2666,6 @@ class CharacterCreator extends MusicBeatState {
 			header += "\n> this character has no animations";
 		}
 
-		/* Lista con ventana: si el personaje tiene 30 animaciones el texto viejo se
-		   iba de la pantalla. Ahora se muestran solo las de alrededor. */
 		var maxShown:Int = 10;
 		var start:Int = 0;
 
@@ -2904,11 +2805,6 @@ class CharacterCreator extends MusicBeatState {
 		return FlxMath.roundDecimal(number, 4);
 	}
 
-	/**
-	 * Limpia el json antes de escribirlo: los NaN o infinitos no son json valido y
-	 * dejan el archivo roto, los decimales larguisimos ensucian todo, y los campos
-	 * en null no hacen falta (al leerlos vuelven a ser null igual).
-	 */
 	function cleanForJson(value:Dynamic):Dynamic {
 		if (value == null)
 			return null;
@@ -2974,16 +2870,6 @@ class CharacterCreator extends MusicBeatState {
 			Reflect.setField(target, field, value);
 	}
 
-	/**
-	 * Arma el config para guardar.
-	 *
-	 * Arranca de una copia del config original en vez de armar uno desde cero, asi
-	 * NO se pierden los campos que el editor no conoce. Por ejemplo un config de
-	 * personaje multiple trae "healthIconAgain" y el "layer" de cada personaje, que
-	 * no estan en el typedef: si armaba el objeto de cero, esos campos desaparecian
-	 * del archivo guardado y encima se le agregaban un monton de campos de personaje
-	 * normal que no van (imagePath, animations, graphicSize...).
-	 */
 	function buildConfig():CharacterConfig {
 		var config:CharacterConfig = char.config;
 		var saved:Dynamic = {};
@@ -2991,13 +2877,11 @@ class CharacterCreator extends MusicBeatState {
 		for (field in Reflect.fields(config))
 			Reflect.setField(saved, field, Reflect.field(config, field));
 
-		// la camara se guarda sin el volteo, tal cual estaba en el archivo original
 		var cameraOffset:Array<Float> = [char.cameraOffset[0], char.cameraOffset[1]];
 
 		if (char.flipX)
 			cameraOffset[0] = -cameraOffset[0];
 
-		// esto vale para cualquier personaje, grupo o no
 		setIfNotNull(saved, "barColor", config.barColor);
 		setIfNotNull(saved, "healthIcon", char.icon);
 		setIfNotNull(saved, "cameraOffset", cameraOffset);
@@ -3010,8 +2894,6 @@ class CharacterCreator extends MusicBeatState {
 		setIfNotNull(saved, "followMainCharacter", config.followMainCharacter);
 
 		if (char.isCharacterGroup) {
-			// un grupo no tiene sprite propio: todo lo que sigue se edita en el config
-			// de cada personaje del grupo, asi que ni se toca
 			return cast saved;
 		}
 
@@ -3039,8 +2921,6 @@ class CharacterCreator extends MusicBeatState {
 	}
 
 	function saveConfig() {
-		// el tercer parametro es el indentado: antes se pasaba "\t" en el lugar del
-		// replacer y quedaba a merced de como haxe resolvia el argumento opcional
 		var data:String = Json.stringify(cleanForJson(buildConfig()), null, "\t");
 
 		if (data == null || data.length == 0) {

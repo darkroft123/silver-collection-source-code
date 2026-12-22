@@ -2,6 +2,7 @@ package states;
 import Popup.MessagePopup;
 import game.Replay;
 import game.CharacterPlayingAs;
+import game.PlayStateHUD;
 #if MODCHARTING_TOOLS
 
 #end
@@ -13,7 +14,6 @@ import flixel.FlxBasic;
 import shaders.ColorSwap;
 import flixel.FlxCamera;
 import flixel.FlxG;
-import flixel.FlxObject;
 import flixel.FlxSprite;
 import flixel.FlxSubState;
 import flixel.addons.transition.FlxTransitionableState;
@@ -26,7 +26,6 @@ import flixel.math.FlxPoint;
 import flixel.math.FlxRect;
 import flixel.sound.FlxSound;
 import flixel.system.FlxAssets.FlxGraphicAsset;
-import flixel.graphics.FlxGraphic;
 import flixel.text.FlxText;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
@@ -42,6 +41,7 @@ import game.Conductor;
 import game.Cutscene;
 import game.Highscore;
 import game.Note;
+import game.NoteGroup;
 import game.NoteSplash;
 import game.SongLoader;
 import game.SoundGroup;
@@ -64,15 +64,11 @@ import utilities.Ratings;
 import utilities.ScoreValidator;
 import game.EventHandler;
 import sys.FileSystem;
-import ui.ResortUI;
 import game.FreeplaySong;
 import utilities.CameraSystem;
 #if CAMERA_TOOLS
 import camera.CameraEventHandler;
-import pages.ModchartEditor;
 #end
-
-using StringTools;
 
 #if DISCORD_ALLOWED
 import utilities.DiscordClient;
@@ -82,6 +78,7 @@ import hxvlc.flixel.FlxVideo;
 #end
 #if MODCHARTING_TOOLS
 import modcharting.NoteMovement;
+import modcharting.PlayfieldRenderer;
 #end
 /**
 	The main gameplay state.
@@ -93,13 +90,12 @@ class PlayState extends MusicBeatState {
 	**/
 	public static var instance:PlayState = null;
 
+	public static var cachedChartEvents:Array<Array<Dynamic>> = null;
 	public function new() {
 		super();
-		if (instance == null)
-			instance = this;
+		instance = this;
 	}
 
-	public static var opponentScoreTxt:flixel.text.FlxText;
 
 	/**
 		The current stage in `PlayState`.
@@ -142,6 +138,16 @@ class PlayState extends MusicBeatState {
 		Title of current week in Story Mode.
 	**/
 	static var campaignTitle:String;
+	public static var autoTestDuration:Float = 0;
+	public static var autoTestStartTime:Float = 0;
+	#if sys
+	static var _testFrames:Int = 0;
+	static var _testTotalTime:Float = 0.0;
+	static var _testMinFps:Float = 9999.0;
+	static var _testMaxFps:Float = 0.0;
+	static var _testMaxActiveNotes:Int = 0;
+	static var _testLastSec:Int = -1;
+	#end
 
 	/**
 		Vocal tracks for the current song as a `SoundGroup`.
@@ -171,12 +177,15 @@ class PlayState extends MusicBeatState {
 	/**
 		`FlxTypedGroup` of all currently active notes in the game.
 	**/
-	var notes:FlxTypedGroup<Note>;
+	var notes:NoteGroup;
 
 	/**
 		`Array` of all the notes waiting to be spawned into the game (when their time comes to prevent lag).
 	**/
 	var unspawnNotes:Array<Note> = [];
+	public var spawnTimeAhead:Float = 1500.0;
+	var noteDataPossibles:Array<Bool> = [];
+	var rythmArray:Array<Bool> = [];
 
 	/**
 		Simple `FlxSprite` to help represent the strum line the strums initially spawn at.
@@ -197,8 +206,6 @@ class PlayState extends MusicBeatState {
 		`FlxTypedGroup` of all current enemy strums.
 	**/
 	static var enemyStrums:FlxTypedGroup<StrumNote>;
-
-	public static var strumLineGroups:Array<FlxTypedGroup<StrumNote>> = [];
 
 	/**
 		Simple `FlxObject` to store the camera's current position that it's following.
@@ -262,17 +269,17 @@ class PlayState extends MusicBeatState {
 	/**
 		Current `health` being shown on the `healthBar`. (Is inverted from normal when playing as opponent)
 	**/
-	var healthShown:Float = 1;
+	public var healthShown:Float = 1;
 
 	/**
 		Minimum `health` value. (Defaults to 0)
 	**/
-	var minHealth:Float = 0;
+	public var minHealth:Float = 0;
 
 	/**
 		Maximum `health` value. (Defaults to 2)
 	**/
-	var maxHealth:Float = 2;
+	public var maxHealth:Float = 2;
 
 	/**
 	 * Is the player dead?
@@ -304,22 +311,23 @@ class PlayState extends MusicBeatState {
 	**/
 	var accuracy:Float = 100.0;
 
-	/**
-		Background sprite for the health bar.
-	**/
-	var healthBarBG:FlxSprite;
+	public var hud:PlayStateHUD;
 
-	/**
-		The health bar.
-	**/
-	var healthBar:FlxBar;
+	public var healthBarBG(get, set):FlxSprite;
+	inline function get_healthBarBG():FlxSprite return hud != null ? hud.healthBarBG : null;
+	inline function set_healthBarBG(v:FlxSprite):FlxSprite return hud != null ? (hud.healthBarBG = v) : v;
 
-	var healthBarStyleData:HealthBarStyle;
+	public var healthBar(get, set):FlxBar;
+	inline function get_healthBar():FlxBar return hud != null ? hud.healthBar : null;
+	inline function set_healthBar(v:FlxBar):FlxBar return hud != null ? (hud.healthBar = v) : v;
 
-	/**
-		The progress bar.
-	**/
-	var timeBar:TimeBar;
+	public var healthBarStyleData(get, set):HealthBarStyle;
+	inline function get_healthBarStyleData():HealthBarStyle return hud != null ? hud.healthBarStyleData : null;
+	inline function set_healthBarStyleData(v:HealthBarStyle):HealthBarStyle return hud != null ? (hud.healthBarStyleData = v) : v;
+
+	public var timeBar(get, set):TimeBar;
+	inline function get_timeBar():TimeBar return hud != null ? hud.timeBar : null;
+	inline function set_timeBar(v:TimeBar):TimeBar return hud != null ? (hud.timeBar = v) : v;
 
 	/**
 		Current time bar style selected by the player.
@@ -343,8 +351,13 @@ class PlayState extends MusicBeatState {
 	var startingSong:Bool = false;
 	var cutsceneAborted:Bool = false;
 
-	var iconP1:Array<HealthIcon> = [];
-	var iconP2:Array<HealthIcon> = [];
+	public var iconP1(get, set):Array<HealthIcon>;
+	inline function get_iconP1():Array<HealthIcon> return hud != null ? hud.iconP1 : [];
+	inline function set_iconP1(v:Array<HealthIcon>):Array<HealthIcon> return hud != null ? (hud.iconP1 = v) : v;
+
+	public var iconP2(get, set):Array<HealthIcon>;
+	inline function get_iconP2():Array<HealthIcon> return hud != null ? hud.iconP2 : [];
+	inline function set_iconP2(v:Array<HealthIcon>):Array<HealthIcon> return hud != null ? (hud.iconP2 = v) : v;
 
 	var _luaConductor:Dynamic = {};
 	var _luaFlxG:Dynamic = {};
@@ -352,25 +365,40 @@ class PlayState extends MusicBeatState {
 	 * `FlxCamera` for misc elements.
 	 * Drawn over hud.
 	 */
-	var camOther:FlxCamera;
+	public var camOther:FlxCamera;
 
 	/**
 		`FlxCamera` for all HUD/UI elements.
 	**/
-	var camHUD:FlxCamera;
+	public var camHUD:FlxCamera;
 	
 	/**
 		`FlxCamera` for all elements part of the main scene.
 	**/
-	var camGame:FlxCamera;
+	public var camGame:FlxCamera;
 
 	/**
 		Current text under the health bar (displays score and other stats).
 	**/
-	var scoreTxt:FlxText;
-	var accText:FlxText;
-	var ratingSuffix:FlxText;
-	var rankTxt:FlxText;
+	public var scoreTxt(get, set):FlxText;
+	inline function get_scoreTxt():FlxText return hud != null ? hud.scoreTxt : null;
+	inline function set_scoreTxt(v:FlxText):FlxText return hud != null ? (hud.scoreTxt = v) : v;
+
+	public var accText(get, set):FlxText;
+	inline function get_accText():FlxText return hud != null ? hud.accText : null;
+	inline function set_accText(v:FlxText):FlxText return hud != null ? (hud.accText = v) : v;
+
+	public var ratingSuffix(get, set):FlxText;
+	inline function get_ratingSuffix():FlxText return hud != null ? hud.ratingSuffix : null;
+	inline function set_ratingSuffix(v:FlxText):FlxText return hud != null ? (hud.ratingSuffix = v) : v;
+
+	public var diedTxt(get, set):FlxText;
+	inline function get_diedTxt():FlxText return hud != null ? hud.diedTxt : null;
+	inline function set_diedTxt(v:FlxText):FlxText return hud != null ? (hud.diedTxt = v) : v;
+
+	public var rankTxt(get, set):FlxText;
+	inline function get_rankTxt():FlxText return hud != null ? hud.rankTxt : null;
+	inline function set_rankTxt(v:FlxText):FlxText return hud != null ? (hud.rankTxt = v) : v;
 
 	var noteTimes:Array<Float> = [];
 	public var nps:Int = 0;
@@ -447,6 +475,7 @@ class PlayState extends MusicBeatState {
 	**/
 	var binds:Array<String>;
 	var cachedFlxKeys:Array<FlxKey> = [];
+	static final ARROW_KEYS:Array<FlxKey> = [FlxKey.LEFT, FlxKey.DOWN, FlxKey.UP, FlxKey.RIGHT];
 
 	// wack ass ui shit i need to fucking change like oh god i hate this shit mate
 	var ui_settings:Array<String> = [];
@@ -494,7 +523,9 @@ class PlayState extends MusicBeatState {
 	/**
 		Current text that displays your ratings (plus misses and MA/PA).
 	**/
-	var ratingText:FlxText;
+	public var ratingText(get, set):FlxText;
+	inline function get_ratingText():FlxText return hud != null ? hud.ratingText : null;
+	inline function set_ratingText(v:FlxText):FlxText return hud != null ? (hud.ratingText = v) : v;
 
 	/**
 		Variable used by Lua Modcharts to stop the song midway.
@@ -515,10 +546,10 @@ class PlayState extends MusicBeatState {
 	static var chartingMode:Bool = false;
 	static var modchartingMode:Bool = false;
 	public static var startInCharter:Bool = false;
-	static var practiceMode:Bool = false;
 	static var tooSlow:Bool = false;
 	static var botUsed:Bool = false;
 	static var noDeathUsed:Bool = false;
+	public static var diedInNoDeath:Bool = false;
 	public static var deathCounter:Int = 0;
 	static var invalidJudgements:Bool = false;
 	static var ogSkin:String = "default";
@@ -528,7 +559,7 @@ class PlayState extends MusicBeatState {
 		1 = opponent
 		-1 = both
 	**/
-	static var characterPlayingAs:CharacterPlayingAs = BF;
+	public static var characterPlayingAs:CharacterPlayingAs = BF;
 
 	/**
 		The current hitsound the player is using. (By default is 'none')
@@ -599,28 +630,30 @@ class PlayState extends MusicBeatState {
 	static var playCutscenes:Bool = false;
 
 	var noteTimer:NoteTimer;
-	var isResortSkin:Bool = false;
+	public var showDefaultCombo:Bool = true;
 	/**
 	 * Manages tweens in lua scripts to pause when game is
 	 */
 	var tweenManager:FlxTweenManager;
-	public var resortUI:ResortUI;
 	public var replay:Replay;
 	//freeplay - pause - playstate conection (text assets idk lol)
 	public static var songRender:String = null;
 	public static var songMetadata:FreeplayMetadata = null;
 	public static var currentFreeplaySong:FreeplaySong = null;
 
-	//practice mode
-	    public static var practiceStartTime:Float = 0;
-    public static var practiceEndTime:Float = 0;
-
-
 	public var rpcData:{curPortrait:String, image:String};
+	private static var _ONE_ARG:Array<Dynamic> = [null];
+	private var _lastReportedBeat:Float = -999;
+	private var _lastReportedBpm:Float = -999;
 	override function create() {
+		utilities.MusicTransition.reset();
+		diedInNoDeath = false;
 		closeScripts();
 		// set instance because duh
 		instance = this;
+
+
+		onPreCreate();
 
 		tweenManager = new FlxTweenManager();
 		
@@ -660,6 +693,8 @@ class PlayState extends MusicBeatState {
 				characterPlayingAs = BF;
 		}
 
+		resolveCharacterPlayingAs();
+
 		// key count flipping
 		ogPlayerKeyCount = SONG.playerKeyCount;
 		ogKeyCount = SONG.keyCount;
@@ -687,7 +722,7 @@ class PlayState extends MusicBeatState {
 		}
 
 		// check for invalid settings
-		if (tooSlow || Options.getData("botplay")|| invalidJudgements || Options.getData("noDeath") || characterPlayingAs != BF || PlayState.practiceMode || PlayState.chartingMode || PlayState.modchartingMode ) {
+		if (tooSlow || Options.getData("botplay")|| invalidJudgements || characterPlayingAs != BF || PlayState.chartingMode || PlayState.modchartingMode ) {
 			SONG.validScore = false;
 		}
 
@@ -699,10 +734,7 @@ class PlayState extends MusicBeatState {
 
 		// load our binds
 		binds = Options.getData("binds", "binds")[SONG.playerKeyCount - 1];
-
-		cachedFlxKeys = [];
-		for (b in binds)
-			cachedFlxKeys.push(FlxKey.fromString(b));
+		cachedFlxKeys = [for (b in binds) FlxKey.fromString(b)];
 
 		// remove old insts and destroy them
 		if (FlxG.sound.music != null) {
@@ -752,7 +784,8 @@ class PlayState extends MusicBeatState {
 		speed = SONG.speed;
 
 		Conductor.recalculateStuff(songMultiplier);
-		noteKillOffset = Math.max(Conductor.stepCrochet, 350 / SONG.speed * songMultiplier);
+		noteKillOffset = Math.max(Conductor.stepCrochet, 350 / Math.max(0.1, SONG.speed));
+		updateSpawnTimeAhead();
 
 		// not sure why this is here and not later but sure
 		noteBG = new FlxSprite(0, 0);
@@ -771,7 +804,6 @@ class PlayState extends MusicBeatState {
 			? skin
 			: (ogSkin != null ? ogSkin : "default");
 		setupUISkinConfigs(SONG.ui_Skin);
-		isResortSkin = SONG.ui_Skin == "Resort";
 		curStage = SONG.stage;
 
 		// set gf lol
@@ -800,7 +832,7 @@ class PlayState extends MusicBeatState {
 			gfMap.set(SONG.gf, gf);
 		}
 		/* end of character time */
-
+		
 		#if DISCORD_ALLOWED
 		iconRPC = dad.icon;
 
@@ -869,7 +901,7 @@ class PlayState extends MusicBeatState {
 		addCharacter(boyfriend, false);
 
 		add(stage.foregroundSprites);
-
+		
 		Conductor.songPosition = -5000;
 
 		strumLine.scrollFactor.set();
@@ -881,10 +913,12 @@ class PlayState extends MusicBeatState {
 
 		#if (MODCHARTING_TOOLS)
 		if (!Options.getData("disableModcharts")) {
-			if (SONG.modchartingTools
-				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart"))
-				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart-" + storyDifficultyStr.toLowerCase()))) {
+			var hasModchart:Bool = Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart"))
+				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart-" + storyDifficultyStr.toLowerCase()));
+			if (SONG.modchartingTools != false && hasModchart) {
 				SONG.modchartingTools = true;
+			} else {
+				SONG.modchartingTools = false;
 			}
 		} else {
 			SONG.modchartingTools = false;
@@ -894,9 +928,11 @@ class PlayState extends MusicBeatState {
 		#if CAMERA_TOOLS
 		if (!Options.getData("disableCameraEvents")) {
 			if (SONG.cameraEvents == true
+				|| SONG.cameraUtilities == true
 				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/cameraevents"))
 				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/cameraevents-" + storyDifficultyStr.toLowerCase()))) {
 				SONG.cameraEvents = true;
+				SONG.cameraUtilities = true;
 				var songPath = "song data/" + SONG.song.toLowerCase();
 				var path = Paths.json(songPath + "/cameraevents");
 				var diffPath = Paths.json(songPath + "/cameraevents-" + storyDifficultyStr.toLowerCase());
@@ -905,12 +941,17 @@ class PlayState extends MusicBeatState {
 					cameraEventHandler = new camera.CameraEventHandler(haxe.Json.parse(jsonText), camGame, camHUD);
 					cameraEventHandler.dad = dad;
 					cameraEventHandler.boyfriend = boyfriend;
+				} else {
+					cameraEventHandler = new camera.CameraEventHandler({modifiers: [], placements: [], songStart: null}, camGame, camHUD);
+					cameraEventHandler.dad = dad;
+					cameraEventHandler.boyfriend = boyfriend;
 				}
 			} else {
 				cameraEventHandler = null;
 			}
 		} else {
 			SONG.cameraEvents = false;
+			SONG.cameraUtilities = false;
 			cameraEventHandler = null;
 		}
 		#end
@@ -918,7 +959,7 @@ class PlayState extends MusicBeatState {
 		generareNoteChangeEvents();
 		generateSong(SONG.song);
 		generateEvents();
-
+		
 		camFollow = new utilities.CameraSystem.LuaCameraFollow(camPos.x, camPos.y);
 		add(camFollow);
 		cameraSystem = new CameraSystem();
@@ -938,25 +979,70 @@ class PlayState extends MusicBeatState {
 			healthBarPosY = 60;
 
 		{
+			var currentDiffLower:String = (storyDifficultyStr != null) ? storyDifficultyStr.toLowerCase() : "";
+			var knownDiffs:Array<String> = [];
+			if (currentDiffLower != "" && !knownDiffs.contains(currentDiffLower)) {
+				knownDiffs.push(currentDiffLower);
+			}
+			if (currentFreeplaySong != null && currentFreeplaySong.difficulties != null) {
+				for (d in currentFreeplaySong.difficulties) {
+					if (d != null) {
+						var dl = d.toLowerCase();
+						if (dl != "" && !knownDiffs.contains(dl)) knownDiffs.push(dl);
+					}
+				}
+			}
+
 			var foldersToCheck:Array<String> = [
 					'assets/data/scripts/global/',
 					'assets/data/scripts/local/',
 					'assets/data/song data/${curSong.toLowerCase()}/',
+					'assets/data/song data/${curSong.toLowerCase()}/$currentDiffLower/',
 					#if MODDING_ALLOWED
-					'mods/${Options.getData("curMod")}/data/scripts/local/', 'mods/${Options.getData("curMod")}/data/song data/${curSong.toLowerCase()}/',
+					'mods/${Options.getData("curMod")}/data/scripts/local/',
+					'mods/${Options.getData("curMod")}/data/song data/${curSong.toLowerCase()}/',
+					'mods/${Options.getData("curMod")}/data/song data/${curSong.toLowerCase()}/$currentDiffLower/',
 					#end
 				];
 			#if MODDING_ALLOWED
-			for (mod in modding.ModList.getActiveMods(PolymodHandler.metadataArrays)) {
+			for (mod in ModList.getActiveMods(PolymodHandler.metadataArrays)) {
 				if (FileSystem.exists('mods/$mod/data/scripts/global/')) {
 					foldersToCheck.push('mods/$mod/data/scripts/global/');
 				}
 			}
 			#end
 
+			// Collect difficulty suffixes from chart .json files in the song data folder as well
+			var songPrefixLower = curSong.toLowerCase() + "-";
 			for (folder in foldersToCheck) {
 				if (FileSystem.exists(folder)) {
 					for (file in FileSystem.readDirectory(folder)) {
+						var fl = file.toLowerCase();
+						if (fl.endsWith('.json') && fl.startsWith(songPrefixLower)) {
+							var d = fl.substr(songPrefixLower.length, fl.length - songPrefixLower.length - 5);
+							if (d != "" && !knownDiffs.contains(d)) knownDiffs.push(d);
+						}
+					}
+				}
+			}
+
+			for (folder in foldersToCheck) {
+				if (FileSystem.exists(folder)) {
+					for (file in FileSystem.readDirectory(folder)) {
+						if (!(file.endsWith('.hx') || file.endsWith('.lua') || file.endsWith('.xml'))) continue;
+
+						// If script filename ends with -<difficulty>.<ext>, only load it for that difficulty
+						var dotIdx = file.lastIndexOf('.');
+						var baseLower = (dotIdx > 0 ? file.substr(0, dotIdx) : file).toLowerCase();
+						var diffMismatch = false;
+						for (d in knownDiffs) {
+							if (d != currentDiffLower && baseLower.endsWith('-' + d)) {
+								diffMismatch = true;
+								break;
+							}
+						}
+						if (diffMismatch) continue;
+
 						var skipScript:Bool = false;
 						if (Options.getData("forceDisableScripts")) {
 							var isGlobal = folder.indexOf('/global/') != -1;
@@ -966,7 +1052,7 @@ class PlayState extends MusicBeatState {
 									if (content.indexOf('shader') != -1) {
 										skipScript = true;
 									}
-								} catch (e:Dynamic) {}
+								} catch (e:Dynamic) { Main.logSilentError(e, "PlayState: scan script for shader"); }
 							}
 						}
 						if (skipScript) continue;
@@ -987,7 +1073,6 @@ class PlayState extends MusicBeatState {
 					}
 				}
 			}
-		}
 
 			// TODO: Deprecate and convert this to new script system on script load.
 			#if LUA_ALLOWED
@@ -997,10 +1082,11 @@ class PlayState extends MusicBeatState {
 			} else if (Assets.exists(Paths.lua("scripts/" + PlayState.SONG.modchartPath))) {
 				scripts.set(PlayState.SONG.modchartPath, new LuaScript(Paths.getModPath(Paths.lua("scripts/" + PlayState.SONG.modchartPath))));
 			}
-			#end
+		#end
 
-			call("create", [PlayState.SONG.song.toLowerCase()], MODCHART);
-			call("create", [stage.stage], STAGE);
+		call("create", [PlayState.SONG.song.toLowerCase()], MODCHART);
+		call("create", [stage.stage], STAGE);
+				}
 
 		ratingsGroup.cameras = [camHUD];
 		add(ratingsGroup);
@@ -1014,91 +1100,8 @@ class PlayState extends MusicBeatState {
 		add(splash_group);
 		add(notes);
 
-		// health bar
-		var healthBarPath:String = Assets.exists(Paths.image('ui skins/${SONG.ui_Skin}/other/healthBar')) ? 'ui skins/${SONG.ui_Skin}/other/healthBar' : 'ui skins/default/other/healthBar';
-		healthBarBG = new FlxSprite(0, healthBarPosY).loadGraphic(Paths.gpuBitmap(healthBarPath));
-		healthBarBG.screenCenter(X);
-		healthBarBG.scrollFactor.set();
-		healthBarBG.pixelPerfectPosition = true;
-		add(healthBarBG);
-
-		healthBar = new FlxBar(healthBarBG.x + 4, healthBarBG.y + 4, RIGHT_TO_LEFT, Std.int(healthBarBG.width - 8), Std.int(healthBarBG.height - 8), this,
-			'healthShown', minHealth, maxHealth);
-		healthBar.scrollFactor.set();
-
-		healthBarStyleData = new HealthBarStyle();
-		healthBarStyleData.style = Options.getData("healthBarStyle");
-		healthBarStyleData.apply(healthBar, dad.barColor, boyfriend.barColor);
-		healthBar.pixelPerfectPosition = true;
-		add(healthBar);
-
-		// haha ez
-		healthBar.visible = healthBarBG.visible = Options.getData('healthBar');
-
-		iconP1 = [];
-		iconP2 = [];
-
-		if (Options.getData("healthIcons"))
-		{
-			for (iconName in getHealthIcons(boyfriend))
-				iconP1.push(createIcon(iconName, true));
-
-			for (iconName in getHealthIcons(dad))
-				iconP2.push(createIcon(iconName, false));
-		}
-
-		// settings moment
-		var texts = [scoreTxt = new FlxText(0, healthBarBG.y + 45, 0, ""),
-					accText = new FlxText(0, healthBarBG.y + 45, 0, ""),
-					ratingSuffix = new FlxText(0, healthBarBG.y + 45, 0, ""),
-					rankTxt = new FlxText(0, healthBarBG.y + 45, 0, "")];
-
-		for (txt in texts) {
-			txt.screenCenter(X);
-			txt.setFormat(
-				Paths.font("vcr.ttf"),
-				Options.getData("biggerScoreInfo") ? 20 : 16,
-				FlxColor.WHITE, CENTER,
-				FlxTextBorderStyle.OUTLINE_FAST,
-				FlxColor.BLACK
-			);
-			txt.scrollFactor.set();
-			if (Options.getData("biggerScoreInfo")) txt.borderSize = 1.25;
-			add(txt);
-		}
-
-
-		timeBar = new TimeBar(SONG, storyDifficultyStr);
-		timeBar.cameras = [camHUD];
-		add(timeBar);
-
-		if (Options.getData("sideRatings")) {
-			ratingText = new FlxText(4, 0, 0, "bruh");
-			ratingText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE_FAST, FlxColor.BLACK);
-			ratingText.screenCenter(Y);
-			ratingText.x += Options.getData("ratingTextOffset")[0];
-			ratingText.y += Options.getData("ratingTextOffset")[1];
-			ratingText.alignment = Options.getData("ratingTextAlign");
-			ratingText.scrollFactor.set();
-			add(ratingText);
-
-			ratingText.cameras = [camHUD];
-
-			updateRatingText();
-		}
-		if (isResortSkin) {
-			resortUI = ResortUI.create(camHUD);
-			add(resortUI.bolt0);
-			add(resortUI.bolt1);
-			add(resortUI.comboText);
-			for (spr in resortUI.comboNumbers) add(spr);
-			add(resortUI.fc);
-		}
-		for (obj in [healthBar, healthBarBG, scoreTxt, accText, ratingSuffix, rankTxt]) {
-			if (obj != null) {
-				obj.cameras = [camHUD];
-			}
-		}
+		hud = new PlayStateHUD(this, camHUD, SONG, storyDifficultyStr);
+		add(hud);
 
 		strumLineNotes.cameras = [camHUD];
 		notes.cameras = [camHUD];
@@ -1109,14 +1112,15 @@ class PlayState extends MusicBeatState {
 		NoteMovement.playerKeyCount = SONG.playerKeyCount;
 		NoteMovement.totalKeyCount = SONG.keyCount + SONG.playerKeyCount;
 		if (!Options.getData("disableModcharts")) {
-			if (SONG.modchartingTools
-				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart"))
-				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart-" + storyDifficultyStr.toLowerCase()))) {
+			var hasModchart:Bool = Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart"))
+				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/modchart-" + storyDifficultyStr.toLowerCase()));
+			if (SONG.modchartingTools != false && hasModchart) {
 				SONG.modchartingTools = true;
-				playfieldRenderer = new modcharting.PlayfieldRenderer(strumLineNotes, notes, this);
-				playfieldRenderer.setMirrored(PlayState.characterPlayingAs == OPPONENT);
+				playfieldRenderer = new PlayfieldRenderer(strumLineNotes, notes, this);
 				playfieldRenderer.cameras = [camHUD];
 				add(playfieldRenderer);
+			} else {
+				SONG.modchartingTools = false;
 			}
 		} else {
 			SONG.modchartingTools = false;
@@ -1126,9 +1130,11 @@ class PlayState extends MusicBeatState {
 		#if CAMERA_TOOLS
 		if (!Options.getData("disableCameraEvents")) {
 			if (SONG.cameraEvents == true
+				|| SONG.cameraUtilities == true
 				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/cameraevents"))
 				|| Assets.exists(Paths.json("song data/" + SONG.song.toLowerCase() + "/cameraevents-" + storyDifficultyStr.toLowerCase()))) {
 				SONG.cameraEvents = true;
+				SONG.cameraUtilities = true;
 				if (cameraEventHandler == null) {
 					var songPath = "song data/" + SONG.song.toLowerCase();
 					var path = Paths.json(songPath + "/cameraevents");
@@ -1138,6 +1144,10 @@ class PlayState extends MusicBeatState {
 						cameraEventHandler = new camera.CameraEventHandler(haxe.Json.parse(jsonText), camGame, camHUD);
 						cameraEventHandler.dad = dad;
 						cameraEventHandler.boyfriend = boyfriend;
+					} else {
+						cameraEventHandler = new camera.CameraEventHandler({modifiers: [], placements: [], songStart: null}, camGame, camHUD);
+						cameraEventHandler.dad = dad;
+						cameraEventHandler.boyfriend = boyfriend;
 					}
 				}
 			} else {
@@ -1145,6 +1155,7 @@ class PlayState extends MusicBeatState {
 			}
 		} else {
 			SONG.cameraEvents = false;
+			SONG.cameraUtilities = false;
 			cameraEventHandler = null;
 		}
 		#end
@@ -1152,7 +1163,6 @@ class PlayState extends MusicBeatState {
 		noteTimer = new NoteTimer(this);  
     	noteTimer.cameras = [camOther]; 
     	add(noteTimer);
-
 		startingSong = true;
 
 		// WINDOW TITLE POG
@@ -1182,11 +1192,14 @@ class PlayState extends MusicBeatState {
 		}
 
 		Note.applyColorQuants(unspawnNotes);
+		notes.limit = spawnTimeAhead;
 
 		super.create();
+		system.OptimizedBitmapData.releaseAllCPUData();
 
 		call("createPost", []);
-
+		system.OptimizedBitmapData.releaseAllCPUData();
+			
 		for (script in scripts) {
 			script.createPost = true;
 		}
@@ -1343,8 +1356,6 @@ function startCountdown():Void {
     paused = false;
     canPause = true;
 
-    // Asegurar que la música y vocals NO suenen durante el countdown.
-    // Esto previene el bug de restart donde la música empieza en el "3".
     if (FlxG.sound.music != null) {
         FlxG.sound.music.pause();
         FlxG.sound.music.volume = 0;
@@ -1362,34 +1373,56 @@ function startCountdown():Void {
 
     #if MODCHARTING_TOOLS
     NoteMovement.getDefaultStrumPos(this);
+    if (playfieldRenderer != null)
+        playfieldRenderer.modifierTable.reconstructTable();
     #end
 
     startedCountdown = true;
 
-    if (PlayState.startOnTime > 0) {
-        if (PlayState.practiceMode) {
-            clearNotesBefore(PlayState.startOnTime);
-            if (FlxG.sound.music != null) {
-                FlxG.sound.music.stop();
-                FlxG.sound.music.volume = 0;
+    var skipCountdown:Bool = (Options.getData("skipCountdown") == true);
+    if (!skipCountdown) {
+        for (i in 0...strumLineNotes.length) {
+            var babyArrow:StrumNote = strumLineNotes.members[i];
+            if (babyArrow != null) {
+                var isPlayerArrow:Bool = playerStrums.members.contains(babyArrow);
+                var targetAlpha:Float = (Options.getData("middlescroll") && !isPlayerArrow) ? 0.35 : 1.0;
+                var targetY:Float = babyArrow.y;
+                babyArrow.y = targetY - 10;
+                babyArrow.alpha = 0;
+                FlxTween.tween(babyArrow, {y: targetY, alpha: targetAlpha}, 1, {
+                    ease: FlxEase.circOut,
+                    startDelay: 0.5 + (0.2 * (babyArrow.ID % (isPlayerArrow ? SONG.playerKeyCount : SONG.keyCount)))
+                });
             }
-            Conductor.songPosition = PlayState.startOnTime - Conductor.crochet * 5;
-        } else {
-            Conductor.songPosition = -Conductor.crochet * 5;
-            clearNotesBefore(startOnTime);
-            setSongTime(startOnTime - 350);
-            resyncVocals();
-            setupLuaScripts();
-            return;
         }
+    }
+
+    if (PlayState.startOnTime > 0) {
+        var timeToSeek = PlayState.startOnTime;
+        PlayState.startOnTime = 0;
+        startedCountdown = true;
+        clearNotesBefore(timeToSeek);
+        #if LUA_ALLOWED
+        setupLuaScripts();
+        call("start", [SONG.song.toLowerCase()], BOTH);
+        #end
+        setSongTime(timeToSeek - 350);
+        resyncVocals();
+        startSong();
+        return;
     } else {
-        Conductor.songPosition = -Conductor.crochet * 5;
+        Conductor.songPosition = skipCountdown ? 0 : -Conductor.crochet * 5;
     }
 
     #if LUA_ALLOWED
     setupLuaScripts();
     call("start", [SONG.song.toLowerCase()], BOTH);
     #end
+
+    if (skipCountdown) {
+        startTimer.start(0.001, function(tmr:FlxTimer) startSong(), 1);
+        return;
+    }
 
     var swagCounter:Int = 0;
 
@@ -1441,11 +1474,24 @@ function startCountdown():Void {
     }
 
     startTimer.start(Conductor.crochet / 1000, function(tmr:FlxTimer) {
+        if (switchedStates || instance != this) {
+            tmr.cancel();
+            return;
+        }
         call("countdownTick", [swagCounter]);
 
-        if (dad.otherCharacters == null) dad.dance() else for (c in dad.otherCharacters) c.dance(altAnim);
-        if (gf.otherCharacters == null) gf.dance() else for (c in gf.otherCharacters) c.dance();
-        if (boyfriend.otherCharacters == null) boyfriend.dance() else for (c in boyfriend.otherCharacters) c.dance();
+        if (dad != null) {
+            if (dad.otherCharacters == null) dad.dance();
+            else for (c in dad.otherCharacters) if (c != null) c.dance(altAnim);
+        }
+        if (gf != null) {
+            if (gf.otherCharacters == null) gf.dance();
+            else for (c in gf.otherCharacters) if (c != null) c.dance();
+        }
+        if (boyfriend != null) {
+            if (boyfriend.otherCharacters == null) boyfriend.dance();
+            else for (c in boyfriend.otherCharacters) if (c != null) c.dance();
+        }
 
         switch (swagCounter) {
             case 0:
@@ -1471,29 +1517,37 @@ function startCountdown():Void {
 		while (unspawnNotes.length > 0 && unspawnNotes[unspawnNotes.length - 1].strumTime < limit)
 		{
 			var note:Note = unspawnNotes.pop();
-			note.active = false;
-			note.visible = false;
 			note.kill();
 			note.destroy();
 		}
 
-		var i = notes.length - 1;
-		while (i >= 0)
-		{
-			var note:Note = notes.members[i];
-			if (note.strumTime < limit)
+		if (notes != null && notes.members != null) {
+			var i = notes.length - 1;
+			while (i >= 0)
 			{
-				note.active = false;
-				note.visible = false;
-				invalidateNote(note);
+				var note:Note = notes.members[i];
+				if (note != null && note.strumTime < limit)
+				{
+					invalidateNote(note, i);
+				}
+				--i;
 			}
-			--i;
 		}
 	}
 
-	inline function invalidateNote(note:Note):Void {
+	var _noteLuaData:Array<Dynamic> = [0, 0.0, "", 0.0, 0];
+	var _noteExtraLuaData:Array<Dynamic> = [0, 0, "", false];
+
+	inline function invalidateNote(note:Note, knownIdx:Int = -1):Void {
+		FlxTween.cancelTweensOf(note);
+		if (tweenManager != null) tweenManager.cancelTweensOf(note);
 		note.kill();
-		notes.remove(note, true);
+		var mem = notes.members;
+		var idx:Int = (knownIdx >= 0 && knownIdx < mem.length && mem[knownIdx] == note) ? knownIdx : mem.indexOf(note);
+		if (idx >= 0) {
+			mem.splice(idx, 1);
+			notes.length--;
+		}
 		note.destroy();
 	}
 
@@ -1504,20 +1558,25 @@ function startCountdown():Void {
 		if (time < 0)
 			time = 0;
 
-		FlxG.sound.music.pause();
-		vocals.pause();
-
-		FlxG.sound.music.time = time;
-		#if FLX_PITCH FlxG.sound.music.pitch = songMultiplier; #end
-		FlxG.sound.music.play();
-
-		if (Conductor.songPosition <= vocals.maxLength) {
-			vocals.time = time;
-			#if FLX_PITCH
-			vocals.pitch = songMultiplier;
-			#end
+		if (FlxG.sound.music != null) {
+			FlxG.sound.music.pause();
+			FlxG.sound.music.time = time;
+			#if FLX_PITCH FlxG.sound.music.pitch = songMultiplier; #end
+			FlxG.sound.music.volume = 1;
+			FlxG.sound.music.play();
 		}
-		vocals.play();
+
+		if (vocals != null) {
+			vocals.pause();
+			if (Conductor.songPosition <= vocals.maxLength) {
+				vocals.time = time;
+				#if FLX_PITCH
+				vocals.pitch = songMultiplier;
+				#end
+			}
+			vocals.volume = 1;
+			vocals.play();
+		}
 		Conductor.songPosition = time;
 		invincible = false;
 		set("bot", Options.getData("botplay"));
@@ -1526,17 +1585,17 @@ function startCountdown():Void {
 function startSong():Void {
 	startingSong = false;
 
-	if (!paused && FlxG.sound.music != null)
+	if (!paused && FlxG.sound.music != null) {
+		@:privateAccess if (FlxG.sound.music.fadeTween != null) FlxG.sound.music.fadeTween.cancel();
 		FlxG.sound.music.play();
-
-	if (FlxG.sound.music != null)
 		FlxG.sound.music.volume = 1;
+	}
 
 	if (vocals != null)
 		vocals.play();
 
 	if (startOnTime > 0)
-		setSongTime(PlayState.practiceMode ? startOnTime : startOnTime - 500);
+		setSongTime(startOnTime - 500);
 
 	startOnTime = 0;
 	songLength = (FlxG.sound.music != null) ? FlxG.sound.music.length : 0;
@@ -1546,11 +1605,7 @@ function startSong():Void {
 
 	#if DISCORD_ALLOWED
 	var safeMultiplier:Float = (songMultiplier <= 0) ? 1 : songMultiplier;
-	var timeLeft:Float = songLength / safeMultiplier;
-
-	if (timeLeft < 1)
-		timeLeft = 1;
-
+	var timeLeft:Float = Math.max(1, (songLength - Conductor.songPosition) / safeMultiplier);
 	DiscordClient.changePresence(
 		detailsText + ', Misses: ' + misses,
 		SONG.song + " (" + storyDifficultyStr + ") Acc: " + Std.string(accuracy) + "%",
@@ -1606,6 +1661,7 @@ function startSong():Void {
 				);
 
 				if (soundPath != null && !addedVocals.contains(soundPath)) {
+					system.OptimizedAssets.ensureSoundCached(soundPath);
 					vocals.add(FlxG.sound.list.add(new FlxSound().loadEmbedded(soundPath)));
 					addedVocals.push(soundPath);
 				}
@@ -1615,17 +1671,29 @@ function startSong():Void {
 		if (FlxG.sound.music != null && FlxG.sound.music.active)
 			FlxG.sound.music.stop();
 
-		FlxG.sound.music = new FlxSound().loadEmbedded(Paths.inst(SONG.song,SONG.specialAudioName ?? storyDifficultyStr.toLowerCase(),boyfriend.curCharacter));
+		var instPath:String = Paths.inst(SONG.song, SONG.specialAudioName ?? storyDifficultyStr.toLowerCase(), boyfriend.curCharacter);
+		system.OptimizedAssets.ensureSoundCached(instPath);
+		FlxG.sound.music = new FlxSound().loadEmbedded(instPath);
 		FlxG.sound.music.persist = true;
-		FlxG.sound.music.volume = 0; // silenciado hasta que startSong() lo active tras el countdown
+		FlxG.sound.music.volume = 0;
 		songLength = FlxG.sound.music.length;
 
 
-		notes = new FlxTypedGroup<Note>();
+		notes = new NoteGroup();
 		if (Options.getData("invisibleNotes"))
 			notes.visible = false;
+		currentParsingKeyCount = (SONG != null && SONG.keyCount != null && SONG.keyCount > 0) ? SONG.keyCount : 4;
+		currentParsingPlayerKeyCount = (SONG != null && SONG.playerKeyCount != null && SONG.playerKeyCount > 0) ? SONG.playerKeyCount : 4;
 
 		for (section in SONG.notes) {
+			// The tempo that plays while this section runs has to be active before
+			// any note of the section is processed, otherwise `stepCrochet` is the
+			// wrong size and sustains get cut into the wrong number of pieces.
+			if (section.changeBPM && section.bpm > 0)
+				Conductor.changeBPM(section.bpm, songMultiplier);
+			else if (section.changeTimeScale && section.timeScale != null)
+				Conductor.timeScale = section.timeScale;
+
 			Conductor.recalculateStuff(songMultiplier);
 
 			for (songNotes in section.sectionNotes) {
@@ -1672,11 +1740,13 @@ function startSong():Void {
 					char = chars[0];
 				}
 
+				var targetKeyCount:Int = gottaHitNote ? currentParsingPlayerKeyCount : currentParsingKeyCount;
 				var swagNote = new Note(daStrumTime, noteData, oldNote, false, char, songNotes[4], null,
 					chars,
 					gottaHitNote,
 					false,
-					-1
+					-1,
+					targetKeyCount
 				);
 
 				swagNote.sustainLength = songNotes[2];
@@ -1685,13 +1755,27 @@ function startSong():Void {
 
 				var sustainGroup:Array<Note> = [];
 
-				for (i in 0...Math.floor(swagNote.sustainLength / Std.int(Conductor.stepCrochet))) {
+				// Where each piece starts comes from the BPM map. The count used to be
+				// `Math.floor(sustainLength / Std.int(stepCrochet))`: `Std.int` cut the
+				// step to whole milliseconds and the `floor` then dropped the last step
+				// of any hold that was not a whole number of steps, so holds ended early
+				// and the end cap had nothing to sit on.
+				var susRealEnd:Float = daStrumTime + swagNote.sustainLength;
+				var susStarts:Array<Float> = Conductor.sustainSteps(daStrumTime, swagNote.sustainLength);
+				// A hold shorter than a step still needs one piece to close it.
+				if (susStarts.length == 0 && swagNote.sustainLength > 0) susStarts.push(daStrumTime);
+
+				var susSpace:Float = (Options.getData("downscroll") || SONG.modchartingTools) ? 1 : FlxMath.roundDecimal(speed, 2);
+
+				for (i in 0...susStarts.length) {
 					oldNote = unspawnNotes[unspawnNotes.length - 1];
 
+					var susSegStart:Float = susStarts[i];
+					// The last piece is floored at one step so the `holdend` cap has room.
+					var susSegEnd:Float = (i < susStarts.length - 1) ? susStarts[i + 1] : Conductor.sustainPieceEnd(susSegStart, susRealEnd);
+
 					var sustainNote = new Note(
-						daStrumTime
-						+ (Conductor.stepCrochet * i)
-						+ (Conductor.stepCrochet / ((Options.getData("downscroll") || SONG.modchartingTools) ? 1 : FlxMath.roundDecimal(speed, 2))),
+						susSegStart + (susSegEnd - susSegStart) / susSpace,
 						noteData,
 						oldNote,
 						true,
@@ -1701,8 +1785,12 @@ function startSong():Void {
 						chars,
 						gottaHitNote,
 						false,
-						-1
+						-1,
+						targetKeyCount
 					);
+
+					// Before `speed`, which is what bakes the height.
+					sustainNote.sustainMs = susSegEnd - susSegStart;
 
 					sustainNote.scrollFactor.set();
 					sustainNote.speed = oldNote.speed;
@@ -1729,6 +1817,11 @@ function startSong():Void {
 		unspawnNotes.sort(sortNotes);
 		generatedMusic = true;
 		SONG.validScore = SONG.validScore == true ? songMultiplier >= 1 : false;
+
+		// The loop above leaves the conductor on the last section's tempo; the
+		// song starts from the base one and `beatHit` takes it from there.
+		Conductor.timeScale = SONG.timescale;
+		Conductor.changeBPM(SONG.bpm, songMultiplier);
 	}
 
 	inline function sortNotes(a:Note, b:Note):Int {
@@ -1742,6 +1835,17 @@ function startSong():Void {
 	 */
 	var noteBG:FlxSprite;
 
+	public function getStrumX(lane:Int, keyCount:Int, isPlayer:Bool):Float {
+		var pos:Float = Options.getData("middlescroll") ? (isPlayer ? 0.5 : 50) : (characterPlayingAs == BF ? (isPlayer ? 1 : 0) : (isPlayer ? 0 : 1));
+		var kcIdx:Int = (keyCount > 0 && keyCount <= mania_size.length) ? (keyCount - 1) : 3;
+		var scale:Float = Std.parseFloat(ui_settings[0]) * (Std.parseFloat(ui_settings[2]) - Std.parseFloat(mania_size[kcIdx]));
+		var w:Float = 160 * scale;
+		var x:Float = (w + (2 + Std.parseFloat(mania_gap[kcIdx]))) * Math.abs(lane) + Std.parseFloat(mania_offset[kcIdx]);
+		x += 100 - ((keyCount - 4) * 16) + (keyCount >= 10 ? 30 : 0);
+		x += ((FlxG.width / 2) * pos);
+		return x;
+	}
+
 	function generateStaticArrows(pos:Float, ?isPlayer:Bool = false, ?showReminders:Bool = true):Void {
 		call("generateStaticArrows", [pos, isPlayer, showReminders]);
 		var usedKeyCount:Int = isPlayer ? PlayState.SONG.playerKeyCount : PlayState.SONG.keyCount;
@@ -1754,11 +1858,7 @@ function startSong():Void {
 				+ Std.parseFloat(mania_offset[usedKeyCount - 1]);
 			babyArrow.y = strumLine.y - (babyArrow.height / 2);
 
-			if (isStoryMode && showReminders) {
-				babyArrow.y -= 10;
-				babyArrow.alpha = 0;
-				FlxTween.tween(babyArrow, {y: babyArrow.y + 10, alpha: 1}, 1, {ease: FlxEase.circOut, startDelay: 0.5 + (0.2 * i)});
-			}
+			babyArrow.alpha = (Options.getData("middlescroll") && !isPlayer) ? 0.35 : 1.0;
 
 			babyArrow.ID = i;
 
@@ -1845,8 +1945,13 @@ function startSong():Void {
 
 override function closeSubState() {
 	if (paused) {
-		if (FlxG.sound.music != null && !startingSong)
+		if (FlxG.sound.music != null && !startingSong) {
+			@:privateAccess if (FlxG.sound.music.fadeTween != null) FlxG.sound.music.fadeTween.cancel();
+			FlxG.sound.music.volume = 1;
+			if (vocals != null)
+				vocals.volume = 1;
 			resyncVocals();
+		}
 
 		if (!startTimer.finished && startTimer != null)
 			startTimer.active = true;
@@ -1860,9 +1965,7 @@ override function closeSubState() {
 		paused = false;
 
 		binds = Options.getData("binds", "binds")[SONG.playerKeyCount - 1];
-		cachedFlxKeys = [];
-		for (b in binds)
-			cachedFlxKeys.push(FlxKey.fromString(b));
+		cachedFlxKeys = [for (b in binds) FlxKey.fromString(b)];
 
 		#if DISCORD_ALLOWED
 		var safeMultiplier:Float = (songMultiplier <= 0) ? 1 : songMultiplier;
@@ -1898,29 +2001,49 @@ override function closeSubState() {
 		#end
 
 		super.onFocus();
+
+		if (FlxG.autoPause && vocals != null)
+			@:privateAccess vocals.onFocus();
+
+		if (FlxG.sound.music != null) {
+			@:privateAccess if (FlxG.sound.music.fadeTween != null) FlxG.sound.music.fadeTween.cancel();
+			if (!paused && !startingSong && FlxG.sound.music.playing) {
+				FlxG.sound.music.volume = 1;
+				if (vocals != null && vocals.playing) {
+					vocals.volume = 1;
+				}
+				if (FlxG.autoPause) {
+					resyncVocals();
+				}
+			}
+		}
 	}
 	override function onFocusLost():Void {
 		#if DISCORD_ALLOWED
-		if (health > minHealth && !paused) {
+		if (health > minHealth && !paused && FlxG.autoPause) {
 			var accuracyStr = Std.string(accuracy) + "%";
 			var statusText = SONG.song + " (" + storyDifficultyStr + ") Acc: " + accuracyStr;
 			DiscordClient.changePresence(detailsPausedText + ', Misses: ' + misses, statusText, rpcData.curPortrait, false, 0, rpcData.image);
 		}
 		#end
 
+		if (FlxG.autoPause && vocals != null)
+			@:privateAccess vocals.onFocusLost();
+
 		super.onFocusLost();
 	}
 
 	function resyncVocals():Void {
-		// No sincronizar durante el countdown — la música aún no empezó
-		// y FlxG.sound.music.time = 0 causaría que songPosition se resetee a 0
-		// disparando startSong() prematuramente en el siguiente frame.
 		if (startingSong || FlxG.sound.music == null) return;
 
+		@:privateAccess if (FlxG.sound.music.fadeTween != null) FlxG.sound.music.fadeTween.cancel();
+		FlxG.sound.music.volume = 1;
 		FlxG.sound.music.pitch = songMultiplier;
 			
-		if (vocals != null && vocals.active && vocals.playing)
+		if (vocals != null && vocals.active && vocals.playing) {
+			vocals.volume = 1;
 			vocals.pitch = songMultiplier;
+		}
 
 		if (!switchedStates) {
 			if (!(Conductor.songPosition > 20 && FlxG.sound.music.time < 20)) {
@@ -1942,7 +2065,7 @@ override function closeSubState() {
 				FlxG.sound.music.play();
 				if (vocals != null) vocals.play();
 			} else {
-				while (Conductor.songPosition > 20 && FlxG.sound.music.time < 20) {
+				if (Conductor.songPosition > 20 && FlxG.sound.music.time < 20) {
 					#if debug
 					trace('Resynced Vocals {Conductor.songPosition: ${Conductor.songPosition}, FlxG.sound.music.time: ${FlxG.sound.music.time} / ${FlxG.sound.music.length}}',
 						DEBUG);
@@ -1969,8 +2092,9 @@ override function closeSubState() {
 
 	// give: [noteDataThingy, noteType]
 	// get : [xOffsetToUse]
-	var prevPlayerXVals:Map<String, Float> = [];
-	var prevEnemyXVals:Map<String, Float> = [];
+
+	public var prevPlayerXVals:Map<String, Float> = [];
+	public var prevEnemyXVals:Map<String, Float> = [];
 
 	var speed(default, set):Float = 1.0;
 	var noteKillOffset:Float = 350;
@@ -2012,22 +2136,75 @@ override function closeSubState() {
 	}
 	var discordUpdateTimer:Float = 0;
 	var noteUpdateFrame:Int = 0;
+	var _perfMsSuper:Float = 0;
+	var _perfMsNotes:Float = 0;
+	var _perfMsLua:Float = 0;
+	var _perfSampleCount:Int = 0;
+
 	override function update(elapsed:Float) {
 		noteUpdateFrame++;
+		var _t0:Float = Sys.cpuTime();
+		var _tNotesStart:Float = 0;
+		var _tLuaStart:Float = 0;
 		super.update(elapsed);
+		var _t1:Float = Sys.cpuTime();
+		_perfMsSuper += (_t1 - _t0);
+
+
+		#if sys
+		if (PlayState.autoTestDuration > 0) {
+			invincible = true;
+			Options.setData(true, "botplay");
+			set("bot", true);
+			if (startingSong && startedCountdown && Conductor.songPosition >= -500) {
+				startSong();
+			}
+			if (!startingSong && Conductor.songPosition >= PlayState.autoTestStartTime * 1000) {
+				_testFrames++;
+				_perfSampleCount++;
+				_testTotalTime += elapsed;
+				var curFps:Float = elapsed > 0 ? (1.0 / elapsed) : 60.0;
+				if (_testFrames > 10) {
+					if (curFps < _testMinFps) _testMinFps = curFps;
+					if (curFps > _testMaxFps) _testMaxFps = curFps;
+				}
+				if (notes != null && notes.members.length > _testMaxActiveNotes) {
+					_testMaxActiveNotes = notes.members.length;
+				}
+				var curSec:Int = Math.floor(Conductor.songPosition / 1000);
+				if (curSec != _testLastSec) {
+					_testLastSec = curSec;
+					var unspawnCount:Int = (unspawnNotes != null) ? unspawnNotes.length : 0;
+					var activeCount:Int = (notes != null) ? notes.members.length : 0;
+					var avgSuper:Float = _perfSampleCount > 0 ? (_perfMsSuper * 1000 / _perfSampleCount) : 0;
+					var avgNotes:Float = _perfSampleCount > 0 ? (_perfMsNotes * 1000 / _perfSampleCount) : 0;
+					var avgLua:Float = _perfSampleCount > 0 ? (_perfMsLua * 1000 / _perfSampleCount) : 0;
+					var ramMb:Float = Math.round(external.memory.Memory.getCurrentUsage() / (1024 * 1024));
+					_perfMsSuper = 0;
+					_perfMsNotes = 0;
+					_perfMsLua = 0;
+					_perfSampleCount = 0;
+				}
+			}
+			if (!startingSong && Conductor.songPosition >= (PlayState.autoTestStartTime + PlayState.autoTestDuration) * 1000) {
+				var avgFps:Float = (_testTotalTime > 0) ? (_testFrames / _testTotalTime) : 60.0;
+				var finalRamMb:Float = Math.round(external.memory.Memory.getCurrentUsage() / (1024 * 1024));
+				Sys.println('[SONG_TEST_METRICS] avgFps=' + Math.round(avgFps) + ' minFps=' + Math.round(_testMinFps) + ' maxActiveNotes=' + _testMaxActiveNotes + ' finalRam=' + finalRamMb + 'MB score=' + songScore);
+				Sys.println("[SONG_TEST_PASS] " + SONG.song + " (" + storyDifficultyStr + ")");
+				Sys.exit(0);
+			}
+		}
+		#end
 
 		if (PlayState.startInCharter) {
 			PlayState.startInCharter = false;
 			openChartEditor();
 			return;
 		}
-
-		if (isResortSkin) {
-			resortUI.updateBolts(notes.members, playerStrums);
-      		resortUI.update(elapsed);
-		}
 		
 		accText.alpha = ratingSuffix.alpha = rankTxt.alpha = scoreTxt.alpha;
+		if (diedTxt != null && timeBar != null && timeBar.text != null)
+			diedTxt.alpha = timeBar.text.alpha;
 
 		discordUpdateTimer += elapsed;
 		if (discordUpdateTimer >= 5.0) {
@@ -2108,44 +2285,37 @@ override function closeSubState() {
 		else
 			healthShown = health;
 
-		if (healthBarStyleData != null && generatedMusic && startedCountdown) {
+		if (hud != null && generatedMusic && startedCountdown) {
 			var curSection = Math.floor(curStep / Conductor.stepsPerSection);
-			if (SONG.notes[curSection] != null) {
-				healthBarStyleData.updateByType(healthBar, elapsed, dad.barColor, boyfriend.barColor, SONG.notes[curSection].mustHitSection);
-			}
+			var mustHit = (SONG.notes[curSection] != null && SONG.notes[curSection].mustHitSection);
+			hud.updateHealthBarStyle(elapsed, dad, boyfriend, mustHit);
 		}
 
 		updateHealthIcons(elapsed);
 		if (!switchedStates) {
 			if (startingSong) {
 				if (startedCountdown) {
-					if (!PlayState.practiceMode || (PlayState.practiceMode && startTimer.finished)) {
-						Conductor.songPosition += FlxG.elapsed * 1000.0;
+					Conductor.songPosition += FlxG.elapsed * 1000.0;
 
-						if (Conductor.songPosition >= 0.0) {
-							startSong();
-						}
-					} else {
-						Conductor.songPosition += FlxG.elapsed * 1000.0;
+					if (Conductor.songPosition >= 0.0) {
+						startSong();
 					}
 				}
 			} else {
 				Conductor.songPosition += (FlxG.elapsed * 1000.0) * songMultiplier;
 			}
+
+			// Tempo can change mid section (Codename charts are time based) and a
+			// continuous change moves it every frame, so the conductor is pushed
+			// from the BPM map here instead of only on `beatHit`.
+			if (generatedMusic && startedCountdown)
+				Conductor.syncBPM(Conductor.songPosition, songMultiplier);
 		}
 			var now:Float = Conductor.songPosition;
 
-			var i:Int = 0;
-			while (i < noteTimes.length)
+			while (noteTimes.length > 0 && (now - noteTimes[0] > 1000 || noteTimes[0] > now))
 			{
-				if (now - noteTimes[i] > 1000 || noteTimes[i] > now)
-				{
-					noteTimes.splice(i, 1);
-				}
-				else
-				{
-					i++;
-				}
+				noteTimes.shift();
 			}
 
 			var lastNps:Int = nps;
@@ -2197,6 +2367,15 @@ override function closeSubState() {
 		if ((Options.getData("resetButton") && !switchedStates && controls.RESET) || (Options.getData("noHit") && misses > 0))
 			health = minHealth;
 
+		if (Options.getData("noDeath") && health <= minHealth && !switchedStates) {
+			if (!diedInNoDeath) {
+				diedInNoDeath = true;
+				SONG.validScore = false;
+				noDeathUsed = true;
+				updateSongInfoText();
+			}
+		}
+
 		if (dead) {
 			boyfriend.stunned = true;
 			var deadChar:Character = (characterPlayingAs == OPPONENT ? dad : boyfriend);
@@ -2212,6 +2391,8 @@ override function closeSubState() {
 
 			openSubState(new GameOverSubstate(deadChar.getScreenPosition().x, deadChar.getScreenPosition().y));
 
+			onPlayerDeath();
+
 			#if DISCORD_ALLOWED
 			var accuracyStr = Std.string(accuracy) + "%";
 			var statusText = SONG.song + " (" + storyDifficultyStr + ") Acc: " + accuracyStr;
@@ -2226,133 +2407,156 @@ override function closeSubState() {
 
 		if (!switchedStates) {
 			var canSpawn:Bool = true;
-			if (PlayState.practiceMode) {
-				canSpawn = startedCountdown && startTimer.finished;
-			}
 
 			if (canSpawn && unspawnNotes.length > 0) {
 				while (
 					unspawnNotes.length > 0 &&
-					unspawnNotes[unspawnNotes.length - 1].strumTime - Conductor.songPosition < (1500.0 * songMultiplier)
+					unspawnNotes[unspawnNotes.length - 1].strumTime - Conductor.songPosition < spawnTimeAhead
 				) {
-					notes.add(unspawnNotes.pop());
+					var spawnedNote:Note = unspawnNotes.pop();
+					notes.members.push(spawnedNote);
+					notes.length = notes.members.length;
 				}
 			}
 		}
 
 
 		if (generatedMusic && !switchedStates && startedCountdown && notes != null && playerStrums.members.length != 0 && enemyStrums.members.length != 0) {
+			_tNotesStart = Sys.cpuTime();
 			var playerStrumLen:Int = playerStrums.members.length;
 			var enemyStrumLen:Int = enemyStrums.members.length;
 			var isDown:Bool = Options.getData("downscroll");
-			notes.forEachAlive(function(note:Note) {
-				var coolStrum:StrumNote = (note.mustPress ? playerStrums.members[Math.floor(Math.abs(note.noteData)) % playerStrumLen] : enemyStrums.members[Math.floor(Math.abs(note.noteData)) % enemyStrumLen]);
+			var hasPlayfield:Bool = #if MODCHARTING_TOOLS (playfieldRenderer != null) #else false #end;
+			var maxNoteTime:Float = Conductor.songPosition + spawnTimeAhead;
+			var noteIdx:Int = 0;
+			while (noteIdx < notes.members.length) {
+				var note:Note = notes.members[noteIdx];
+				if (note == null || !note.alive) {
+					noteIdx++;
+					continue;
+				}
+				if (note.strumTime > maxNoteTime)
+					break;
+				var rawData:Int = Math.floor(Math.abs(note.noteData));
+				var curStrums = note.mustPress ? playerStrums : enemyStrums;
+				var matchesActiveKeyCount:Bool = (note.keyCount == curStrums.members.length);
+				var coolStrum:StrumNote = (matchesActiveKeyCount && rawData < curStrums.members.length) ? curStrums.members[rawData] : null;
 
 				note.visible = true;
 				note.active = true;
-				note.calculateY(coolStrum);
-				if (note.isSustainNote) {
-					if (note.sustainClipRect == null)
-						note.sustainClipRect = new FlxRect(0, 0, note.frameWidth, note.frameHeight);
-					else
-						note.sustainClipRect.set(0, 0, note.frameWidth, note.frameHeight);
-					if (isDown) {
-						note.sustainClipRect.height = (coolStrum.y + (coolStrum.height / 2) - note.y) / note.scale.y;
-						note.sustainClipRect.y = note.frameHeight - note.sustainClipRect.height;
-					} else {
-						note.sustainClipRect.y = (coolStrum.y + (coolStrum.height / 2) - note.y) / note.scale.y;
-						note.sustainClipRect.height -= note.sustainClipRect.y;
+				if (coolStrum != null) {
+					note.calculateY(coolStrum);
+				} else {
+					var fallbackY:Float = strumLine.y - (note.height / 2);
+					var posMath:Float = 0.45 * (Conductor.songPosition - note.strumTime) * FlxMath.roundDecimal(note.speed, 2);
+					note.y = (!isDown) ? (fallbackY - posMath) : (fallbackY + note.correctionOffset + posMath);
+					if (isDown && note.isSustainNote)
+						note.y -= (note.frameHeight * note.scale.y) - Note.swagWidth;
+					note.x = getStrumX(rawData, note.keyCount, note.mustPress);
+				}
+				if (note.isSustainNote && !hasPlayfield) {
+					var targetStrumY:Float = (coolStrum != null) ? coolStrum.y : (strumLine.y - (note.height / 2));
+					var targetStrumH:Float = (coolStrum != null) ? coolStrum.height : note.height;
+					var targetStrumMid:Float = targetStrumY + (targetStrumH / 2);
+					var needsClip:Bool = isDown ? (note.y + note.height > targetStrumMid) : (note.y < targetStrumMid);
+					if (needsClip) {
+						if (note.sustainClipRect == null)
+							note.sustainClipRect = FlxRect.get(0, 0, note.frameWidth, note.frameHeight);
+						else
+							note.sustainClipRect.set(0, 0, note.frameWidth, note.frameHeight);
+						if (isDown) {
+							note.sustainClipRect.height = (targetStrumMid - note.y) / note.scale.y;
+							note.sustainClipRect.y = note.frameHeight - note.sustainClipRect.height;
+						} else {
+							note.sustainClipRect.y = (targetStrumMid - note.y) / note.scale.y;
+							note.sustainClipRect.height -= note.sustainClipRect.y;
+						}
+						note.clipRect = note.sustainClipRect;
+					} else if (note.clipRect != null) {
+						note.clipRect = null;
 					}
-					note.clipRect = note.sustainClipRect;
 				}
 				note.calculateCanBeHit();
 
 				if (!note.mustPress && note.canBeHit && note.shouldHit) {
 					camZooming = true;
 
-					var singAnim:String = NoteVariables.characterAnimations[getCorrectKeyCount(false) - 1][Std.int(Math.abs(note.noteData))]
+					var kcIndex:Int = (note.keyCount > 0 && note.keyCount <= NoteVariables.characterAnimations.length) ? (note.keyCount - 1) : (getCorrectKeyCount(false) - 1);
+					var animList = (kcIndex >= 0 && kcIndex < NoteVariables.characterAnimations.length) ? NoteVariables.characterAnimations[kcIndex] : null;
+					var animDir:String = (animList != null && rawData >= 0 && rawData < animList.length) ? animList[rawData] : "singUP";
+					var singAnim:String = animDir
 						+ (characterPlayingAs == BF ? altAnim : "") + note.singAnimSuffix;
 					if (note.singAnimPrefix != 'sing') {
 						singAnim = singAnim.replace('sing', note.singAnimPrefix);
 					}
 
-					var luaData:Array<Dynamic> = [
-						Math.abs(note.noteData),
-						Conductor.songPosition,
-						note.arrow_Type,
-						note.strumTime,
-						note.character
-					];
+					_noteLuaData[0] = rawData;
+					_noteLuaData[1] = Conductor.songPosition;
+					_noteLuaData[2] = note.arrow_Type;
+					_noteLuaData[3] = note.strumTime;
+					_noteLuaData[4] = note.character;
 
 					if (characterPlayingAs == BF) {
 						playAnimOnNote(dad, note, singAnim);
 
 						if (note.isSustainNote) {
-							call('playerTwoSingHeld', luaData);
+							call('playerTwoSingHeld', _noteLuaData);
 						} else {
-							call('playerTwoSing', luaData);
+							call('playerTwoSing', _noteLuaData);
 						}
 					} else {
 						playAnimOnNote(boyfriend, note, singAnim);
 
 						if (note.isSustainNote) {
-							call('playerOneSingHeld', luaData);
+							call('playerOneSingHeld', _noteLuaData);
 						} else {
-							call('playerOneSing', luaData);
+							call('playerOneSing', _noteLuaData);
 						}
 					}
 
-					call(getSingLuaFuncName(false) + 'SingExtra', [
-						Math.abs(note.noteData),
-						notes.members.indexOf(note),
-						note.arrow_Type,
-						note.isSustainNote
-					]);
+					_noteExtraLuaData[0] = rawData;
+					_noteExtraLuaData[1] = noteIdx;
+					_noteExtraLuaData[2] = note.arrow_Type;
+					_noteExtraLuaData[3] = note.isSustainNote;
+					call(getSingLuaFuncName(false) + 'SingExtra', _noteExtraLuaData);
 
 					// how was it THIS SIMPLE this WHOLE TIME??????
 					// this has been broken for who knows how long :sob:
 					note.wasGoodHit = true;
 
-					if (enemyStrumsGlow && enemyStrums.members.length - 1 == SONG.keyCount - 1) {
-						var spr:StrumNote = enemyStrums.members[Math.floor(Math.abs(note.noteData)) % enemyStrumLen];
-						if (spr != null) {
-							spr.playAnim('confirm', true);
-							spr.resetAnim = 0.2;
-							copyColorSwap(spr, note);
+					if (enemyStrumsGlow && coolStrum != null) {
+						coolStrum.playAnim('confirm', true);
+						coolStrum.resetAnim = 0.2;
+						copyColorSwap(coolStrum, note);
 
-							if (!note.isSustainNote && opponentNoteSplashes) {
-								var splash:NoteSplash = splash_group.recycle(NoteSplash);
-								splash.setup_splash(spr.ID, spr, false);
-								copyColorSwap(splash, note);
-							splash.affectedbycolor = spr.affectedbycolor;
-								splash.shader = splash.affectedbycolor ? splash.colorSwap.shader : null;
-								splash_group.add(splash);
-							}
+						if (!note.isSustainNote && opponentNoteSplashes) {
+							var splash:NoteSplash = splash_group.recycle(NoteSplash);
+							splash.setup_splash(coolStrum.ID, coolStrum, false, note);
+							splash_group.add(splash);
 						}
 					}
 
-					resetHoldTimer(note);
+					resetHoldTimer(note, true);
 					/* @:privateAccess */
 					if (vocals != null && /* vocals._transform != null && */ SONG != null && SONG.needsVoices) {
 						vocals.volume = 1;
 					}
 
 					if (!note.isSustainNote) {
-						invalidateNote(note);
+						invalidateNote(note, noteIdx);
 					} else {
 						// my favorite part about this hack is that you can technically override it with a script
 						note.shouldHit = false;
 					}
 				}
 
-				if (note.mustPress) {
-					var coolStrum:StrumNote = playerStrums.members[Math.floor(Math.abs(note.noteData))];
-					if (coolStrum != null)
-						alignNoteToStrum(note, coolStrum, prevPlayerXVals);
-				} else if (!note?.wasGoodHit) {
-					var coolStrum:StrumNote = enemyStrums.members[Math.floor(Math.abs(note.noteData))];
-					if (coolStrum != null)
-						alignNoteToStrum(note, coolStrum, prevEnemyXVals);
+				if (!hasPlayfield) {
+					if (coolStrum != null) {
+						if (note.mustPress || !note.wasGoodHit)
+							alignNoteToStrum(note, coolStrum);
+					} else {
+						note.x = getStrumX(rawData, note.keyCount, note.mustPress);
+					}
 				}
 
 				if (Conductor.songPosition - noteKillOffset > note.strumTime) {
@@ -2373,9 +2577,13 @@ override function closeSubState() {
 					note.active = false;
 					note.visible = false;
 
-					invalidateNote(note);
+					invalidateNote(note, noteIdx);
 				}
-			});
+
+				if (noteIdx < notes.members.length && notes.members[noteIdx] == note)
+					noteIdx++;
+			}
+			_perfMsNotes += (Sys.cpuTime() - _tNotesStart);
 
 			if (Options.getData("noteBGAlpha") != 0 && !switchedStates)
 				updateNoteBGPos();
@@ -2411,8 +2619,8 @@ override function closeSubState() {
 			var accuracyStr = Std.string(accuracy) + "%";
 			var statusText = '${SONG.song} (${storyDifficultyStr}) Acc: ${accuracyStr}';
 
-			DiscordClient.changePresence(
-				detailsPausedText + ', Misses: ${misses}',
+DiscordClient.changePresence(
+				detailsPausedText + ', Misses: ' + misses,
 				statusText,
 				rpcData.curPortrait,
 				false,
@@ -2422,7 +2630,7 @@ override function closeSubState() {
 		#end
 	}
 
-		if (!Options.getData("disableDebugMenus")) {
+if (allowDebugMenus()) {
 			if ((FlxG.keys.justPressed.SEVEN || FlxG.keys.justPressed.EIGHT || FlxG.keys.justPressed.NINE || FlxG.keys.justPressed.FIVE) && !switchedStates && !inCutscene) {
 				if (ui.BlockedSongComponent.authoritativeBlockedSongs.contains(SONG.song.toLowerCase())) {
 					openSubState(new substates.BlockedAndErrorSubState("You cannot modify the chart of this song!", "Cheat Protection"));
@@ -2434,13 +2642,21 @@ override function closeSubState() {
 				openChartEditor();
 			}
 
-			// #if debug
 			if (FlxG.keys.justPressed.EIGHT && !switchedStates && !inCutscene) {
 				prepareTransition();
 				FlxG.switchState(() -> new toolbox.CharacterCreator(SONG.player2, curStage));
 				toolbox.CharacterCreator.lastState = "PlayState";
 				#if DISCORD_ALLOWED
 				DiscordClient.changePresence("Creating A Character", null, null, true);
+				#end
+			}
+
+			if (FlxG.keys.justPressed.FIVE && !switchedStates && !inCutscene) {
+				prepareTransition();
+				PlayState.cachedChartEvents = baseEvents;
+				FlxG.switchState(() -> new pages.ModchartEditor());
+				#if DISCORD_ALLOWED
+				DiscordClient.changePresence("In The Camera Editor", null, null, true);
 				#end
 			}
 
@@ -2455,25 +2671,9 @@ override function closeSubState() {
 			}
 			#end
 
-			#if CAMERA_TOOLS
-			if (FlxG.keys.justPressed.FIVE && !switchedStates && !inCutscene) {
-				prepareTransition();
-				FlxG.switchState(() -> new pages.ModchartEditor());
-				#if DISCORD_ALLOWED
-				DiscordClient.changePresence("In The Camera Editor" , null, null, true);
-				#end
-			}
-			#end
 		}
-		if (FlxG.keys.justPressed.F6) {
+		if (FlxG.keys.justPressed.F6 && allowDebugMenus()) {
 			toggleBotplay();
-		}
-
-		if (practiceMode && SONG != null) {
-			if (Conductor.songPosition >= practiceEndTime) {
-			 moveToResultsScreen(true);
-
-			}
 		}
 
 		if (!switchedStates) {
@@ -2488,10 +2688,6 @@ override function closeSubState() {
 		while (i >= 0) {
 			var splash:NoteSplash = splash_group.members[i];
 			if (!splash.alive) {
-				if (splash_group.length - 1 > 0) {
-					splash_group.remove(splash, true);
-					splash.destroy();
-				}
 			} else if (splash.animation.finished) {
 				splash.kill();
 			}
@@ -2506,12 +2702,20 @@ override function closeSubState() {
 
 			set("songPos", Conductor.songPosition);
 			set("hudZoom", camHUD.zoom);
-			set("curBeat", curBeat);
 			set("cameraZoom", FlxG.camera.zoom);
-			set("bpm", Conductor.bpm);
-			set("songBpm", Conductor.bpm);
-			set("crochet", Conductor.crochet / songMultiplier);
-			set("stepCrochet", Conductor.stepCrochet  / songMultiplier);
+
+			if (_lastReportedBeat != curBeat) {
+				_lastReportedBeat = curBeat;
+				set("curBeat", curBeat);
+			}
+
+			if (_lastReportedBpm != Conductor.bpm) {
+				_lastReportedBpm = Conductor.bpm;
+				set("bpm", Conductor.bpm);
+				set("songBpm", Conductor.bpm);
+				set("crochet", Conductor.crochet / songMultiplier);
+				set("stepCrochet", Conductor.stepCrochet / songMultiplier);
+			}
 
 			_luaConductor.bpm = Conductor.bpm;
 			_luaConductor.crochet = Conductor.crochet;
@@ -2520,8 +2724,7 @@ override function closeSubState() {
 			_luaConductor.offset = Conductor.offset;
 			_luaConductor.safeFrames = Conductor.safeFrames;
 			_luaConductor.safeZoneOffset = Conductor.safeZoneOffset;
-			_luaConductor.bpmChangeMap = Conductor.bpmChangeMap;
-			_luaConductor.timeScaleChangeMap = Conductor.timeScaleChangeMap;
+			// bpmChangeMap and timeScaleChangeMap are set once in setupLuaScripts
 			_luaConductor.timeScale = Conductor.timeScale;
 			_luaConductor.stepsPerSection = Conductor.stepsPerSection;
 			_luaConductor.curBeat = curBeat;
@@ -2533,7 +2736,9 @@ override function closeSubState() {
 			_luaFlxG.elapsed = FlxG.elapsed;
 			set("flxG", _luaFlxG);
 
-			call("update", [elapsed]);
+			_tLuaStart = Sys.cpuTime();
+			_ONE_ARG[0] = elapsed;
+			call("update", _ONE_ARG);
 
 			// var showOnlyStrums:Bool = getLuaVar("showOnlyStrums", "bool") ?? false;
 
@@ -2557,38 +2762,85 @@ override function closeSubState() {
 		#end
 
 		call("updatePost", [elapsed]);
+		_perfMsLua += (Sys.cpuTime() - _tLuaStart);
 
 		#if CAMERA_TOOLS
 		if (cameraEventHandler != null) cameraEventHandler.update(elapsed, curDecStep, defaultCamZoom, defaultHudCamZoom, cameraZoomSpeed);
 		#end
 	}
 
-	override function destroy()
-	{
+	public function updateSpawnTimeAhead():Void {
+		var spd:Float = (SONG != null && SONG.speed != null) ? SONG.speed : 1.0;
+		var screenTime:Float = (FlxG.height / (0.45 * Math.max(0.2, spd))) * songMultiplier;
+		spawnTimeAhead = Math.min(Math.max(650.0, screenTime + 200.0), 1250.0);
+		if (notes != null) notes.limit = spawnTimeAhead;
+	}
+
+	override public function remove(basic:flixel.FlxBasic, splice:Bool = false):flixel.FlxBasic {
+		var result = super.remove(basic, splice);
+		if (result == null && hud != null) {
+			result = hud.remove(basic, splice);
+		}
+		return result;
+	}
+
+	override function destroy() {
+		game.Character.configCache.clear();
+		if (instance == this)
+			instance = null;
 		call("onDestroy", []);
 		closeScripts();
+		if (startTimer != null) {
+			startTimer.cancel();
+			startTimer.destroy();
+			startTimer = null;
+		}
+		FlxTimer.globalManager.clear();
+		FlxTween.globalManager.clear();
 		FlxDestroyUtil.destroy(tweenManager);
 
 		if (!enteringChartEditor)
 		{
-			if (Std.isOfType(FlxG.sound.music, FlxSound))
+			// Remove FlxG.sound.music from list and clear persist BEFORE SoundFrontEnd.destroy() runs
+			if (FlxG.sound.music != null)
 			{
-				FlxG.sound.list.remove(cast(FlxG.sound.music, FlxSound));
-				cast(FlxG.sound.music, FlxSound).persist = false;
+				FlxG.sound.list.remove(FlxG.sound.music);
+				FlxG.sound.music.persist = false;
 			}
-			if (Std.isOfType(vocals, FlxSound))
+			// Vocals are FlxSounds inside a SoundGroup — remove each from FlxG.sound.list
+			if (vocals != null)
 			{
-				FlxG.sound.list.remove(cast(vocals, FlxSound));
-				cast(vocals, FlxSound).persist = false;
+				for (i in 0...vocals.members.length)
+				{
+					var snd = vocals.members[i];
+					if (snd != null)
+					{
+						FlxG.sound.list.remove(snd);
+						snd.persist = false;
+					}
+				}
 			}
 		}
+		// Now safely destroy — FlxG.sound.destroy() won't touch persist=false sounds
 		FlxDestroyUtil.destroy(vocals);
-		FlxDestroyUtil.destroy(FlxG.sound.music);
+		vocals = null;
+		if (FlxG.sound.music != null)
+		{
+			FlxG.sound.music.stop();
+			FlxG.sound.music.persist = false;
+			FlxG.sound.music.destroy();
+			FlxG.sound.music = null;
+		}
 		FlxDestroyUtil.destroyArray(unspawnNotes);
 		unspawnNotes = null;
 
 		FlxDestroyUtil.destroy(stage);
 		stage = null;
+
+		#if MODCHARTING_TOOLS
+		FlxDestroyUtil.destroy(playfieldRenderer);
+		playfieldRenderer = null;
+		#end
 
 		FlxDestroyUtil.destroy(strumLineNotes);
 		FlxDestroyUtil.destroy(playerStrums);
@@ -2599,6 +2851,23 @@ override function closeSubState() {
 
 		FlxDestroyUtil.destroy(notes);
 		notes = null;
+
+		if (iconP1 != null) {
+			for (icon in iconP1) {
+				if (icon != null) {
+					flixel.tweens.FlxTween.cancelTweensOf(icon);
+					if (icon.scale != null) flixel.tweens.FlxTween.cancelTweensOf(icon.scale);
+				}
+			}
+		}
+		if (iconP2 != null) {
+			for (icon in iconP2) {
+				if (icon != null) {
+					flixel.tweens.FlxTween.cancelTweensOf(icon);
+					if (icon.scale != null) flixel.tweens.FlxTween.cancelTweensOf(icon.scale);
+				}
+			}
+		}
 
 		FlxDestroyUtil.destroy(dad);
 		FlxDestroyUtil.destroy(gf);
@@ -2640,6 +2909,8 @@ override function closeSubState() {
 
 		prevPlayerXVals = null;
 		prevEnemyXVals = null;
+		noteDataPossibles = null;
+		rythmArray = null;
 
 		foregroundSprites = null;
 
@@ -2661,203 +2932,45 @@ override function closeSubState() {
 
 		FlxG.camera.bgColor = FlxColor.BLACK;
 		super.destroy();
+
+		#if MODCHARTING_TOOLS
+		modcharting.SustainStrip.clearCache();
+		#end
+		utilities.MemoryUtil.clearMajor();
+		#if (cpp && windows)
+		external.memory.Memory.trimWorkingSet();
+		#end
 	}
 
 	function applyHealthBarStyle()
 	{
-		if (healthBar == null || healthBarStyleData == null) return;
-
-		var curSection = Math.floor(curStep / Conductor.stepsPerSection);
-		var mustHit = (SONG.notes[curSection] != null && SONG.notes[curSection].mustHitSection);
-		healthBarStyleData.apply(healthBar, dad.barColor, boyfriend.barColor, curSection, mustHit);
+		if (hud != null) {
+			var curSection = Math.floor(curStep / Conductor.stepsPerSection);
+			var mustHit = (SONG.notes[curSection] != null && SONG.notes[curSection].mustHitSection);
+			hud.applyHealthBarStyle(dad, boyfriend, curSection, mustHit);
+		}
 	}
 
 	function updateHealthIcons(elapsed:Float)
 	{
-		if (!Options.getData("healthIcons"))
-			return;
-
-		if (iconP1 == null || iconP2 == null || iconP1.length == 0 || iconP2.length == 0)
-			return;
-
-		var mainP1 = iconP1[0];
-		var mainP2 = iconP2[0];
-
-		if (mainP1 == null || mainP2 == null)
-			return;
-
-		var iconLerp = elapsed * 9 * songMultiplier;
-
-		var maxScaleP1 = mainP1.startSize * 1.2;
-		var maxScaleP2 = mainP2.startSize * 1.2;
-
-		var prevScaleP1X = mainP1.scale.x;
-		var prevScaleP1Y = mainP1.scale.y;
-		var prevScaleP2X = mainP2.scale.x;
-		var prevScaleP2Y = mainP2.scale.y;
-
-		mainP1.scale.set(
-			Math.min(FlxMath.lerp(mainP1.scale.x, mainP1.startSize, iconLerp), maxScaleP1),
-			Math.min(FlxMath.lerp(mainP1.scale.y, mainP1.startSize, iconLerp), maxScaleP1)
-		);
-
-		mainP2.scale.set(
-			Math.min(FlxMath.lerp(mainP2.scale.x, mainP2.startSize, iconLerp), maxScaleP2),
-			Math.min(FlxMath.lerp(mainP2.scale.y, mainP2.startSize, iconLerp), maxScaleP2)
-		);
-
-		if (mainP1.scale.x != prevScaleP1X || mainP1.scale.y != prevScaleP1Y)
-			mainP1.updateHitbox();
-		if (mainP2.scale.x != prevScaleP2X || mainP2.scale.y != prevScaleP2Y)
-			mainP2.updateHitbox();
-
-		var iconOffset = 26.0;
-		var healthPercent = FlxMath.remapToRange(healthBar.percent, 0, 100, 100, 0) * 0.01;
-		var iconX = healthBar.x + healthBar.width * healthPercent;
-
-		var animP1 = "neutral";
-		var animP2 = "neutral";
-
-		if (healthBar.percent <= 20)
-		{
-			animP1 = "lose";
-			animP2 = "win";
-		}
-		else if (healthBar.percent >= 80)
-		{
-			animP1 = "win";
-			animP2 = "lose";
-		}
-
-		if (mainP1.animation != null && (mainP1.animation.curAnim == null || mainP1.animation.curAnim.name != animP1))
-			mainP1.animation.play(animP1);
-
-		if (mainP2.animation != null && (mainP2.animation.curAnim == null || mainP2.animation.curAnim.name != animP2))
-			mainP2.animation.play(animP2);
-
-		updateMainIcon(mainP1, boyfriend, iconX, iconOffset, true);
-		updateMainIcon(mainP2, dad, iconX, iconOffset, false);
-
-		updateIconGroup(iconP1, boyfriend, animP1, true);
-		updateIconGroup(iconP2, dad, animP2, false);
+		if (hud != null)
+			hud.updateIcons(elapsed, dad, boyfriend, songMultiplier);
 	}
-
-	function updateMainIcon(icon:HealthIcon, char:Character, iconX:Float, iconOffset:Float, isPlayer:Bool):Void
-	{
-		if (icon == null || char == null)
-			return;
-
-		var off = getIconOffset(char, 0);
-
-		if (Options.getData("downscroll"))
-			off.y = -off.y;
-
-		if (isPlayer)
-			off.x = -off.x;
-
-		if (isPlayer)
-			icon.x = iconX - iconOffset - icon.offsetX + off.x;
-		else
-			icon.x = iconX - (icon.width - iconOffset) - icon.offsetX + off.x;
-
-		icon.y = healthBar.y - (icon.height * 0.5) + (healthBar.height * 0.5) + off.y;
-	}
-
-	function updateIconGroup(group:Array<HealthIcon>, char:Character, anim:String, isPlayer:Bool):Void
-	{
-		if (group == null || group.length == 0 || char == null)
-			return;
-
-		var main = group[0];
-		if (main == null)
-			return;
-
-		var isDownscroll:Bool = Options.getData("downscroll");
-		var baseCenterX = main.x + main.width * 0.5;
-		var baseCenterY = main.y + main.height * 0.5;
-
-		for (i in 1...group.length)
-		{
-			var icon = group[i];
-			if (icon == null)
-				continue;
-
-			var off = getIconOffset(char, i);
-
-			if (isDownscroll)
-				off.y = -off.y;
-
-			if (isPlayer)
-				off.x = -off.x;
-
-			icon.startSize = main.startSize;
-			icon.alpha = main.alpha;
-			icon.angle = main.angle;
-			icon.visible = main.visible;
-			icon.flipX = main.flipX;
-			icon.flipY = main.flipY;
-
-			if (icon.frameWidth > 0 && icon.frameHeight > 0)
-			{
-				icon.scale.set(
-					main.width / icon.frameWidth,
-					main.height / icon.frameHeight
-				);
-			}
-
-			icon.updateHitbox();
-
-			if (icon.animation != null && (icon.animation.curAnim == null || icon.animation.curAnim.name != anim))
-				icon.animation.play(anim);
-
-			icon.x = baseCenterX - (icon.width * 0.5) + off.x;
-			icon.y = baseCenterY - (icon.height * 0.5) + off.y;
-		}
-	}
-	function playAnimOnNote(char:Character, note:Note, singAnim:String, force:Bool = true)
-	{
-		var shouldForce = force;
-		if (note != null && note.isSustainNote)
-		{
-			var currentAnim = char.curAnimName();
-			var targetAnim = singAnim + char.extraSuffix;
-			var loopAnim = singAnim + "-loop";
-			if (currentAnim == singAnim || currentAnim == targetAnim || currentAnim == loopAnim)
-			{
-				shouldForce = false;
-			}
-		}
-
+	function playAnimOnNote(char:Character, note:Note, singAnim:String, force:Bool = true) {
 		if (!char.isCharacterGroup)
-		{
-			char.playAnim(singAnim, shouldForce);
-			return;
-		}
-
-		var chars:Array<Int> = note?.characters ?? [];
-		var charID:Int = note?.character ?? char.mainCharacterID;
-		var targets:Array<Int> = (chars.length <= 1) ? [charID] : chars;
-
-		for (i in targets)
-		{
-			if (char.otherCharacters != null && i < char.otherCharacters.length)
-			{
-				var c = char.otherCharacters[i];
-				if (c != null)
-				{
-					char.activeCharacterID = i;
-					var cForce = force;
-					if (note != null && note.isSustainNote)
-					{
-						var cAnim = c.curAnimName();
-						var cTarget = singAnim + c.extraSuffix;
-						var cLoop = singAnim + "-loop";
-						if (cAnim == singAnim || cAnim == cTarget || cAnim == cLoop)
-						{
-							cForce = false;
-						}
-					}
-					c.playAnim(singAnim, cForce);
+			char?.playAnim(singAnim, force);
+		else {
+			var chars:Array<Int> = note?.characters ?? [];
+			var charID:Int = note?.character ?? char?.mainCharacterID;
+			if (charID == 0 && char?.mainCharacterID != null) {
+				charID = char.mainCharacterID;
+			}
+			if (chars.length <= 1)
+				char.otherCharacters[charID]?.playAnim(singAnim, force);
+			else {
+				for (character in chars) {
+					if (char.otherCharacters.length - 1 >= character)
+						char.otherCharacters[character]?.playAnim(singAnim, force);
 				}
 			}
 		}
@@ -2985,6 +3098,7 @@ override function closeSubState() {
 				Highscore.saveRank(SONG.song, rank, diffKey, accuracy);
 				Highscore.saveMisses(SONG.song, diffKey, misses);
 				Highscore.saveStars(SONG.song, diffKey, stars);
+				Highscore.onBeatSong(this);
 			} else {
 				Main.popupManager.addPopup(new MessagePopup(6, 320, 80, "Score exceeds song maximum", 13));
 			}
@@ -3001,6 +3115,7 @@ override function closeSubState() {
 	function openChartEditor():Void {
 		enteringChartEditor = true;
 		PlayState.chartingMode = true;
+		PlayState.cachedChartEvents = (baseEvents != null && baseEvents.length > 0) ? baseEvents : (events != null && events.length > 0 ? events : (PlayState.SONG != null ? PlayState.SONG.events : null));
 		prepareTransition();
 		FlxG.switchState(() -> new ChartingState());
 		#if DISCORD_ALLOWED
@@ -3009,14 +3124,6 @@ override function closeSubState() {
 	}
 
 	function finishSongStuffs() {
-		if (PlayState.practiceMode) {
-			PlayState.practiceMode = false;
-			prepareTransition();
-
-			FlxG.switchState(() -> new FreeplayState());
-			return;
-		}
-
 		if (chartingMode) {
 			openChartEditor();
 			return;
@@ -3078,16 +3185,13 @@ override function closeSubState() {
 	var uiMap:Map<String, FlxGraphicAsset> = [];
 
 
-	function popUpScore(strumtime:Float, noteData:Int, ?setNoteDiff:Float):Void {
+	function popUpScore(strumtime:Float, noteData:Int, ?setNoteDiff:Float, ?sourceNote:Note = null):Void {
 		var noteDiff:Null<Float> = (strumtime - Conductor.songPosition);
 		
 		if (Options.getData("botplay")) noteDiff = 0;
 			noteDiff ??= setNoteDiff;
 
 			replay.recordKeyHit(strumtime, noteDiff);
-		if (isResortSkin)
-			resortUI.updateScoreText(scoreTxt, songScore, misses, accuracy, ratingStr);
-
 		if (vocals != null) vocals.volume = 1;
 
 		// PsychEngine: noteDiff includes ratingOffset, divided by playbackRate for accuracy
@@ -3123,14 +3227,7 @@ override function closeSubState() {
 			playerStrums.forEachAlive(function(spr:StrumNote) {
 				if (spr.ID == Math.abs(noteData)) {
 					var splash:NoteSplash = splash_group.recycle(NoteSplash);
-					splash.setup_splash(noteData, spr, true);
-					if (spr.colorSwap != null) {
-						splash.colorSwap.r = spr.colorSwap.r;
-						splash.colorSwap.g = spr.colorSwap.g;
-						splash.colorSwap.b = spr.colorSwap.b;
-					}
-					splash.affectedbycolor = spr.affectedbycolor;
-					splash.shader = splash.affectedbycolor ? splash.colorSwap.shader : null;
+					splash.setup_splash(noteData, spr, true, sourceNote);
 					splash_group.add(splash);
 				}
 			});
@@ -3144,7 +3241,7 @@ override function closeSubState() {
 		// === RATING SPRITE ===
 		rating.revive();
 		rating.alpha = 1;
-		rating.loadGraphic(uiMap.get(daRating), false, 0, 0, false, daRating);
+		rating.loadGraphic(uiMap.get(daRating));
 		rating.screenCenter();
 
 		var initRatingX:Float = rating.x -= (Options.getData("middlescroll") ? 350 : (Options.getData("playAs") == 0 ? 0 : -150));
@@ -3191,8 +3288,7 @@ override function closeSubState() {
 			}});
 		}
 
-		// === COMBO NUMBERS ===
-		if (!isResortSkin) {
+		if (showDefaultCombo) {
 			var digits = Std.string(combo).split("");
 			for (i in 0...digits.length) {
 				if (numbers.length <= i) numbers.push(new FlxSprite());
@@ -3200,7 +3296,7 @@ override function closeSubState() {
 				numScore.revive();
 				numScore.alpha = 1;
 
-				numScore.loadGraphic(uiMap.get(digits[i]), false, 0, 0, false, digits[i]);
+				numScore.loadGraphic(uiMap.get(digits[i]));
 				numScore.screenCenter();
 				numScore.x -= (Options.getData("middlescroll") ? 350 : (characterPlayingAs == BF ? 0 : -150));
 				numScore.x += (43 * i) - 90 + Options.getData("comboOffset")[0];
@@ -3228,31 +3324,8 @@ override function closeSubState() {
 	}
 
 	function updateScoreText() {
-		if (isResortSkin) {
-			resortUI.updateScoreText(scoreTxt, songScore, misses, accuracy, ratingStr);
-			return;
-		}
-
-		scoreTxt.text = 'SCORE: ${songScore} | MISSES: ${misses} | ACCURACY: ';
-		accText.text = '${accuracy}%';
-		rankTxt.text = "| RANK:";
-		ratingSuffix.text = ratingStr;
-
-		var t = if (accuracy <= 25) accuracy / 25.0 
-				else if (accuracy <= 75) (accuracy - 25.0)/50.0 
-				else (accuracy - 75.0)/25.0;
-
-		var dynamicColor = if (accuracy <= 25) FlxColor.interpolate(FlxColor.RED, FlxColor.ORANGE, t)
-						else if (accuracy <= 75) FlxColor.interpolate(FlxColor.ORANGE, FlxColor.YELLOW, t)
-						else FlxColor.interpolate(FlxColor.YELLOW, FlxColor.CYAN, t);
-
-		accText.color = dynamicColor;
-		ratingSuffix.color = dynamicColor;
-		scoreTxt.screenCenter(X);
-		scoreTxt.x -= 100;
-		accText.x = scoreTxt.x + scoreTxt.width;
-		rankTxt.x = accText.x + accText.width;
-		ratingSuffix.x = rankTxt.x + rankTxt.width;
+		if (hud != null)
+			hud.updateScore(songScore, misses, accuracy, ratingStr);
 	}
 
 
@@ -3270,11 +3343,20 @@ var heldArray:Array<Bool> = [];
 
 inline function stopAudio() {
 	if (vocals != null) {
+		for (i in 0...vocals.members.length) {
+			var snd = vocals.members[i];
+			if (snd != null) {
+				FlxG.sound.list.remove(snd);
+				snd.persist = false;
+			}
+		}
 		vocals.stop();
 		vocals.destroy();
 		vocals = null;
 	}
 	if (FlxG.sound.music != null) {
+		FlxG.sound.list.remove(FlxG.sound.music);
+		FlxG.sound.music.persist = false;
 		FlxG.sound.music.stop();
 		FlxG.sound.music.destroy();
 		FlxG.sound.music = null;
@@ -3288,43 +3370,48 @@ inline function prepareTransition() {
 	SONG.playerKeyCount = ogPlayerKeyCount;
 }
 
-inline function alignNoteToStrum(note:Note, coolStrum:StrumNote, prevXVals:Map<String, Float>) {
+inline function alignNoteToStrum(note:Note, coolStrum:StrumNote) {
 	note.visible = coolStrum.visible;
-	var arrayVal:String = note.alignmentKey;
-
-	if (!prevXVals.exists(arrayVal)) {
-		var tempShit:Float = 0.0;
-		note.x = coolStrum.x;
-		while (Std.int(note.x + (note.width / 2)) != Std.int(coolStrum.x + (coolStrum.width / 2))) {
-			note.x += (note.x + note.width > coolStrum.x + coolStrum.width ? -0.1 : 0.1);
-			tempShit += (note.x + note.width > coolStrum.x + coolStrum.width ? -0.1 : 0.1);
-		}
-		prevXVals.set(arrayVal, tempShit);
-	} else {
-		note.x = coolStrum.x + prevXVals.get(arrayVal) - note.xOffset;
-	}
+	var centerOffset:Float = (coolStrum.width - note.width) * 0.5;
+	note.x = coolStrum.x + centerOffset - note.xOffset;
+	var alignMap = note.mustPress ? prevPlayerXVals : prevEnemyXVals;
+	if (!alignMap.exists(note.alignmentKey))
+		alignMap.set(note.alignmentKey, centerOffset);
 
 	if (coolStrum.alpha != 1)
 		note.alpha = note.isSustainNote ? 0.6 * coolStrum.alpha : coolStrum.alpha;
 
-	if (!note.isSustainNote)
+	if (!note.isSustainNote) {
 		note.modAngle = coolStrum.angle;
-
-	note.flipX = coolStrum.flipX;
-
-	if (!note.isSustainNote)
 		note.flipY = coolStrum.flipY;
-
+	}
+	note.flipX = coolStrum.flipX;
 	note.color = coolStrum.color;
 }
 
-inline function copyColorSwap(target:Dynamic, source:Note) {
-	if (source.colorSwap != null && target.colorSwap != null) {
-		target.colorSwap.r = source.colorSwap.r;
-		target.colorSwap.g = source.colorSwap.g;
-		target.colorSwap.b = source.colorSwap.b;
+	inline function copyColorSwap(target:Dynamic, source:Note) {
+		if (source != null && target != null && target.colorSwap != null) {
+			var strum:StrumNote = Std.isOfType(target, StrumNote) ? cast target : null;
+			var globalAffected:Bool = strum != null ? (strum.defaultAffectedByColor || strum.affectedbycolor) : (target.affectedbycolor == true);
+
+			if (globalAffected) {
+				var col:Array<Float> = (source.customNoteColor != null) ? source.customNoteColor : (source.noteColor != null ? source.noteColor : (source.colorSwap != null ? [source.colorSwap.r, source.colorSwap.g, source.colorSwap.b] : null));
+				if (col != null) {
+					target.colorSwap.r = col[0];
+					target.colorSwap.g = col[1];
+					target.colorSwap.b = col[2];
+					target.shader = target.colorSwap.shader;
+					if (strum != null) strum.affectedbycolor = true;
+				}
+			} else {
+				target.colorSwap.r = 255;
+				target.colorSwap.g = 0;
+				target.colorSwap.b = 0;
+				target.shader = null;
+				if (strum != null) strum.affectedbycolor = false;
+			}
+		}
 	}
-}
 
 inline function swapCharacterEvent(oldChar:Character, newChar:Character, ?onSwap:Void->Void):Character {
 	oldChar.alpha = 0.00001;
@@ -3357,77 +3444,67 @@ inline function updateDiscordPresence(details:String, state:String, ?showTime:Bo
 	#end
 }
 
-inline function resetHoldTimer(note:Note) {
-	var targetChar:Character = (characterPlayingAs == BF) ? boyfriend : dad;
-	if (targetChar.otherCharacters == null || targetChar.otherCharacters.length - 1 < note.character)
-		targetChar.holdTimer = 0;
-	else if (note.characters.length <= 1)
-		targetChar.otherCharacters[note.character].holdTimer = 0;
-	else
-		for (c in note.characters)
-			if (targetChar.otherCharacters.length - 1 >= c)
-				targetChar.otherCharacters[c].holdTimer = 0;
+inline function resetHoldTimer(note:Note, isOpponent:Bool = false) {
+	var char:Character = (characterPlayingAs == BF) ? (isOpponent ? dad : boyfriend) : (isOpponent ? boyfriend : dad);
+	char.holdTimer = 0;
+	if (char.otherCharacters != null && note != null && note.character < char.otherCharacters.length && char.otherCharacters[note.character] != null)
+		char.otherCharacters[note.character].holdTimer = 0;
 }
 
-inline function handleIdleDance() {
-	var targetChar:Character = (characterPlayingAs == BF) ? boyfriend : dad;
-	var alt:String = (characterPlayingAs == BF) ? "" : altAnim;
-
-	if (targetChar.otherCharacters == null) {
-		if (targetChar.animation.curAnim != null)
-			if (targetChar.holdTimer > Conductor.stepCrochet * 4 * 0.001 && !heldArray.contains(true))
-				if (targetChar.animation.curAnim.name.startsWith('sing')
-					&& !targetChar.animation.curAnim.name.endsWith('miss'))
-					targetChar.dance(alt);
-	} else {
-		for (c in targetChar.otherCharacters)
-			if (c.animation.curAnim != null)
-				if (c.holdTimer > Conductor.stepCrochet * 4 * 0.001 && !heldArray.contains(true))
-					if (c.animation.curAnim.name.startsWith('sing')
-						&& !c.animation.curAnim.name.endsWith('miss'))
-						c.dance(alt);
+inline function checkPlayerIdle(isBot:Bool = false) {
+	var char:Character = (characterPlayingAs == BF) ? boyfriend : dad;
+	var list = (char.otherCharacters != null) ? char.otherCharacters : [char];
+	var isHolding:Bool = !isBot && heldArray.contains(true);
+	for (c in list) {
+		if (c != null && isHolding) {
+			c.lastHit = Conductor.songPosition;
+			c.holdTimer = 0;
+		}
 	}
 }
 function keyShit() {
 	if (!generatedMusic || !startedCountdown) return;
 
-	if (!Options.getData("botplay")) {
-		var bruhBinds = ["LEFT", "DOWN", "UP", "RIGHT"];
+	var isBot:Bool = Options.getData("botplay");
+	if (!isBot) {
+		var keyCount:Int = SONG.playerKeyCount;
+		var is4k:Bool = (keyCount == 4);
+		var bindsLen:Int = binds.length;
 
-		for (i in 0...binds.length) {
-			justPressedArray[i] = FlxG.keys.checkStatus(cachedFlxKeys[i], FlxInputState.JUST_PRESSED);
-			releasedArray[i] = FlxG.keys.checkStatus(cachedFlxKeys[i], FlxInputState.RELEASED);
-			justReleasedArray[i] = FlxG.keys.checkStatus(cachedFlxKeys[i], FlxInputState.JUST_RELEASED);
-			heldArray[i] = FlxG.keys.checkStatus(cachedFlxKeys[i], FlxInputState.PRESSED);
-
-			// Fallback: if custom bind is not active, try arrow keys (LEFT/DOWN/UP/RIGHT)
-			// This allows both custom binds AND arrow keys to work simultaneously
-			if (SONG.playerKeyCount == 4) {
-				var fallbackKey:FlxKey = FlxKey.fromString(bruhBinds[i]);
-				if (!heldArray[i] && !justPressedArray[i]) {
-					// Custom bind not active - check arrow key fallback
-					justPressedArray[i] = FlxG.keys.checkStatus(fallbackKey, FlxInputState.JUST_PRESSED);
-					releasedArray[i] = FlxG.keys.checkStatus(fallbackKey, FlxInputState.RELEASED);
-					justReleasedArray[i] = FlxG.keys.checkStatus(fallbackKey, FlxInputState.JUST_RELEASED);
-					heldArray[i] = FlxG.keys.checkStatus(fallbackKey, FlxInputState.PRESSED);
-				}
-			}
+		if (justPressedArray.length != bindsLen) {
+			justPressedArray.resize(bindsLen);
+			heldArray.resize(bindsLen);
+			justReleasedArray.resize(bindsLen);
+			releasedArray.resize(bindsLen);
 		}
 
-		justPressedArray.resize(binds.length);
-		releasedArray.resize(binds.length);
-		justReleasedArray.resize(binds.length);
-		heldArray.resize(binds.length);
+		var hasPressed:Bool = false;
+		var hasHeld:Bool = false;
 
-		for (i in 0...justPressedArray.length)
-			if (justPressedArray[i])
+		for (i in 0...bindsLen) {
+			var k:FlxKey = (i < cachedFlxKeys.length) ? cachedFlxKeys[i] : FlxKey.NONE;
+			var arrow:FlxKey = is4k ? ARROW_KEYS[i] : FlxKey.NONE;
+
+			var jp:Bool = FlxG.keys.checkStatus(k, JUST_PRESSED) || (is4k && FlxG.keys.checkStatus(arrow, JUST_PRESSED));
+			var hd:Bool = FlxG.keys.checkStatus(k, PRESSED) || (is4k && FlxG.keys.checkStatus(arrow, PRESSED));
+			var jr:Bool = FlxG.keys.checkStatus(k, JUST_RELEASED) || (is4k && FlxG.keys.checkStatus(arrow, JUST_RELEASED));
+
+			justPressedArray[i] = jp;
+			heldArray[i] = hd;
+			justReleasedArray[i] = jr;
+			releasedArray[i] = !hd;
+
+			if (jp) {
+				hasPressed = true;
 				call("keyPressed", [i]);
+			}
+			if (!hd) call("keyReleased", [i]);
+			if (hd) hasHeld = true;
+		}
 
-		for (i in 0...releasedArray.length)
-			if (releasedArray[i])
-				call("keyReleased", [i]);
+		var inputMode:String = Options.getData("inputSystem");
 
-		if (justPressedArray.contains(true)) {
+		if (hasPressed) {
 			var possibleNotes:Array<Note> = [];
 			var dontHit:Array<Note> = [];
 
@@ -3435,13 +3512,12 @@ function keyShit() {
 			var lastTime:Float = Conductor.songPosition;
 			if (Conductor.songPosition >= 0) Conductor.songPosition = FlxG.sound.music.time + Conductor.offset;
 
-			notes.forEachAlive(function(note) {
+			notes.forEachAlive(function(note:Note) {
 				note.calculateCanBeHit();
 				if (note.canBeHit && note.mustPress && !note.tooLate && !note.wasGoodHit && !note.isSustainNote)
 					possibleNotes.push(note);
 			});
 
-			var inputMode:String = Options.getData("inputSystem");
 			if (inputMode == "cne") {
 				possibleNotes.sort((a, b) -> {
 					var distA:Float = Math.abs(a.strumTime - Conductor.songPosition);
@@ -3462,169 +3538,193 @@ function keyShit() {
 
 			if (inputMode == "rhythm") {
 				var cool:Note = null;
-				for (n in possibleNotes)
+				for (n in possibleNotes) {
 					if (cool != null) {
 						if (n.strumTime > cool.strumTime && n.shouldHit)
 							dontHit.push(n);
-					} else if (n.shouldHit)
+					} else if (n.shouldHit) {
 						cool = n;
+					}
+				}
 			}
 
-			var noteDataPossibles:Array<Bool> = [];
-			var rythmArray:Array<Bool> = [];
-			var noteDataTimes:Array<Float> = [];
+			if (noteDataPossibles.length < keyCount)
+				noteDataPossibles.resize(keyCount);
+			if (rythmArray.length < keyCount)
+				rythmArray.resize(keyCount);
 
-			for (i in 0...SONG.playerKeyCount) {
-				noteDataPossibles.push(false);
-				rythmArray.push(false);
-				noteDataTimes.push(-1);
+			for (i in 0...keyCount) {
+				noteDataPossibles[i] = false;
+				rythmArray[i] = false;
 			}
 
 			if (possibleNotes.length > 0) {
-				for (i in 0...SONG.playerKeyCount) {
+				for (i in 0...keyCount) {
 					if (justPressedArray[i] && !noteDataPossibles[i]) {
-						var colNotes:Array<Note> = possibleNotes.filter(n -> n.noteData == i);
-						if (colNotes.length > 0) {
-							var n = colNotes[0];
-							if (inputMode == "psych" && colNotes.length > 1) {
-								var secondNote = colNotes[1];
-								if (Math.abs(secondNote.strumTime - n.strumTime) < 1.0) {
-									secondNote.kill();
-									notes.remove(secondNote, true);
-									secondNote.destroy();
-									possibleNotes.remove(secondNote);
+						var n:Note = null;
+						var secondNote:Note = null;
+						for (cand in possibleNotes) {
+							if (cand.noteData == i) {
+								if (n == null) {
+									n = cand;
+									if (inputMode != "psych") break;
+								} else {
+									secondNote = cand;
+									break;
 								}
 							}
+						}
 
-							resetHoldTimer(n);
-
-							if (inputMode == "rhythm" && dontHit.contains(n)) {
-								noteMiss(i, n);
-								rythmArray[i] = true;
-							} else {
-								noteDataPossibles[i] = true;
-								noteDataTimes[i] = n.strumTime;
-								goodNoteHit(n);
+					if (n != null) {
+						if (inputMode == "psych" && secondNote != null) {
+							if (Math.abs(secondNote.strumTime - n.strumTime) < 1.0) {
+								secondNote.kill();
+								notes.remove(secondNote, true);
+								secondNote.destroy();
+								possibleNotes.remove(secondNote);
 							}
+						}
+
+						resetHoldTimer(n);
+
+						if (inputMode == "rhythm" && dontHit.contains(n)) {
+							noteMiss(i, n);
+							rythmArray[i] = true;
+						} else {
+							noteDataPossibles[i] = true;
+							goodNoteHit(n);
 						}
 					}
 				}
 			}
+			}
 
-			if (!Options.getData("ghostTapping")) {
-				for (i in 0...justPressedArray.length)
+			var ghostTapping:Bool = Options.getData("ghostTapping");
+			if (!ghostTapping) {
+				for (i in 0...keyCount) {
 					if (justPressedArray[i] && !noteDataPossibles[i] && !rythmArray[i])
 						noteMiss(i);
-			} else {
-				if (Options.getData("animGhostTapping")) {
-					var singDirs = NoteVariables.maniaDirections[SONG.playerKeyCount - 1];
+				}
+			} else if (Options.getData("animGhostTapping")) {
+				var singDirs = (NoteVariables.maniaDirections != null && keyCount <= NoteVariables.maniaDirections.length)
+					? NoteVariables.maniaDirections[keyCount - 1]
+					: null;
 
-					for (i in 0...justPressedArray.length) {
-						if (justPressedArray[i] && !noteDataPossibles[i] && !rythmArray[i]) {
-							playerStrums.members[i].playAnim('pressed');
+				var targetChar:Character = (characterPlayingAs == BF) ? boyfriend : dad;
+				for (i in 0...keyCount) {
+					if (justPressedArray[i] && !noteDataPossibles[i] && !rythmArray[i]) {
+						if (playerStrums.members.length > i && playerStrums.members[i] != null) {
+							playerStrums.members[i].playAnim("pressed");
 							playerStrums.members[i].resetAnim = 0;
+						}
 
-							var animName = 'sing' + singDirs[i];
+						if (targetChar != null && singDirs != null && i < singDirs.length) {
+							var animName = "sing" + singDirs[i];
+							if (targetChar.animation.curAnim != null && targetChar.animation.curAnim.name == animName)
+								targetChar.animation.curAnim.curFrame = 0;
+							else
+								targetChar.playAnim(animName, true);
 
-							if (characterPlayingAs == BF) {
-								if (boyfriend.animation.curAnim != null
-									&& boyfriend.animation.curAnim.name == animName)
-									boyfriend.animation.curAnim.curFrame = 0;
-								else
-									boyfriend.playAnim(animName, true);
-
-								boyfriend.holdTimer = 0;
-							} else {
-								if (dad.animation.curAnim != null
-									&& dad.animation.curAnim.name == animName)
-									dad.animation.curAnim.curFrame = 0;
-								else
-									dad.playAnim(animName, true);
-
-								dad.holdTimer = 0;
-							}
+							targetChar.holdTimer = 0;
 						}
 					}
 				}
 			}
+
 			// PsychEngine: restore song position after accurate hit calculation
 			Conductor.songPosition = lastTime;
 		}
 
-		if (heldArray.contains(true)) {
-			var inputMode:String = Options.getData("inputSystem");
-			notes.forEachAlive(function(note) {
+		if (hasHeld) {
+			var maxHoldTime:Float = Conductor.songPosition + spawnTimeAhead;
+			var hIdx:Int = 0;
+			while (hIdx < notes.members.length) {
+				var note:Note = notes.members[hIdx];
+				if (note == null || !note.exists || !note.alive) {
+					hIdx++;
+					continue;
+				}
+				if (note.strumTime > maxHoldTime) break;
 				note.calculateCanBeHit();
-				if (heldArray[note.noteData] && note.isSustainNote && note.mustPress && note.canBeHit) {
+				var lane:Int = note.noteData;
+				if (lane >= 0 && lane < keyCount && heldArray[lane] && note.isSustainNote && note.mustPress && note.canBeHit) {
 					var parent:Note = note.getParentNote();
 					var parentHit:Bool = (parent == null || parent.wasGoodHit);
 
-					if (inputMode == "cne" || inputMode == "psych" || inputMode == "standard") {
-						// PsychEngine/CodenameEngine behavior: sustain can only be hit after
-						// its strumTime has passed AND parent head note was already hit
-						if (note.strumTime <= Conductor.songPosition && parentHit) {
-							resetHoldTimer(note);
-							goodNoteHit(note);
-						}
-					} else {
-						// Fallback: original behavior (no parent check)
-						resetHoldTimer(note);
+				if (inputMode == "cne" || inputMode == "psych" || inputMode == "standard") {
+					// PsychEngine/CodenameEngine behavior: sustain can only be hit after
+					// its strumTime has passed AND parent head note was already hit
+					if (note.strumTime <= Conductor.songPosition && parentHit) {
+						resetHoldTimer(note, false);
 						goodNoteHit(note);
+					}
+				} else {
+					// Fallback: original behavior (no parent check)
+					resetHoldTimer(note, false);
+					goodNoteHit(note);
+				}
+			}
+			if (hIdx < notes.members.length && notes.members[hIdx] == note)
+				hIdx++;
+		}
+	}
+
+		// Handle premature key releases during sustain notes for Psych and CNE (O(N) single pass)
+		if (inputMode == "psych" || inputMode == "cne") {
+			notes.forEachAlive(function(note:Note) {
+				if (note.mustPress && note.isSustainNote && !note.wasGoodHit && note.canBeHit) {
+					var lane:Int = note.noteData;
+					if (lane >= 0 && lane < keyCount && !heldArray[lane]) {
+						var parent:Note = note.getParentNote();
+						if (parent != null && parent.wasGoodHit) {
+							noteMiss(lane, note);
+							note.tooLate = true;
+							note.kill();
+						}
 					}
 				}
 			});
 		}
 
-		// Handle premature key releases during sustain notes for Psych and CNE
-		var currentInputMode:String = Options.getData("inputSystem");
-		if (currentInputMode == "psych" || currentInputMode == "cne") {
-			for (i in 0...SONG.playerKeyCount) {
-				if (!heldArray[i]) {
-					notes.forEachAlive(function(note:Note) {
-						if (note.mustPress && note.isSustainNote && note.noteData == i && !note.wasGoodHit && note.canBeHit) {
-							var parent:Note = note.getParentNote();
-							if (parent != null && parent.wasGoodHit) {
-								noteMiss(i, note);
-								note.tooLate = true;
-								note.kill();
-							}
-						}
-					});
-				}
+		checkPlayerIdle(false);
+
+		for (spr in playerStrums.members) {
+			if (spr == null || !spr.exists) continue;
+			var id:Int = spr.ID;
+			if (id < 0 || id >= bindsLen) continue;
+
+			if (justPressedArray[id] && (spr.animation.curAnim == null || spr.animation.curAnim.name != "confirm")) {
+				spr.playAnim("pressed");
+				spr.resetAnim = 0;
+			}
+			// PsychEngine behavior: strum always goes to "static" on key release
+			if (releasedArray[id] || (!heldArray[id] && spr.animation.curAnim != null && (spr.animation.curAnim.name == "confirm" || spr.animation.curAnim.name == "pressed"))) {
+				spr.playAnim("static");
+				spr.resetAnim = 0;
 			}
 		}
-
-		handleIdleDance();
-
-		playerStrums.forEach(function(spr) {
-			if (justPressedArray[spr.ID] && (spr.animation.curAnim == null || spr.animation.curAnim.name != 'confirm')) {
-				spr.playAnim('pressed');
-				spr.resetAnim = 0;
-			}
-			// PsychEngine behavior: strum always goes to 'static' on key release
-			// This applies to ALL input modes (standard, psych, cne, rhythm)
-			if (releasedArray[spr.ID] || (!heldArray[spr.ID] && spr.animation.curAnim != null && (spr.animation.curAnim.name == 'confirm' || spr.animation.curAnim.name == 'pressed'))) {
-				spr.playAnim('static');
-				spr.resetAnim = 0;
-			}
-		});
 	} else {
-		notes.forEachAlive(function(note) {
-			if (note.shouldHit && note.mustPress && note.strumTime <= Conductor.songPosition) {
+		var maxBotTime:Float = Conductor.songPosition + spawnTimeAhead;
+		var bIdx:Int = 0;
+		while (bIdx < notes.members.length) {
+			var note:Note = notes.members[bIdx];
+			if (note != null && note.strumTime > maxBotTime) break;
+			if (note != null && note.exists && note.alive && note.shouldHit && note.mustPress && note.strumTime <= Conductor.songPosition) {
 				resetHoldTimer(note);
 				goodNoteHit(note);
 			}
-		});
+			if (bIdx < notes.members.length && notes.members[bIdx] == note)
+				bIdx++;
+		}
 
-		playerStrums.forEach(function(spr) {
-			if (spr.animation.finished)
+		for (spr in playerStrums.members) {
+			if (spr != null && spr.exists && spr.animation.finished)
 				spr.playAnim("static");
-		});
+		}
 
-		handleIdleDance();
+		checkPlayerIdle(true);
 	}
 }
-
 
 
 
@@ -3647,11 +3747,6 @@ function keyShit() {
 		else {
 			if (note.mustPress)
 				canMiss = true;
-		}
-
-			if (isResortSkin) {
-
-			resortUI.noteMiss(playerStrums);
 		}
 
 		if (canMiss && !invincible && !Options.getData("botplay")) {
@@ -3731,9 +3826,6 @@ function keyShit() {
 			}
 		}
 		#end
-		if (isResortSkin) {
-			resortUI.noteHit(note, combo, playerStrums);
-		}
 		if (!note.wasGoodHit) {
 			if (note.shouldHit && note.isSustainNote)
 				health += 0.02;
@@ -3757,6 +3849,8 @@ function keyShit() {
 			if (note.singAnimPrefix != 'sing') {
 				singAnim = singAnim.replace('sing', note.singAnimPrefix);
 			}
+			resetHoldTimer(note, false);
+			var noteIdx:Int = -1;
 			if (characterPlayingAs == BF) {
 				playAnimOnNote(boyfriend, note, singAnim);
 
@@ -3765,9 +3859,10 @@ function keyShit() {
 				} else {
 					call("playerOneSing", lua_Data);
 				}
+				noteIdx = notes.members.indexOf(note);
 				call('playerOneSingExtra', [
 					Math.abs(note.noteData),
-					notes.members.indexOf(note),
+					noteIdx,
 					note.arrow_Type,
 					note.isSustainNote
 				]);
@@ -3793,7 +3888,7 @@ function keyShit() {
 			if (note.shouldHit && !note.isSustainNote) {
 				combo++;
 				maxCombo = Std.int(Math.max(maxCombo, combo));
-				popUpScore(note.strumTime, note.noteData % getCorrectKeyCount(true), setNoteDiff);
+				popUpScore(note.strumTime, note.noteData % getCorrectKeyCount(true), setNoteDiff, note);
 
 				if (hitSoundString != "none") {
 					hitsound.play(true);
@@ -3808,7 +3903,7 @@ function keyShit() {
 			vocals.volume = 1;
 
 			if (!note.isSustainNote) {
-				invalidateNote(note);
+				invalidateNote(note, noteIdx);
 			}
 		}
 		call("goodNoteHitPost", [
@@ -3836,14 +3931,15 @@ function keyShit() {
 		}
 
 		set("curStep", curStep);
-		call("stepHit", [curStep]);
+		_ONE_ARG[0] = curStep;
+		call("stepHit", _ONE_ARG);
 	}
 
 	function danceCharacter(char:Character) {
+		if (char == null) return;
 		if (!char.isCharacterGroup) {
-			if (char.animation.curAnim != null && !char.animation.curAnim.name.startsWith('sing'))
-				char.dance(altAnim);
-		} else {
+			char.tryDance();
+		} else if (char.otherCharacters != null) {
 			for (character in char.otherCharacters) {
 				danceCharacter(character);
 			}
@@ -3853,31 +3949,35 @@ function keyShit() {
 	override function beatHit() {
 		super.beatHit();
 
-		if (generatedMusic && startedCountdown)
-			notes.sort(FlxSort.byY, (Options.getData("downscroll") ? FlxSort.ASCENDING : FlxSort.DESCENDING));
+		// NoteGroup.draw() renders sustains before head notes in DESCENDING strumTime order,
+		// so per-beat FlxSort.byY is unnecessary.
 
-		if (SONG.notes[Math.floor(curStep / Conductor.stepsPerSection)] != null) {
+		// Sections no longer have to be exactly `stepsPerSection` steps long
+		// (charts with mid section tempo changes get shorter/longer ones), so the
+		// active section is resolved through the Conductor timeline instead of
+		// dividing the step counter.
+		var activeSection:Int = Conductor.getSectionAtTime(Conductor.songPosition);
+		if (activeSection < 0) activeSection = 0;
+
+		if (SONG.notes[activeSection] != null) {
+			var prevSection:Int = Conductor.getSectionAtTime(Conductor.songPosition - Conductor.stepCrochet);
+			var sectionChanged:Bool = activeSection != prevSection;
+
 			if (timeBarStyle == 'leather engine'
-				&& Math.floor(curStep / Conductor.stepsPerSection) != Math.floor((curStep - 1) / Conductor.stepsPerSection)
+				&& sectionChanged
 				&& SONG.chartType != VSLICE) {
-				var target:FlxColor = SONG.notes[Math.floor(curStep / Conductor.stepsPerSection)].mustHitSection ? boyfriend.barColor : dad.barColor;
+				var target:FlxColor = SONG.notes[activeSection].mustHitSection ? boyfriend.barColor : dad.barColor;
 				FlxTween.color(timeBar.bar, Conductor.crochet * 0.002, timeBar.bar.color, target);
 			}
 
 			if (healthBarStyleData != null
 				&& healthBarStyleData.style == "by type"
-				&& Math.floor(curStep / Conductor.stepsPerSection) != Math.floor((curStep - 1) / Conductor.stepsPerSection)
+				&& sectionChanged
 				&& SONG.chartType != VSLICE) {
-				var target:FlxColor = SONG.notes[Math.floor(curStep / Conductor.stepsPerSection)].mustHitSection ? boyfriend.barColor : dad.barColor;
+				var target:FlxColor = SONG.notes[activeSection].mustHitSection ? boyfriend.barColor : dad.barColor;
 				healthBarStyleData.curR = target.redFloat;
 				healthBarStyleData.curG = target.greenFloat;
 				healthBarStyleData.curB = target.blueFloat;
-			}
-
-			if (SONG.notes[Math.floor(curStep / Conductor.stepsPerSection)].changeBPM) {
-				Conductor.changeBPM(SONG.notes[Math.floor(curStep / Conductor.stepsPerSection)].bpm, songMultiplier);
-				/*Note.applyColorQuants(notes.members);
-						Note.applyColorQuants(unspawnNotes); */
 			}
 		}
 
@@ -3895,16 +3995,10 @@ function keyShit() {
 			camHUD.zoom += 0.03 * cameraZoomStrength;
 		}
 
-		for (icon in iconP1) {
-			if (icon != null)
-				icon.scale.add(0.2 * icon.startSize, 0.2 * icon.startSize);
+		if (hud != null) {
+			hud.bopIcons();
+			hud.updateIcons(0, dad, boyfriend, songMultiplier);
 		}
-
-		for (icon in iconP2) {
-			if (icon != null)
-				icon.scale.add(0.2 * icon.startSize, 0.2 * icon.startSize);
-		}
-		updateHealthIcons(0);
 
 
 		if (gfSpeed < 1)
@@ -3928,7 +4022,8 @@ function keyShit() {
 
 		stage.beatHit();
 
-		call("beatHit", [curBeat]);
+		_ONE_ARG[0] = curBeat;
+		call("beatHit", _ONE_ARG);
 	}
 
 	function updateRatingText() {
@@ -3936,10 +4031,6 @@ function keyShit() {
 			ratingText.text = getRatingText();
 			ratingText.screenCenter(Y);
 			ratingText.y += Options.getData("ratingTextOffset")[1];
-			if (isResortSkin) {
-				ratingText.setFormat(Paths.font("freeplaytext.ttf"), 20, FlxColor.WHITE, LEFT);
-				ratingText.setBorderStyle(OUTLINE, FlxColor.BLACK, 2);
-			}
 		}
 	}
 
@@ -3971,7 +4062,6 @@ function keyShit() {
 		var MA:Int = ratingArray[1] + ratingArray[2] + ratingArray[3] + ratingArray[4];
 		var PA:Int = MA - ratingArray[1];
 
-		// Redondeamos para mostrar bonito
 var currentNps:String = Std.string(nps);
 var peakNps:String = Std.string(npsPeak);
 
@@ -3996,14 +4086,12 @@ var peakNps:String = Std.string(npsPeak);
 		switch (SONG.ui_Skin) {
 			case "voiid":
 				return buildText(["Krazy", "Sick", "Good", "Guh", "Mid"]);
-			case "Resort":
-				return buildText(["Marvelous", "Sick", "Good", "Okey", "Bad"]);
 			case "Corrupted":
 				return buildText(["Marvelous", "Sick", "Good", "Okey", "Bad"]);
 			case "scalable cel":
 				return buildText(["Marvelous", "Perfect", "Great", "Good", "Bad"]);
 			default:
-				return buildText(["Glorious", "Great", "Nice", "Auful", "Rusty"]);
+				return buildText(["Marvelous", "Sick", "Good", "Bad", "Shit"]);
 		}
 	}
 
@@ -4098,7 +4186,7 @@ var peakNps:String = Std.string(npsPeak);
 		addCharacter(boyfriend, true);
 
 		add(stage.foregroundSprites);
-	}
+			}
 
 	function cacheEventCharacter(event:Array<Dynamic>) {
 		removeBgStuff();
@@ -4112,16 +4200,20 @@ var peakNps:String = Std.string(npsPeak);
 				case "dad" | "opponent" | "1":
 					dad = swapCharacterEvent(dad, dadMap.get(event[3]), function() {
 						lastTurn = "";
-						if (cameraEventHandler != null) cameraEventHandler.dad = dad;
 					});
+					#if CAMERA_TOOLS
+					if (cameraEventHandler != null) cameraEventHandler.dad = dad;
+					#end
 					refreshIcons(dad, false);
 					setupLuaScripts();
 					applyHealthBarStyle();
 				case "bf" | "boyfriend" | "player" | "0":
 					boyfriend = cast swapCharacterEvent(boyfriend, bfMap.get(event[3]), function() {
 						lastTurn = "";
-						if (cameraEventHandler != null) cameraEventHandler.boyfriend = boyfriend;
 					});
+					#if CAMERA_TOOLS
+					if (cameraEventHandler != null) cameraEventHandler.boyfriend = boyfriend;
+					#end
 					refreshIcons(boyfriend, true);
 					setupLuaScripts();
 					applyHealthBarStyle();
@@ -4134,28 +4226,16 @@ var peakNps:String = Std.string(npsPeak);
 	}
 
 	function updateSongInfoText() {
-		if (FlxG.sound.music == null) return;
-		var songThingy:Float = songLength - FlxG.sound.music.time;
-
+		if (hud == null) return;
+		var songThingy:Float = (FlxG.sound.music != null) ? (songLength - FlxG.sound.music.time) : songLength;
 		var seconds:Int = Math.floor(songThingy / 1000);
 		seconds = Std.int(seconds / songMultiplier);
-		if (seconds < 0)
-			seconds = 0;
-
-		var suffix:String = (Options.getData("botplay") ? " (BOT)" : "") + (Options.getData("noDeath") ? " (NO DEATH)" : "");
-
-		switch (timeBarStyle.toLowerCase()) {
-			default: // includes 'leather engine'
-				timeBar.text.text = SONG.song + " ~ " + storyDifficultyStr + ' (${FlxStringUtil.formatTime(seconds, false)})$suffix';
-			case "psych engine":
-				timeBar.text.text = '${FlxStringUtil.formatTime(seconds, false)}$suffix';
-			case "old kade engine":
-				timeBar.text.text = SONG.song + suffix;
-		}
-		timeBar.text.screenCenter(X);
+		if (seconds < 0) seconds = 0;
+		hud.updateTime(seconds, SONG.song, storyDifficultyStr, timeBarStyle, diedInNoDeath);
 	}
 
 	inline function set(name:String, data:Any, ?executeOn:ExecuteOn = BOTH) {
+		if (scripts == null) return;
 		for (script in scripts) {
 			if (script.executeOn == executeOn || executeOn == BOTH) {
 				script.set(name, data);
@@ -4165,7 +4245,8 @@ var peakNps:String = Std.string(npsPeak);
 
 	override function call(func:String, ?args:Array<Any>, executeOn:ExecuteOn = BOTH) {
 		super.call(func, args);
-		for (script in scripts) {
+		if (scripts == null) return;
+		for (key => script in scripts) {
 			if ((script.executeOn == executeOn || executeOn == BOTH)) {
 				script.call(func, args);
 			}
@@ -4173,6 +4254,8 @@ var peakNps:String = Std.string(npsPeak);
 	}
 
 	inline function setupLuaScripts() {
+		_luaConductor.bpmChangeMap = Conductor.bpmChangeMap;
+		_luaConductor.timeScaleChangeMap = Conductor.timeScaleChangeMap;
 		#if LUA_ALLOWED
 		{
 
@@ -4285,6 +4368,7 @@ var peakNps:String = Std.string(npsPeak);
 		scripts.clear();
 		ColorSwap.colorSwapCache.clear();
 		Note.framesCache.clear();
+		Note.clearFallbackCaches();
 		StrumNote.clearCache();
 		NoteSplash.clearCache();
 	}
@@ -4356,8 +4440,15 @@ var peakNps:String = Std.string(npsPeak);
 		}
 
 		for (event in events) {
-			if (event[0].toLowerCase() == "change keycount" || event[0].toLowerCase() == "change mania") {
-				maniaChanges.push([event[1], Std.parseInt(event[2]), Std.parseInt(event[3])]);
+			var evName = Std.string(event[0]).toLowerCase();
+			if (evName == "change keycount" || evName == "change mania" || evName == "change keys") {
+				var pkStr:String = (event.length > 2) ? StringTools.trim(Std.string(event[2])) : "";
+				var kStr:String = (event.length > 3) ? StringTools.trim(Std.string(event[3])) : "";
+				var pKeys:Null<Int> = Std.parseInt(pkStr);
+				var oKeys:Null<Int> = Std.parseInt(kStr);
+				if (pKeys == null || pKeys < 1) pKeys = (oKeys != null && oKeys >= 1) ? oKeys : (SONG.playerKeyCount != null && SONG.playerKeyCount > 0 ? SONG.playerKeyCount : 4);
+				if (oKeys == null || oKeys < 1) oKeys = pKeys;
+				maniaChanges.push([event[1], pKeys, oKeys]);
 			}
 		}
 
@@ -4469,14 +4560,32 @@ var peakNps:String = Std.string(npsPeak);
 		{
 		if (FlxG.state != this)
 			return;
+		var key = noteType.toLowerCase();
+		var candidates:Array<String> = [
+			noteType,
+			noteType.toLowerCase(),
+			noteType.toUpperCase(),
+			noteType.charAt(0).toUpperCase() + noteType.substr(1).toLowerCase(),
+			noteType.charAt(0).toUpperCase() + noteType.substr(1)
+		];
 		#if LUA_ALLOWED
-		if (!scripts.exists(noteType.toLowerCase()) && Assets.exists(Paths.lua("arrow types/" + noteType.toLowerCase()))) {
-			scripts.set(noteType.toLowerCase(), new LuaScript(Paths.getModPath(Paths.lua("arrow types/" + noteType.toLowerCase()))));
+		if (!scripts.exists(key)) {
+			for (cand in candidates) {
+				if (Assets.exists(Paths.lua("arrow types/" + cand))) {
+					scripts.set(key, new LuaScript(Paths.getModPath(Paths.lua("arrow types/" + cand))));
+					break;
+				}
+			}
 		}
 		#end
 		#if HSCRIPT_ALLOWED
-		if (Assets.exists(Paths.hx("data/arrow types/" + noteType.toLowerCase()))) {
-			scripts.set(noteType.toLowerCase(), new HScript(Paths.hx("data/arrow types/" + noteType.toLowerCase())));
+		if (!scripts.exists(key)) {
+			for (cand in candidates) {
+				if (Assets.exists(Paths.hx("data/arrow types/" + cand))) {
+					scripts.set(key, new HScript(Paths.hx("data/arrow types/" + cand)));
+					break;
+				}
+			}
 		}
 		#end
 	    }
@@ -4512,76 +4621,28 @@ var peakNps:String = Std.string(npsPeak);
 	}
 	private function createIcon(charIcon:String, isPlayer:Bool):HealthIcon
 	{
-		var icon = new HealthIcon(charIcon, isPlayer);
-		icon.y = healthBar.y - (icon.height / 2) - icon.offsetY;
-		icon.cameras = [camHUD];
-
-		add(icon);
-		return icon;
+		return hud != null ? hud.createIcon(charIcon, isPlayer) : null;
 	}
 
 	function getHealthIcons(char:Character):Array<String>
 	{
-		if (char.config == null || char.config.healthIcon == null)
-			return [char.icon];
-
-		if (Std.isOfType(char.config.healthIcon, Array))
-			return cast char.config.healthIcon;
-
-		return [cast char.config.healthIcon];
+		return PlayStateHUD.getHealthIcons(char);
 	}
 
 	function getIconData(char:Character, index:Int):Dynamic
 	{
-		if (char.config == null || char.config.icons == null || index >= char.config.icons.length)
-			return null;
-
-		return char.config.icons[index];
+		return PlayStateHUD.getIconData(char, index);
 	}
 
 	function getIconOffset(char:Character, index:Int):{x:Float, y:Float}
 	{
-		var data = getIconData(char, index);
-
-		var offX:Float = (data != null && data.offset != null && data.offset.length > 0) ? data.offset[0] : 0;
-		var offY:Float = (data != null && data.offset != null && data.offset.length > 1) ? data.offset[1] : 0;
-
-		return {x: offX, y: offY};
+		return PlayStateHUD.getIconOffset(char, index);
 	}
 
 	function refreshIcons(char:Character, isPlayer:Bool):Void
 	{
-		var iconList = getHealthIcons(char);
-
-		var oldArray:Array<HealthIcon> = isPlayer ? iconP1 : iconP2;
-		var oldMain:HealthIcon = (oldArray != null && oldArray.length > 0) ? oldArray[0] : null;
-
-		var newIcons:Array<HealthIcon> = [];
-		for (i in 0...iconList.length)
-		{
-			var icon = createIcon(iconList[i], isPlayer);
-			if (oldMain != null)
-			{
-				icon.visible = oldMain.visible;
-				icon.alpha = oldMain.alpha;
-				icon.cameras = oldMain.cameras;
-				icon.x = oldMain.x;
-				icon.y = oldMain.y;
-				icon.angle = oldMain.angle;
-			}
-			newIcons.push(icon);
-		}
-
-		for (icon in oldArray)
-		{
-			remove(icon);
-			icon.destroy();
-		}
-
-		if (isPlayer)
-			iconP1 = newIcons;
-		else
-			iconP2 = newIcons;
+		if (hud != null)
+			hud.refreshIcons(char, isPlayer);
 	}
 	public function setupUISkinConfigs(skin:String)
 	{
@@ -4658,12 +4719,12 @@ var peakNps:String = Std.string(npsPeak);
 
 	@:noCompletion
 	inline private function set_timeBarBG(value:FlxSprite):FlxSprite {
-		return timeBar.bg = value;
+		return timeBar != null ? (timeBar.bg = value) : null;
 	}
 
 	@:noCompletion
 	inline private function get_timeBarBG():FlxSprite {
-		return timeBar.bg;
+		return timeBar != null ? timeBar.bg : null;
 	}
 
 	function collectAllActiveSprites():Array<FlxSprite> {
@@ -4704,4 +4765,14 @@ var peakNps:String = Std.string(npsPeak);
 			}
 		}
 	}
+
+	function onPreCreate():Void {}
+
+	function resolveCharacterPlayingAs():Void {}
+
+	function allowDebugMenus():Bool {
+		return !Options.getData("disableDebugMenus");
+	}
+
+	function onPlayerDeath():Void {}
 }

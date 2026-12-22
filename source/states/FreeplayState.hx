@@ -19,6 +19,7 @@ import game.Highscore;
 import game.FreeplaySong;
 import ui.HealthIcon;
 import ui.Alphabet;
+import ui.SongItem;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
@@ -45,12 +46,8 @@ class FreeplayState extends MusicBeatState {
 	public var intendedScore:Int = 0;
 	
 	public var visibleCount:Int = 3;
-	public var songBGs:Array<FlxSprite> = [];
-
-	public var grpSongs:FlxTypedGroup<FlxText>;
+	public var songItems:Array<SongItem> = [];
 	public var curPlaying:Bool = false;
-
-	public var iconArray:Array<HealthIcon> = [];
 
 	public static var songsReady:Bool = false;
 	var songBG:FlxSprite;
@@ -67,7 +64,6 @@ class FreeplayState extends MusicBeatState {
 
 	public var canEnterSong:Bool = true;
 
-
 	#if (target.threaded)
 	public var loading_songs:Thread;
 	public var stop_loading_songs:Bool = false;
@@ -75,15 +71,11 @@ class FreeplayState extends MusicBeatState {
 
 	public var lastSelectedSong:Int = -1;
 
-	var composerLabel:Array<FlxText> = [];
-	var composerValue:Array<FlxText> = [];
-	var charterLabel:Array<FlxText> = [];
-	var charterValue:Array<FlxText> = [];
+	var lastPlayButtonHover:Bool = false;
 	var difficultyBox:FlxSprite;
 	var diffBGs:Array<FlxSprite> = [];
 	var diffTexts:Array<FlxText> = [];
 	var playButton:FlxSprite;
-	var starArrays:Array<Array<FlxSprite>> = [];
 
 
 	/**
@@ -264,116 +256,16 @@ function updateFreeplayBG(song:FreeplaySong):Void {
 
 
 var firstVisibleIndex:Int = 0;
+var lastLayoutSelected:Int = -1;
 function createVisibleSongs():Void {
-    grpSongs = new FlxTypedGroup<FlxText>();
-    add(grpSongs);
+	songItems = [];
+	for (i in 0...visibleCount) {
+		var item = new SongItem();
+		add(item);
+		songItems.push(item);
+	}
 
-    songBGs = [];
-    iconArray = [];
-    composerLabel = [];
-    composerValue = [];
-    charterLabel = [];
-    charterValue = [];
-    starArrays = [];
-
-    for (i in 0...visibleCount) {
-        var bg = new FlxSprite(40, 0, Paths.gpuBitmap("mainmenu/freeplay/SongBox"));
-        add(bg);
-        songBGs.push(bg);
-
-        var icon:HealthIcon = null;
-        if (Options.getData("healthIcons")) {
-            icon = new HealthIcon("");
-            add(icon);
-            iconArray.push(icon);
-        }
-
-        var songText = new FlxText(50, 0, 600, "");
-        songText.setFormat(Paths.font("Contb___.ttf"), 38, FlxColor.BLACK, LEFT);
-        add(songText);
-        grpSongs.add(songText);
-
-        var compLbl = new FlxText(50, 0, 120, "COMPOSER");
-        compLbl.setFormat(Paths.font("Contb___.ttf"), 20, FlxColor.WHITE, LEFT);
-        add(compLbl);
-        composerLabel.push(compLbl);
-
-        var compVal = new FlxText(170, 0, 400, "");
-        compVal.setFormat(Paths.font("Contb___.ttf"), 20, FlxColor.WHITE, LEFT);
-        add(compVal);
-        composerValue.push(compVal);
-
-        var chartLbl = new FlxText(50, 0, 120, "CHARTER");
-        chartLbl.setFormat(Paths.font("Contb___.ttf"), 20, FlxColor.WHITE, LEFT);
-        add(chartLbl);
-        charterLabel.push(chartLbl);
-
-        var chartVal = new FlxText(170, 0, 400, "");
-        chartVal.setFormat(Paths.font("Contb___.ttf"), 20, FlxColor.WHITE, LEFT);
-        add(chartVal);
-        charterValue.push(chartVal);
-
-        var stars:Array<FlxSprite> = [];
-        for (j in 0...3) {
-            var star = new FlxSprite(0, 0, Paths.gpuBitmap("mainmenu/freeplay/EmpyStar"));
-            add(star);
-            stars.push(star);
-        }
-        starArrays.push(stars);
-    }
-
-    updateSongPositions();
-}
-
-
-
-function updateVisibleSongs():Void {
-    var startIndex = Math.max(0, Math.min(curSelected - 1, songs.length - visibleCount));
-    for (i in 0...visibleCount) {
-        var songIndex:Int = Std.int(startIndex) + i;
-	
-
-        var bg:FlxSprite = songBGs[i];
-        var songText:FlxText = cast grpSongs.members[i];
-        var icon:HealthIcon = (i < iconArray.length) ? iconArray[i] : null;
-        var compVal:FlxText = composerValue[i];
-        var chartVal:FlxText = charterValue[i];
-
-        if (songIndex >= songs.length) {
-            bg.visible = songText.visible = false;
-            if (icon != null) icon.visible = false;
-            continue;
-        }
-
-        var song = songs[songIndex];
-        var meta = song.metadata;
-
-        songText.text = song.name;
-        if (icon != null) icon.setupIcon(song.icon);
-        compVal.text = meta?.composer ?? "perroxd";
-        chartVal.text = meta?.charter ?? "perroxd";
-
-        var isSelected = (songIndex == curSelected);
-        var scale:Float = isSelected ? 1 : 0.7;
-        bg.scale.set(scale, scale);
-        songText.scale.set(scale, scale);
-        if (icon != null) icon.scale.set(scale, scale);
-
-        var baseY:Float = 100 + i * 200;
-        bg.y = baseY - 50;
-        songText.y = baseY;
-        if (icon != null) icon.y = baseY - 10;
-        bg.visible = songText.visible = true;
-        if (icon != null) icon.visible = true;
-    }
-}
-
-function scrollSongs(direction:Int):Void {
-    curSelected += direction;
-    if (curSelected < 0) curSelected = 0;
-    if (curSelected >= songs.length) curSelected = songs.length - 1;
-
-    updateSongPositions();
+	updateSongPositions();
 }
 
 function createDifficultyUI():Void {
@@ -416,110 +308,32 @@ function updateDifficultyUI():Void {
 function updateSongPositions():Void {
 	if (songs.length == 0) return;
 
+	var prevSelected:Int = lastLayoutSelected;
+	var prevFirst:Int = firstVisibleIndex;
+	lastLayoutSelected = curSelected;
+
 	firstVisibleIndex = curSelected - Std.int(visibleCount / 2);
 	if (firstVisibleIndex < 0) firstVisibleIndex = 0;
 	if (firstVisibleIndex > songs.length - visibleCount)
 		firstVisibleIndex = songs.length - visibleCount;
 	if (firstVisibleIndex < 0) firstVisibleIndex = 0;
 
+	var shift:Int = (prevSelected < 0) ? 0 : firstVisibleIndex - prevFirst;
+
 	for (i in 0...visibleCount) {
 		var songIndex = firstVisibleIndex + i;
-
-		var bg:FlxSprite = songBGs[i];
-		var songText:FlxText = cast grpSongs.members[i];
-		var icon:HealthIcon = (i < iconArray.length) ? iconArray[i] : null;
-		var compLbl:FlxText = composerLabel[i];
-		var compVal:FlxText = composerValue[i];
-		var chartLbl:FlxText = charterLabel[i];
-		var chartVal:FlxText = charterValue[i];
+		var item = songItems[i];
 
 		if (songIndex >= songs.length) {
-			bg.visible = songText.visible = false;
-			if (icon != null) icon.visible = false;
-			compLbl.visible = compVal.visible = false;
-			chartLbl.visible = chartVal.visible = false;
-			for (star in starArrays[i]) star.visible = false;
+			item.setItemVisible(false);
 			continue;
 		}
 
 		var song = songs[songIndex];
-		var meta = song.metadata;
-
-		songText.text = song.name;
-		if (icon != null) icon.setupIcon(song.icon);
-		compVal.text = meta?.composer ?? "perroxd";
-		chartVal.text = meta?.charter ?? "perroxd";
-
 		var isSelected:Bool = (songIndex == curSelected);
-		var scale:Float = isSelected ? 1 : 0.7;
-		var offsetX:Float = isSelected ? 0 : -100;
-		var iconExtraX:Float = isSelected ? 0 : 80;
-		var selChartLblOff:Float = isSelected ? -30 : 0;
-		var selChartValOff:Float = isSelected ? 90 : 0;
-		var selCompLblOff:Float = isSelected ? 70 : 0;
-		var selCompValOff:Float = isSelected ? 110 : 0;
-		var locobots:Float = isSelected ? 20 : 0;
-		var baseY:Float = 100 + i * 200;
 
-		bg.scale.set(scale, scale);
-		songText.scale.set(scale, scale);
-		if (icon != null)
-	icon.setGraphicSize(Std.int(icon.width * scale));
-
-		compLbl.scale.set(scale, scale);
-		compVal.scale.set(scale, scale);
-		chartLbl.scale.set(scale, scale);
-		chartVal.scale.set(scale, scale);
-
-		bg.x = 40 + offsetX;
-		bg.y = baseY - 50;
-
-		songText.x = 50 + 160 + offsetX;
-		songText.y = baseY;
-
-		if (icon != null) {
-			icon.x = 50 + offsetX + iconExtraX;
-			icon.y = baseY - 10;
-			icon.visible = true;
-		}
-
-		chartLbl.x = 50 + 180 + offsetX + 40 + selChartLblOff;
-		chartLbl.y = baseY + 80 + locobots;
-
-		chartVal.x = chartLbl.x + 50 + selChartValOff;
-		chartVal.y = chartLbl.y;
-
-		compLbl.x = chartLbl.x + 170 + selCompLblOff;
-		compLbl.y = chartLbl.y;
-
-		compVal.x = compLbl.x + 50 + selCompValOff;
-		compVal.y = chartLbl.y;
-
-		var starCount:Int = Highscore.getSongStars(song.name, curDiffString);
-		var stars = starArrays[i];
-
-		for (j in 0...stars.length) {
-			var star = stars[j];
-
-			star.loadGraphic(Paths.gpuBitmap(
-				j < starCount ? "mainmenu/freeplay/Star" : "mainmenu/freeplay/EmpyStar"
-			));
-
-			if (isSelected) {
-				star.x = bg.x + bg.width - 120 - (j * 50);
-				star.y = bg.y;
-			} else {
-				star.x = bg.x + bg.width - 200 - (j * 40);
-				star.y = bg.y + 25;
-			}
-
-			star.scale.set(scale, scale);
-			star.visible = true;
-		}
-
-		bg.visible = songText.visible = true;
-		compLbl.visible = compVal.visible = true;
-		chartLbl.visible = chartVal.visible = true;
+		item.updateData(song, curDiffString);
+		item.updateLayout(i, isSelected, shift);
 	}
 }
 
@@ -539,26 +353,23 @@ function updateSongPositions():Void {
 				if (playButton != null) {
 			var hover = FlxG.mouse.overlaps(playButton);
 
-			if (hover) {
+			if (hover != lastPlayButtonHover) {
+				lastPlayButtonHover = hover;
 				playButton.loadGraphic(
-					Paths.gpuBitmap("mainmenu/freeplay/PlayButton")
+					Paths.gpuBitmap(hover ? "mainmenu/freeplay/PlayButton" : "mainmenu/freeplay/PlayButton Unselected")
 				);
+			}
 
-				if (FlxG.mouse.justPressed) {
-					playSong(songs[curSelected].name, curDiffString);
-				}
-			} else {
-				playButton.loadGraphic(
-					Paths.gpuBitmap("mainmenu/freeplay/PlayButton Unselected")
-				);
+			if (hover && FlxG.mouse.justPressed) {
+				playSong(songs[curSelected].name, curDiffString);
 			}
 		}
 
-
-		if (FlxG.sound.music.playing)
+		if (FlxG.sound.music != null && FlxG.sound.music.playing)
 			Conductor.songPosition = FlxG.sound.music.time;
-		for (i in 0...iconArray.length) {
-			var icon:HealthIcon = iconArray[i];
+
+		for (i in 0...songItems.length) {
+			var icon:HealthIcon = songItems[i].icon;
 			if (icon == null) continue;
 
 			var visibleIndex = curSelected - firstVisibleIndex;
@@ -675,20 +486,23 @@ function updateSongPositions():Void {
 
 				FlxG.sound.list.add(vocals);
 
-				FlxG.sound.music = new FlxSound().loadEmbedded(Paths.inst(curSong.name.toLowerCase(), curDiffString.toLowerCase(), mix));
-				FlxG.sound.music.persist = true;
-				FlxG.sound.music.looped = true;
-				FlxG.sound.music.volume = 0.7;
+				var inst = Paths.inst(curSong.name.toLowerCase(), curDiffString.toLowerCase(), mix);
+				if (Assets.exists(inst)) {
+					FlxG.sound.music = new FlxSound().loadEmbedded(inst);
+					FlxG.sound.music.persist = true;
+					FlxG.sound.music.looped = true;
+					FlxG.sound.music.volume = 0.7;
 
-				FlxG.sound.list.add(FlxG.sound.music);
+					FlxG.sound.list.add(FlxG.sound.music);
 
-				FlxG.sound.music.play();
-				vocals.play();
+					FlxG.sound.music.play();
+					vocals.play();
+				}
 					lastSelectedSong = curSelected;
 
 					var visibleIndex = curSelected - firstVisibleIndex;
-					if (visibleIndex >= 0 && visibleIndex < iconArray.length) {
-						scaleIcon = iconArray[visibleIndex];
+					if (visibleIndex >= 0 && visibleIndex < songItems.length) {
+						scaleIcon = songItems[visibleIndex].icon;
 					}
 
 			}
@@ -885,10 +699,16 @@ function changeSelection(change:Int = 0) {
 		(curSong?.menuConfig?.showStats) ?? true;
 
 	if (Options.getData("freeplayMusic") && curSelected >= 0) {
-		FlxG.sound.playMusic(Paths.inst(curSong.name, curDiffString.toLowerCase()), 0.7);
+		var inst = Paths.inst(curSong.name, curDiffString.toLowerCase());
+		if (Assets.exists(inst)) {
+			FlxG.sound.playMusic(inst, 0.7);
 
-		if (vocals != null && vocals.active && vocals.playing)
-			destroyFreeplayVocals(false);
+			if (vocals != null && vocals.active && vocals.playing)
+				destroyFreeplayVocals(false);
+		} else {
+			if (vocals != null && vocals.active && vocals.playing)
+				destroyFreeplayVocals(false);
+		}
 	}
 
 	intendedScore = Highscore.getScore(curSong.name, curDiffString);
@@ -898,20 +718,27 @@ function changeSelection(change:Int = 0) {
 	changeDiff();
 	createDifficultyUI();
 
-		if (iconArray.length > 0) {
-		for (icon in iconArray) {
-			icon.alpha = 0.6;
-			if (icon.animation.curAnim != null)
-				icon.animation.play("neutral");
+		if (songItems.length > 0) {
+		for (item in songItems) {
+			if (item.icon != null) {
+				item.icon.alpha = 0.6;
+				if (item.icon.animation.curAnim != null)
+					item.icon.animation.play("neutral");
+			}
 		}
 
 		var visibleIndex = curSelected - firstVisibleIndex;
-		if (visibleIndex >= 0 && visibleIndex < iconArray.length) {
-			var selectedIcon = iconArray[visibleIndex];
-			selectedIcon.alpha = 1;
-			selectedIcon.animation.play("neutral");
+		if (visibleIndex >= 0 && visibleIndex < songItems.length) {
+			var selectedIcon = songItems[visibleIndex].icon;
+			if (selectedIcon != null) {
+				selectedIcon.alpha = 1;
+				selectedIcon.animation.play("neutral");
+				scaleIcon = selectedIcon;
+			}
 		}
 	}
+
+	lastSelectedSong = curSelected;
 
 
 
@@ -951,6 +778,9 @@ function changeSelection(change:Int = 0) {
 				0.2 * scaleIcon.startSize
 			);
 		}
+
+		for (item in songItems)
+			item.beatHit();
 	}
 
 }

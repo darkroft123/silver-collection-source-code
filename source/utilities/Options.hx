@@ -24,7 +24,34 @@ class Options {
 
 	public static var defaultOptions:DefaultOptions;
 
+	public static var currentUser(default, null):String = "";
+	public static var sessionActive(default, null):Bool = false;
 
+	public static function setSession(user:String, token:String):Void {
+		currentUser = user;
+		sessionActive = (user != null && user != "" && token != null && token != "");
+		setData(user, "sessionUser", "main");
+		setData(token, "sessionToken", "main");
+		game.Highscore.load();
+		clearOnlineScores();
+	}
+
+	public static function clearSession():Void {
+		currentUser = "";
+		sessionActive = false;
+		setData("", "sessionUser", "main");
+		setData("", "sessionToken", "main");
+		game.Highscore.load();
+		clearOnlineScores();
+	}
+
+	public static function getSessionToken():String {
+		return getData("sessionToken", "main");
+	}
+
+	public static function isLogged():Bool {
+		return sessionActive;
+	}
 
 	public static function clearGlobalScores():Void {
 		setData(new Map<String, Dynamic>(), "songScores", "scores");
@@ -43,6 +70,7 @@ class Options {
 		createSave("autosave", "autosave");
 		createSave("modlist", "modlist");
 		createSave("progress", "progress");
+		createSave("gamejolt", "gamejolt");
 
 		defaultOptions = Json.parse(Assets.getText(Paths.json("defaultOptions")));
 
@@ -74,8 +102,26 @@ class Options {
 		if (getData("songStars", "scores") == null)
 			setData(new Map<String, Int>(), "songStars", "scores");
 
+		if (getData("oneshotBeats", "scores") == null)
+			setData(new Map<String, Bool>(), "oneshotBeats", "scores");
+
+		if (getData("arrowColors", "arrowColors") == null)
+			setData(new Map<String, Array<Int>>(), "arrowColors", "arrowColors");
+
 		if (getData("userScores", "scores") == null)
 			setData(new Map<String, Dynamic>(), "userScores", "scores");
+
+		loadSession();
+	}
+
+	static function loadSession():Void {
+		var savedUser:String = getData("sessionUser", "main");
+		var savedToken:String = getData("sessionToken", "main");
+
+		if (savedUser != null && savedUser != "" && savedToken != null && savedToken != "") {
+			currentUser = savedUser;
+			sessionActive = true;
+		}
 	}
 
 	#if MODDING_ALLOWED
@@ -96,6 +142,12 @@ class Options {
 		}
 	}
 	#end
+
+	public static var onlineScores:Map<String, Array<Dynamic>> = new Map();
+
+	public static function clearOnlineScores():Void {
+		onlineScores.clear();
+	}
 
 	public static function createSave(key:String, bindNameSuffix:String) {
 		var save = new FlxSave();

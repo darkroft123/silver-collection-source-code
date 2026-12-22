@@ -12,8 +12,6 @@ import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
-import flixel.tweens.FlxTween;
-import flixel.tweens.FlxEase;
 
 class SwitchModSubstate extends MusicBeatSubstate {
 	var curSelected:Int = 0;
@@ -24,12 +22,7 @@ class SwitchModSubstate extends MusicBeatSubstate {
 	public static var instance:SwitchModSubstate;
 
 	var descriptionText:FlxText;
-
-	var bgOverlay:FlxSprite;
-	var panelBg:FlxSprite;
-	var panelBorder:FlxSprite;
-	var highlightBar:FlxSprite;
-	var highlightBorder:FlxSprite;
+	var descBg:FlxSprite;
 
 	override function create() {
 		if (ui_Skin == null || ui_Skin == "default")
@@ -37,84 +30,46 @@ class SwitchModSubstate extends MusicBeatSubstate {
 
 		instance = this;
 
-		bgOverlay = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xFF000000);
-		bgOverlay.alpha = 0;
-		bgOverlay.scrollFactor.set();
-		add(bgOverlay);
+		var menuBG:FlxSprite;
 
-		var panelX:Float = 240;
-		var panelY:Float = 80;
-		var panelW:Int = 800;
-		var panelH:Int = 560;
-
-		panelBg = new FlxSprite(panelX, panelY).makeGraphic(panelW, panelH, 0xFF0D0D20);
-		panelBg.alpha = 0;
-		panelBg.scrollFactor.set();
-		add(panelBg);
-
-		// We can emulate a border with 4 thin sprites or just draw it, but makeGraphic doesn't do borders out of the box nicely.
-		// Wait, a slightly larger background behind it is an easy border.
-		panelBorder = new FlxSprite(panelX - 2, panelY - 2).makeGraphic(panelW + 4, panelH + 4, 0xFF6C3FFF);
-		panelBorder.alpha = 0;
-		panelBorder.scrollFactor.set();
-		insert(members.indexOf(panelBg), panelBorder);
-
-		var titleText = new FlxText(panelX, panelY + 20, panelW, "SWITCH MOD", 26);
-		titleText.setFormat(Paths.font("Ethnocentric-Regular.otf"), 26, 0xFF9D7EFF, CENTER);
-		titleText.alpha = 0;
-		titleText.scrollFactor.set();
-		add(titleText);
-
-		var subText = new FlxText(panelX, panelY + 55, panelW, "Select a mod to switch to and restart", 13);
-		subText.setFormat(Paths.font("vcr.ttf"), 13, 0xFF6B6B8A, CENTER);
-		subText.alpha = 0;
-		subText.scrollFactor.set();
-		add(subText);
-
-		var footerText = new FlxText(panelX, panelY + panelH - 30, panelW, "ENTER to switch  |  ESC to cancel", 13);
-		footerText.setFormat(Paths.font("vcr.ttf"), 13, 0xFF6B6B8A, CENTER);
-		footerText.alpha = 0;
-		footerText.scrollFactor.set();
-		add(footerText);
-
-		highlightBar = new FlxSprite(panelX + 10, 0).makeGraphic(panelW - 20, 70, 0xFF1E1E3F);
-		highlightBar.alpha = 0;
-		highlightBar.scrollFactor.set();
-		add(highlightBar);
-
-		highlightBorder = new FlxSprite(panelX + 10, 0).makeGraphic(2, 70, 0xFF9D7EFF);
-		highlightBorder.alpha = 0;
-		highlightBorder.scrollFactor.set();
-		add(highlightBorder);
+		menuBG = new FlxSprite().makeGraphic(1280, 720, FlxColor.BLACK, false, "optimizedMenuDesat");
+		menuBG.alpha = 0.5;
+		menuBG.updateHitbox();
+		menuBG.screenCenter();
+		menuBG.scrollFactor.set();
+		add(menuBG);
 
 		super.create();
 		page.scrollFactor.set();
 		add(page);
 
 		PolymodHandler.loadModMetadata();
+
 		loadMods();
 
-		descriptionText = new FlxText(panelX, panelY + panelH - 60, panelW, "", 14);
-		descriptionText.setFormat(Paths.font("vcr.ttf"), 14, FlxColor.WHITE, CENTER);
-		descriptionText.alpha = 0;
+		descBg = new FlxSprite(0, FlxG.height - 90).makeGraphic(FlxG.width, 90, 0xFF000000);
+		descBg.alpha = 0.6;
+		descBg.scrollFactor.set();
+		add(descBg);
+
+		descriptionText = new FlxText(descBg.x, descBg.y + 4, FlxG.width, "Template Description", 18);
+		descriptionText.setFormat(Paths.font("vcr.ttf"), 18, FlxColor.WHITE, CENTER);
+		descriptionText.borderColor = FlxColor.BLACK;
+		descriptionText.borderSize = 1;
+		descriptionText.borderStyle = OUTLINE_FAST;
 		descriptionText.scrollFactor.set();
+		descriptionText.screenCenter(X);
 		add(descriptionText);
 
-		// Fade in animation
-		FlxTween.tween(bgOverlay, {alpha: 0.88}, 0.3, {ease: FlxEase.quadOut});
-		FlxTween.tween(panelBorder, {alpha: 1}, 0.3, {ease: FlxEase.quadOut});
-		FlxTween.tween(panelBg, {alpha: 1}, 0.3, {ease: FlxEase.quadOut});
-		FlxTween.tween(titleText, {alpha: 1}, 0.3, {ease: FlxEase.quadOut});
-		FlxTween.tween(subText, {alpha: 1}, 0.3, {ease: FlxEase.quadOut});
-		FlxTween.tween(footerText, {alpha: 1}, 0.3, {ease: FlxEase.quadOut});
-		FlxTween.tween(highlightBar, {alpha: 1}, 0.3, {ease: FlxEase.quadOut});
-		FlxTween.tween(highlightBorder, {alpha: 1}, 0.3, {ease: FlxEase.quadOut});
-		FlxTween.tween(descriptionText, {alpha: 1}, 0.3, {ease: FlxEase.quadOut});
-		
-		for (x in page.members) {
-			x.alpha = 0;
-			FlxTween.tween(x, {alpha: 1}, 0.3, {ease: FlxEase.quadOut});
-		}
+		var leText:String = "Press ENTER to switch to the currently selected mod.";
+
+		var text:FlxText = new FlxText(0, FlxG.height - 22, FlxG.width, leText, 18);
+		text.setFormat(Paths.font("vcr.ttf"), 18, FlxColor.WHITE, RIGHT);
+		text.scrollFactor.set();
+		text.borderColor = FlxColor.BLACK;
+		text.borderSize = 1;
+		text.borderStyle = OUTLINE_FAST;
+		add(text);
 	}
 
 	function loadMods() {
@@ -169,12 +124,12 @@ class SwitchModSubstate extends MusicBeatSubstate {
 			x.alphabetText.targetY = bruh - curSelected;
 
 			if (x.alphabetText.targetY == 0) {
-				highlightBar.y = x.alphabetText.y - 10;
-				highlightBorder.y = highlightBar.y;
+				descriptionText.screenCenter(X);
 
 				@:privateAccess
-				descriptionText.text = ModList.modMetadatas.get(x.optionValue).description + " | v"
-					+ ModList.modMetadatas.get(x.optionValue).modVersion;
+				descriptionText.text = ModList.modMetadatas.get(x.optionValue).description + "\nAuthor: " + ModList.modMetadatas.get(x.optionValue)._author
+					+ "\nLeather Engine Version: " + ModList.modMetadatas.get(x.optionValue).apiVersion + "\nMod Version: "
+					+ ModList.modMetadatas.get(x.optionValue).modVersion + "\n";
 			}
 
 			bruh++;

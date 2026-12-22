@@ -154,8 +154,11 @@ class GodModeEffect
         if (burstSound != null)
         {
             burstSound.stop();
+            FlxG.sound.list.remove(burstSound);
             burstSound.destroy();
             burstSound = null;
         }
+        godEffectDone.clear();
+        cutShader = null;
     }
 }

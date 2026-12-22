@@ -35,7 +35,6 @@ class MemoryManager
 		clearUnusedBitmaps();
 		clearUInt8BuffPools();
 
-		// Solo forzar GC compact cada 5 transiciones, no en cada una
 		transitionCount++;
 		if (transitionCount >= 5) {
 			transitionCount = 0;
@@ -84,12 +83,34 @@ class MemoryManager
 		runGC(true);
 	}
 
+	public static function getImmixBlockSize():Int
+	{
+		#if cpp
+		return untyped __global__.__hxcpp_gc_block_size();
+		#else
+		return 0;
+		#end
+	}
+
+	public static function isInGameplay():Bool
+	{
+		return Std.isOfType(FlxG.state, states.PlayState);
+	}
+
 	public static function runGC(forceCompact:Bool = false):Void
 	{
 		#if cpp
+		if (isInGameplay()) return;
+
 		cpp.vm.Gc.run(true);
 		if (forceCompact)
 			cpp.vm.Gc.compact();
+
+		if (forceCompact) {
+			#if windows
+			external.memory.Memory.trimWorkingSet();
+			#end
+		}
 		#end
 
 		#if sys

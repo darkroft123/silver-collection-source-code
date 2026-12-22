@@ -3,7 +3,6 @@ package game;
 import flixel.util.FlxStringUtil;
 import flixel.group.FlxContainer.FlxTypedContainer;
 import flixel.sound.FlxSound;
-import flixel.FlxG;
 
 class SoundGroup extends FlxTypedContainer<FlxSound> {
 	/**
@@ -20,7 +19,8 @@ class SoundGroup extends FlxTypedContainer<FlxSound> {
 	 * The position of this group in milliseconds.
 	 * If set while paused, changes only come into effect after a `resume()` call.
 	 */
-	public var time(default, set):Float;
+	public var time(get, set):Float;
+	private var _time:Float = 0;
 
 	/**
 	 * The length of the *longest* sound in the group
@@ -39,27 +39,41 @@ class SoundGroup extends FlxTypedContainer<FlxSound> {
 	}
 
 
-	public function play(forceRestart:Bool = false, startTime:Float = 0.0, ?endTime:Float) {
+	public function play(forceRestart:Bool = false, ?startTime:Null<Float>, ?endTime:Float) {
 		for (member in members) {
-			member?.play(forceRestart, startTime, endTime);
+			if (member != null) {
+				try {
+					if (startTime != null) {
+						member.play(forceRestart, startTime, endTime);
+					} else {
+						member.play(forceRestart, member.time, endTime);
+					}
+				} catch (e:Dynamic) {}
+			}
 		}
 	}
 
 	public function stop() {
 		for (member in members) {
-			member?.stop();
+			try {
+				member?.stop();
+			} catch (e:Dynamic) {}
 		}
 	}
 
 	public function resume() {
 		for (member in members) {
-			member?.resume();
+			try {
+				member?.resume();
+			} catch (e:Dynamic) {}
 		}
 	}
 
 	public function pause() {
 		for (member in members) {
-			member?.pause();
+			try {
+				member?.pause();
+			} catch (e:Dynamic) {}
 		}
 	}
 
@@ -73,11 +87,30 @@ class SoundGroup extends FlxTypedContainer<FlxSound> {
 		return volume;
 	}
 
-	function set_time(time:Float):Float {
-		this.time = time;
+	function get_time():Float {
 		for (sound in members) {
-			if(sound != null){
-				sound.time = time;
+			if (sound != null && sound.playing) {
+				return sound.time;
+			}
+		}
+		if (members.length > 0 && members[0] != null) {
+			return members[0].time;
+		}
+		return _time;
+	}
+
+	function set_time(time:Float):Float {
+		this._time = time;
+		for (sound in members) {
+			if (sound != null) {
+				var targetT:Float = time;
+				if (sound.length > 0 && targetT > sound.length) {
+					targetT = sound.length;
+				}
+				if (targetT < 0) targetT = 0;
+				try {
+					sound.time = targetT;
+				} catch (e:Dynamic) {}
 			}
 		}
 		return time;

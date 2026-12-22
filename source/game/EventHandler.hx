@@ -10,8 +10,11 @@ import flixel.FlxG;
 import game.Conductor;
 import game.StageGroup;
 import game.Character;
+import game.CharacterPlayingAs;
 import flixel.util.FlxColor;
-import utilities.CoolUtil;
+import shaders.ColorSwap;
+import shaders.NoteColors;
+import openfl.Assets;
 class EventHandler {
 	static function getEase(ease:String, dir:String):Float->Float {
 		var e = ease != null ? ease.toLowerCase().trim() : "linear";
@@ -24,6 +27,7 @@ class EventHandler {
 	}
 
 static function applyCameraZoom(game:PlayState, zoomStr:String, extraStr:String) {
+	if (game != null && game.cameraEventHandler != null) return;
 	var targetZoom:Float = Std.parseFloat(zoomStr);
 	if (Math.isNaN(targetZoom)) targetZoom = game.defaultCamZoom;
 
@@ -67,6 +71,7 @@ static function applyCameraZoom(game:PlayState, zoomStr:String, extraStr:String)
 
 
 	static function applyCameraFocus(game:PlayState, targetStr:String, extraStr:String) {
+	if (game != null && game.cameraEventHandler != null) return;
     var parts = extraStr != null ? extraStr.split(",") : [];
     var c = targetStr != null ? targetStr.toLowerCase().trim() : "";
 
@@ -294,6 +299,7 @@ if (!doTween) {
 					game.camGame.fade(FlxColor.fromString(event[2].toLowerCase()), time, false, () -> {}, true);
 			
 			case "add camera zoom":
+				if (game.cameraEventHandler != null) return;
 				if (game.cameraZooms && ((FlxG.camera.zoom < 1.35 && game.camZooming) || !game.camZooming)) {
 					var addGame:Float = Std.parseFloat(event[2]);
 					var addHUD:Float = Std.parseFloat(event[3]);
@@ -345,16 +351,19 @@ if (!doTween) {
 						game.speed = funnySpeed;
 				}
 			case "change camera speed":
+				if (game.cameraEventHandler != null) return;
 				var speed:Float = Std.parseFloat(event[2]);
 				if (Math.isNaN(speed))
 					speed = 1;
 				game.cameraSpeed = speed;
 			case "change camera zoom speed":
+				if (game.cameraEventHandler != null) return;
 				var speed:Float = Std.parseFloat(event[2]);
 				if (Math.isNaN(speed))
 					speed = 1;
 				game.cameraZoomSpeed = speed;
 			case "change camera zoom strength":
+				if (game.cameraEventHandler != null) return;
 				var strength:Float = Std.parseFloat(event[2]);
 				if (Math.isNaN(strength))
 					strength = 1;
@@ -388,6 +397,10 @@ if (!doTween) {
 					game.stage.infrontOfGFSprites.visible = false;
 
 					game.stage = game.stageMap.get(event[2]);
+					#if CAMERA_TOOLS
+					if (game.cameraEventHandler != null)
+						game.cameraEventHandler.stage = game.stage;
+					#end
 
 					if (game.stage.stageScript != null) {
 						game.stage.stageScript.executeOn = STAGE;
@@ -417,14 +430,15 @@ if (!doTween) {
 
 					game.addBgStuff();
 				}
-			case "change keycount":
-				var newPlayerKeyCount:Int = Std.parseInt(event[2]);
-				var newKeyCount:Int = Std.parseInt(event[3]);
-				if (newPlayerKeyCount < 1 || Math.isNaN(newPlayerKeyCount))
-					newPlayerKeyCount = 1;
-
-				if (newKeyCount < 1 || Math.isNaN(newKeyCount))
-					newKeyCount = 1;
+			case "change keycount" | "change mania" | "change keys":
+				var pkStr:String = (event.length > 2) ? StringTools.trim(Std.string(event[2])) : "";
+				var kStr:String = (event.length > 3) ? StringTools.trim(Std.string(event[3])) : "";
+				var newPlayerKeyCount:Null<Int> = Std.parseInt(pkStr);
+				var newKeyCount:Null<Int> = Std.parseInt(kStr);
+				if (newPlayerKeyCount == null || newPlayerKeyCount < 1)
+					newPlayerKeyCount = (newKeyCount != null && newKeyCount >= 1) ? newKeyCount : PlayState.SONG.playerKeyCount;
+				if (newKeyCount == null || newKeyCount < 1)
+					newKeyCount = newPlayerKeyCount;
 
 				PlayState.SONG.keyCount = newKeyCount;
 				PlayState.SONG.playerKeyCount = newPlayerKeyCount;
@@ -432,20 +446,22 @@ if (!doTween) {
 				PlayState.enemyStrums.clear();
 				PlayState.strumLineNotes.clear();
 
-				#if MODCHARTING_TOOLS
-				if (game.playfieldRenderer != null) {
-					game.playfieldRenderer = new modcharting.PlayfieldRenderer(PlayState.strumLineNotes, game.notes, game);
-					game.playfieldRenderer.setMirrored(PlayState.characterPlayingAs == 1);
-				}
-				#end
-
 				game.splash_group.clear();
-				game.binds = Options.getData("binds", "binds")[PlayState.SONG.playerKeyCount - 1];
+				var allBinds = Options.getData("binds", "binds");
+				var pkIdx:Int = PlayState.SONG.playerKeyCount - 1;
+				if (allBinds != null && pkIdx >= 0 && pkIdx < allBinds.length && allBinds[pkIdx] != null) {
+					game.binds = allBinds[pkIdx];
+				}
+				game.cachedFlxKeys = [for (b in game.binds) flixel.input.keyboard.FlxKey.fromString(b)];
+				game.justPressedArray = [];
+				game.heldArray = [];
+				game.justReleasedArray = [];
+				game.releasedArray = [];
 				if (Options.getData("middlescroll")) {
 					game.generateStaticArrows(50, false);
 					game.generateStaticArrows(0.5, true);
 				} else {
-					if (PlayState.characterPlayingAs == 0) {
+					if (PlayState.characterPlayingAs == BF) {
 						game.generateStaticArrows(0, false);
 						game.generateStaticArrows(1, true);
 					} else {
@@ -455,7 +471,27 @@ if (!doTween) {
 				}
 				#if MODCHARTING_TOOLS
 				modcharting.NoteMovement.getDefaultStrumPos(game);
+				if (game.playfieldRenderer != null) {
+					game.playfieldRenderer.modifierTable.reconstructTable();
+				}
 				#end
+				for (i in 0...PlayState.strumLineNotes.length) {
+					var babyArrow = PlayState.strumLineNotes.members[i];
+					if (babyArrow != null) {
+						var isPlayerArrow:Bool = PlayState.playerStrums.members.contains(babyArrow);
+						var targetAlpha:Float = (Options.getData("middlescroll") && !isPlayerArrow) ? 0.35 : 1.0;
+						var targetY:Float = babyArrow.y;
+						babyArrow.y = targetY - 10;
+						babyArrow.alpha = 0;
+						flixel.tweens.FlxTween.tween(babyArrow, {y: targetY, alpha: targetAlpha}, 0.6, {
+							ease: flixel.tweens.FlxEase.circOut,
+							startDelay: 0.05 * (babyArrow.ID % (isPlayerArrow ? newPlayerKeyCount : newKeyCount))
+						});
+					}
+				}
+				if (game.camHUD != null) {
+					game.camHUD.zoom += 0.035;
+				}
 				#if LUA_ALLOWED
 				game.set("playerKeyCount", newPlayerKeyCount);
 				game.set("keyCount", newKeyCount);
@@ -491,6 +527,10 @@ if (!doTween) {
 				var noteskin:String = Std.string(event[2]);
 				PlayState.SONG.ui_Skin = noteskin;
 				game.setupUISkinConfigs(noteskin);
+
+				game.arrow_Configs.clear();
+				game.type_Configs.clear();
+
 				var oldTimeBar = game.timeBar;
 				game.timeBar = new TimeBar(PlayState.SONG, PlayState.storyDifficultyStr);
 				game.timeBar.cameras = oldTimeBar.cameras;
@@ -509,7 +549,7 @@ if (!doTween) {
 					game.generateStaticArrows(50, false, false);
 					game.generateStaticArrows(0.5, true, false);
 				} else {
-					if (PlayState.characterPlayingAs == 0) {
+					if (PlayState.characterPlayingAs == BF) {
 						game.generateStaticArrows(0, false, false);
 						game.generateStaticArrows(1, true, false);
 					} else {
@@ -518,60 +558,10 @@ if (!doTween) {
 					}
 				}
 
-				for (note in game.notes.members) {
-					var oldAnim:String = note.animation.curAnim != null ? note.animation.curAnim.name : "default";
-					note.frames = Note.getFrames(note);
-
-					var lmaoStuff:Float = Std.parseFloat(game.ui_settings[0]) * (Std.parseFloat(game.ui_settings[2])
-						- (Std.parseFloat(game.mania_size[(note.mustPress ? PlayState.SONG.playerKeyCount : PlayState.SONG.keyCount) - 1])));
-
-					if (note.isSustainNote)
-						note.scale.set(lmaoStuff,
-							Std.parseFloat(game.ui_settings[0]) * (Std.parseFloat(game.ui_settings[2]) - (Std.parseFloat(game.mania_size[3]))));
-					else
-						note.scale.set(lmaoStuff, lmaoStuff);
-
-					note.updateHitbox();
-
-					note.antialiasing = game.ui_settings[3] == "true" && Options.getData("antialiasing");
-
-					var localKeyCount:Int = note.mustPress ? note.song.playerKeyCount : note.song.keyCount;
-
-					note.setupNoteAnimations(NoteVariables.animationDirections[localKeyCount - 1][note.noteData]);
-
-					note.shader = note.affectedbycolor ? note.colorSwap.shader : null;
-
-					if (note.animation.getByName(oldAnim) != null)
-    					note.animation.play(oldAnim);
-				}
-
-				for (note in game.unspawnNotes) {
-					var oldAnim:String = note.animation.curAnim != null ? note.animation.curAnim.name : "default";
-					note.frames = Note.getFrames(note);
-
-					var lmaoStuff:Float = Std.parseFloat(game.ui_settings[0]) * (Std.parseFloat(game.ui_settings[2])
-						- (Std.parseFloat(game.mania_size[(note.mustPress ? PlayState.SONG.playerKeyCount : PlayState.SONG.keyCount) - 1])));
-
-					if (note.isSustainNote)
-						note.scale.set(lmaoStuff,
-							Std.parseFloat(game.ui_settings[0]) * (Std.parseFloat(game.ui_settings[2]) - (Std.parseFloat(game.mania_size[3]))));
-					else
-						note.scale.set(lmaoStuff, lmaoStuff);
-
-					note.updateHitbox();
-
-					note.antialiasing = game.ui_settings[3] == "true" && Options.getData("antialiasing");
-
-					var localKeyCount:Int = note.mustPress ? note.song.playerKeyCount : note.song.keyCount;
-
-					
-					note.setupNoteAnimations(NoteVariables.animationDirections[localKeyCount - 1][note.noteData]);
-
-					note.shader = note.affectedbycolor ? note.colorSwap.shader : null;
-
-					if (note.animation.getByName(oldAnim) != null)
-    					note.animation.play(oldAnim);
-				}
+				for (note in game.notes.members)
+					refreshNoteSkin(note, game);
+				for (note in game.unspawnNotes)
+					refreshNoteSkin(note, game);
 				game.set_speed(game.speed);
 			// FNFC stuff
 			case 'hscript call':
@@ -590,26 +580,154 @@ if (!doTween) {
 					anim = splitShit[0];
 
 				character.playAnim(anim, splitShit[1] == "true");
+			case 'bpm change':
+				// Codename charts store tempo changes as time based events, so a
+				// change can land in the middle of a section. Registering it on
+				// the map keeps step / beat maths correct from that point on,
+				// instead of only snapping on section borders.
+				var newBpm:Float = Std.parseFloat(Std.string(event[2]));
+				var changeTime:Float = event[1] != null ? Std.parseFloat(Std.string(event[1])) : Conductor.songPosition;
+				if (Math.isNaN(changeTime)) changeTime = Conductor.songPosition;
+				if (event[2] != null && event[2] != "" && !Math.isNaN(newBpm) && newBpm > 0)
+					Conductor.addBPMChangeAtTime(changeTime, newBpm);
+			case 'continuous bpm change':
+				var rampParts:Array<String> = event[2] != null ? Std.string(event[2]).split(',') : [];
+				var rampBpm:Float = rampParts.length > 0 ? Std.parseFloat(rampParts[0]) : Math.NaN;
+				var rampSteps:Float = rampParts.length > 1 ? Std.parseFloat(rampParts[1]) : Math.NaN;
+				var rampTime:Float = event[1] != null ? Std.parseFloat(Std.string(event[1])) : Conductor.songPosition;
+				if (Math.isNaN(rampTime)) rampTime = Conductor.songPosition;
+				if (!Math.isNaN(rampBpm) && rampBpm > 0) {
+					if (Math.isNaN(rampSteps) || rampSteps < 0) rampSteps = 0;
+					Conductor.registerContinuousBPMChange(rampTime, rampBpm, rampSteps);
+				}
 			case 'scrollspeed':
 				var splitValue1:Array<String> = event[2].split(',');
-				var splitValue2:Array<String> = event[3].split(',');
+				var splitValue2:Array<String> = event[3] != null ? event[3].split(',') : [];
 				var duration:Float = Std.parseFloat(splitValue1[0]);
 
-				if (duration == Math.NaN)
+				if (Math.isNaN(duration))
 					duration = 0;
 
-				var speed:Float = Std.parseFloat(splitValue1[1]);
-				var absolute:Bool = splitValue2[2] == "true";
+				var speed:Float = splitValue1.length > 1 ? Std.parseFloat(splitValue1[1]) : game.speed;
+				if (Math.isNaN(speed))
+					speed = game.speed;
+
+				var absolute:Bool = splitValue2.length > 2 && (splitValue2[2] == "true" || splitValue2[2] == "1");
+
+				var targetSpeed:Float = absolute ? speed : game.speed * speed;
+
+				if (duration > 0)
+					FlxTween.tween(game, {speed: targetSpeed}, duration, {ease: CoolUtil.easeFromString(splitValue2.length > 1 ? splitValue2[1] : "linear")});
 
 				for (notes in [game.notes.members, game.unspawnNotes]) {
 					for (note in notes) {
 						if (!absolute) {
-							FlxTween.tween(note, {speed: note.originalSpeed * speed}, duration, {ease: CoolUtil.easeFromString(splitValue2[1])});
+							FlxTween.tween(note, {speed: note.originalSpeed * speed}, duration, {ease: CoolUtil.easeFromString(splitValue2.length > 1 ? splitValue2[1] : "linear")});
 						} else {
-							FlxTween.tween(note, {speed: speed}, duration, {ease: CoolUtil.easeFromString(splitValue2[1])});
+							FlxTween.tween(note, {speed: speed}, duration, {ease: CoolUtil.easeFromString(splitValue2.length > 1 ? splitValue2[1] : "linear")});
 						}
 					}
 				}
 		}
+	}
+
+	static function refreshNoteSkin(note:Note, game:PlayState):Void {
+		var oldAnim:String = note.animation.curAnim != null ? note.animation.curAnim.name : "default";
+		note.frames = Note.getFrames(note);
+
+		var localKeyCount:Int = note.mustPress ? note.song.playerKeyCount : note.song.keyCount;
+
+		note.setupNoteAnimations(NoteVariables.animationDirections[localKeyCount - 1][note.noteData]);
+
+		if (!game.arrow_Configs.exists(note.arrow_Type)) {
+			var newSkin:String = PlayState.SONG.ui_Skin;
+			if (game.types != null && game.types.contains(note.arrow_Type)) {
+				if (Assets.exists(Paths.txt("ui skins/" + newSkin + "/" + note.arrow_Type)))
+					game.arrow_Configs.set(note.arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/" + newSkin + "/" + note.arrow_Type)));
+				else if (Assets.exists(Paths.txt("ui skins/default/" + note.arrow_Type)))
+					game.arrow_Configs.set(note.arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/default/" + note.arrow_Type)));
+				else
+					game.arrow_Configs.set(note.arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/" + newSkin + "/default")));
+			} else {
+				if (Assets.exists(Paths.txt("ui skins/default/" + note.arrow_Type)))
+					game.arrow_Configs.set(note.arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/default/" + note.arrow_Type)));
+				else if (Assets.exists(Paths.txt("ui skins/" + newSkin + "/default")))
+					game.arrow_Configs.set(note.arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/" + newSkin + "/default")));
+				else
+					game.arrow_Configs.set(note.arrow_Type, CoolUtil.coolTextFile(Paths.txt("ui skins/default/default")));
+			}
+			game.type_Configs.set(note.arrow_Type,
+				Assets.exists(Paths.txt("arrow types/" + note.arrow_Type))
+					? CoolUtil.coolTextFile(Paths.txt("arrow types/" + note.arrow_Type))
+					: CoolUtil.coolTextFile(Paths.txt("arrow types/default")));
+		}
+
+		var uiScale = Std.parseFloat(game.ui_settings[0]);
+		var uiMult = Std.parseFloat(game.ui_settings[2]);
+		var mSizeVal = Std.parseFloat(game.mania_size[localKeyCount - 1]);
+		var isPixelSkin:Bool = uiScale >= 2.0;
+		var isHighResSprite:Bool = note.frameWidth > 50;
+		var lmaoStuff:Float = (isPixelSkin && isHighResSprite) ? 0.7 * (uiMult - mSizeVal) : uiScale * (uiMult - mSizeVal);
+
+		if (note.isSustainNote) {
+			note.scale.set(lmaoStuff, lmaoStuff);
+			note.updateHitbox();
+			note.centerOffsets();
+		} else {
+			note.scale.set(lmaoStuff, lmaoStuff);
+			note.updateHitbox();
+		}
+
+		note.antialiasing = ((isPixelSkin && isHighResSprite) || (game.ui_settings[3] == "true")) && Options.getData("antialiasing");
+
+		var arrowConfig = game.arrow_Configs.get(note.arrow_Type);
+		note.affectedbycolor = false;
+		if (arrowConfig != null && arrowConfig.length > 5 && arrowConfig[5] != null && arrowConfig[5].trim().toLowerCase() == "true")
+			note.affectedbycolor = true;
+
+		var noteSaturation:Float = 0;
+		var noteBrightness:Float = 0;
+		if (arrowConfig != null) {
+			if (arrowConfig.length > 6 && arrowConfig[6] != null) {
+				var v = Std.parseFloat(arrowConfig[6]);
+				if (!Math.isNaN(v)) noteSaturation = v;
+			}
+			if (arrowConfig.length > 7 && arrowConfig[7] != null) {
+				var v = Std.parseFloat(arrowConfig[7]);
+				if (!Math.isNaN(v)) noteBrightness = v;
+			}
+		}
+
+		var animationName = NoteVariables.animationDirections[localKeyCount - 1][note.noteData];
+		var noteColor:Array<Float> = cast NoteColors.getNoteColor(animationName);
+		var noteColorKey = (note.affectedbycolor && noteColor != null ? Std.string(noteColor) : "default") + "_" + noteSaturation + "_" + noteBrightness;
+
+		if (!ColorSwap.colorSwapCache.exists(noteColorKey))
+			ColorSwap.colorSwapCache.set(noteColorKey, new ColorSwap());
+
+		note.colorSwap = ColorSwap.colorSwapCache.get(noteColorKey);
+
+		var useShader:Bool = note.affectedbycolor || noteSaturation != 0 || noteBrightness != 0;
+		if (useShader)
+			note.shader = note.colorSwap.shader;
+		else
+			note.shader = null;
+
+		if (note.colorSwap != null) {
+			if (note.affectedbycolor && noteColor != null) {
+				note.colorSwap.r = noteColor[0];
+				note.colorSwap.g = noteColor[1];
+				note.colorSwap.b = noteColor[2];
+			} else {
+				note.colorSwap.r = 255;
+				note.colorSwap.g = 0;
+				note.colorSwap.b = 0;
+			}
+			note.colorSwap.saturation = noteSaturation;
+			note.colorSwap.brightness = noteBrightness;
+		}
+
+		if (note.animation.getByName(oldAnim) != null)
+			note.animation.play(oldAnim);
 	}
 }

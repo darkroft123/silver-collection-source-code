@@ -1,6 +1,5 @@
 package ui;
 
-import flixel.math.FlxMath;
 import flixel.FlxSubState;
 import haxe.extern.EitherType;
 import flixel.group.FlxSpriteContainer;
@@ -23,134 +22,130 @@ import flixel.FlxG;
 import ui.ModIcon;
 import flixel.util.typeLimit.NextState;
 import flixel.tweens.*;
-import game.Conductor;
-import flixel.input.gamepad.FlxGamepadInputID;
-import flixel.input.gamepad.FlxGamepad;
-import flixel.FlxCamera;
-import states.PlayState;
+import utilities.Options;
+import utilities.CoolUtil;
+
+/**
+ * The base option class that all options inherit from.
+ */
 class Option extends FlxSpriteContainer {
-    public var alphabetText(default, null):TextOption;
+	public var alphabetText(default, null):Alphabet;
 
-    public var optionName(default, null):String;
-    public var optionValue(default, null):String;
-    public var optionDescription(default, null):String;
-    public var optionSaveKey(default, null):String;
+	public var optionName(default, null):String;
+	public var optionValue(default, null):String;
+	public var optionDescription(default, null):String;
+	public var optionSaveKey(default, null):String;
 
-    public function new(optionName:String, optionValue:String, optionDescription:String = "", optionSaveKey:String = "main") {
-        super();
+	public function new(optionName:String, optionValue:String, optionDescription:String = "", optionSaveKey:String = "main") {
+		super();
 
-        this.optionName = optionName;
-        this.optionValue = optionValue;
-        this.optionDescription = optionDescription;
-        this.optionSaveKey = optionSaveKey;
+		this.optionName = optionName;
+		this.optionValue = optionValue;
+		this.optionDescription = optionDescription;
+		this.optionSaveKey = optionSaveKey;
 
-        alphabetText = new TextOption(20, 20, optionName, true);
-        alphabetText.isMenuItem = true;
-        add(alphabetText);
-    }
+		alphabetText = new Alphabet(20, 20, optionName, true);
+		alphabetText.isMenuItem = true;
+		add(alphabetText);
+	}
 
-    public function setText(newText:String):Void {
-        optionName = newText;
-        if (alphabetText != null) {
-            alphabetText.text = newText;
-        }
-    }
-
-    public function getTextOptionWidth():Float {
-        return alphabetText.width;
-    }
-
-    public function onPress():Void {}
-
-    override public function update(elapsed:Float) {
-        super.update(elapsed);
-    }
+	public function onPress():Void {}
 }
+
+/**
+ * Simple Option with a checkbox that changes a bool value.
+ */
 class BoolOption extends Option {
-    public var checkbox(default, null):Checkbox;
-    public var optionChecked(default, null):Bool = false;
+	public var checkbox(default, null):Checkbox;
+	public var optionChecked(default, null):Bool = false;
 
-    override public function new(optionName:String, optionValue:String, optionDescription:String = "", optionSaveKey:String = "main") {
-        super(optionName, optionValue, optionDescription, optionSaveKey);
+	override public function new(optionName:String, optionValue:String, optionDescription:String = "", optionSaveKey:String = "main") {
+		super(optionName, optionValue, optionDescription, optionSaveKey);
 
-        alphabetText.color = 0xFF87FAAD;
-        alphabetText.isMenuItem = true;
+		checkbox = new Checkbox(alphabetText);
+		optionChecked = checkbox.checked = getObjectValue();
+		add(checkbox);
+	}
 
-        checkbox = new Checkbox(alphabetText);
-        optionChecked = checkbox.checked = getObjectValue();
-        add(checkbox);
-    }
+	public inline function getObjectValue():Bool {
+		return Options.getData(optionValue, optionSaveKey);
+	}
 
-    public inline function getObjectValue():Bool {
-        return Options.getData(optionValue, optionSaveKey);
-    }
+	override function update(elapsed:Float) {
+		super.update(elapsed);
 
-    override public function onPress():Void {
-        changeValue();
-    }
+		if (FlxG.keys.justPressed.ENTER && Std.int(alphabetText.targetY) == 0 && !OptionsMenu.instance.inMenu)
+			changeValue();
+	}
 
-    override function update(elapsed:Float) {
-        super.update(elapsed);
-    }
+	override public function onPress():Void {
+		changeValue();
+	}
 
-    public function changeValue() {
-        Options.setData(!optionChecked, optionValue, optionSaveKey);
+	public function changeValue() {
+		Options.setData(!optionChecked, optionValue, optionSaveKey);
 
-        optionChecked = !optionChecked;
-        checkbox.checked = optionChecked;
+		optionChecked = !optionChecked;
+		checkbox.checked = optionChecked;
 
-        switch (optionValue) {
-            case "fpsCounter": Main.toggleFPS(optionChecked);
-            case "memoryCounter": Main.toggleMem(optionChecked);
-            #if DISCORD_ALLOWED
-            case "discordRPC":
-                if (optionChecked && !DiscordClient.active) {
-                    DiscordClient.startup();
-                    DiscordClient.loadModPresence();
-                } else if (!optionChecked && DiscordClient.active)
-                    DiscordClient.shutdown();
-            #end
-            case "versionDisplay": Main.toggleVers(optionChecked);
-            case "developer": Main.toggleLogs(optionChecked);
-            case "showCommitHash": Main.toggleCommitHash(optionChecked);
-            case "showDiscord": Main.toggleDiscord(optionChecked);
-            case "antialiasing":
-                for (member in FlxG.state.members) {
-                    if (member is FlxSprite) cast(member, FlxSprite).antialiasing = optionChecked;
-                }
-                FlxSprite.defaultAntialiasing = optionChecked;
-            case "vSync": FlxG.stage.window.vsync = optionChecked;
-            case "throwExceptionOnError": LogStyle.ERROR.throwException = optionChecked;
-        }
-    }
+		switch (optionValue)
+		{
+			case "fpsCounter":
+				Main.toggleFPS(optionChecked);
+			case "memoryCounter":
+				Main.toggleMem(optionChecked);
+			#if DISCORD_ALLOWED
+			case "discordRPC":
+				if (optionChecked && !DiscordClient.active) {
+					DiscordClient.startup();
+					DiscordClient.loadModPresence();
+				} else if (!optionChecked && DiscordClient.active)
+					DiscordClient.shutdown();
+			#end
+			case "versionDisplay":
+				Main.toggleVers(optionChecked);
+			case "developer":
+				Main.toggleLogs(optionChecked);
+			case "showCommitHash":
+				Main.toggleCommitHash(optionChecked);
+			case "showDiscord":
+				Main.toggleDiscord(optionChecked);
+			case "antialiasing":
+				for (member in FlxG.state.members) {
+					if (member is FlxSprite) {
+						cast(member, FlxSprite).antialiasing = optionChecked;
+					}
+				}
+				FlxSprite.defaultAntialiasing = optionChecked;
+			case "vSync":
+				FlxG.stage.window.vsync = optionChecked;
+			case "throwExceptionOnError":
+				LogStyle.ERROR.throwException = optionChecked;
+		}
+	}
 }
+
+/**
+ * Very simple option that transfers you to a different page when selecting it.
+ */
 class PageOption extends Option {
 	public var pageName:String = "Categories";
 
 	override public function new(optionName:String, pageName:String = "Categories", optionDescription:String = "") {
 		super(optionName, pageName, optionDescription);
-
 		this.pageName = pageName;
-
-		if (alphabetText != null) {
-			remove(alphabetText);
-			alphabetText.kill();
-			alphabetText.destroy();
-		}
-
-		alphabetText = new TextOption(20, 20, optionName, true, false, 0xFFE6FF81);
-		alphabetText.isMenuItem = true;
-		add(alphabetText);
-	}
-
-	override public function onPress():Void {
-		if (!OptionsMenu.instance.inMenu) {
-			OptionsMenu?.instance?.loadPage(pageName ?? "Categories");
-		}
 	}
 
 	override function update(elapsed:Float) {
 		super.update(elapsed);
+
+		if (FlxG.keys.justPressed.ENTER && Std.int(alphabetText.targetY) == 0 && !OptionsMenu.instance.inMenu) {
+			OptionsMenu?.instance?.loadPage(pageName ?? "Categories");
+		}
+	}
+
+	override public function onPress():Void {
+		OptionsMenu?.instance?.loadPage(pageName ?? "Categories");
 	}
 }
 
@@ -159,46 +154,58 @@ class GameSubStateOption extends Option {
 
 	public function new(optionName:String, gameSubState:EitherType<NextState, Class<FlxSubState>>, optionDescription:String = "") {
 		super(optionName, null, optionDescription);
-
 		this.gameSubState = gameSubState;
+	}
 
-		alphabetText.color = 0xFFD181FF;
-		alphabetText.isMenuItem = true;
+	override function update(elapsed:Float) {
+		super.update(elapsed);
+
+		if (FlxG.keys.justPressed.ENTER && Std.int(alphabetText.targetY) == 0 && !OptionsMenu.instance.inMenu)
+			openSub();
 	}
 
 	override public function onPress():Void {
+		openSub();
+	}
+
+	function openSub() {
 		if (gameSubState is Class) {
 			FlxG.state.openSubState(Type.createInstance(cast gameSubState, []));
 		} else {
 			FlxG.state.openSubState(cast gameSubState);
 		}
 	}
-
-	override function update(elapsed:Float) {
-		super.update(elapsed);
-	}
 }
 
+/**
+ * Very simple option that transfers you to a different game-state when selecting it.
+ */
 class GameStateOption extends Option {
 	public var gameState:NextState;
 
 	public function new(optionName:String = "", gameState:EitherType<NextState, Class<FlxState>>, optionDescription:String = "") {
 		super(optionName, null, optionDescription);
-
 		this.gameState = gameState;
-		alphabetText.isMenuItem = true;
+	}
+
+	override function update(elapsed:Float) {
+		super.update(elapsed);
+
+		if (FlxG.keys.justPressed.ENTER && Std.int(alphabetText.targetY) == 0 && !OptionsMenu.instance.inMenu) {
+			switchSt();
+		}
 	}
 
 	override public function onPress():Void {
+		switchSt();
+	}
+
+	function switchSt() {
 		if (gameState is Class) {
 			FlxG.switchState(Type.createInstance(cast this.gameState, []));
 		} else {
 			FlxG.switchState(cast gameState);
 		}
-	}
-
-	override function update(elapsed:Float) {
-		super.update(elapsed);
 	}
 }
 
@@ -208,9 +215,13 @@ class CharacterCreatorOption extends GameStateOption {
 		toolbox.CharacterCreator.lastState = "OptionsMenu";
 	}
 }
+
 #if MODDING_ALLOWED
+/**
+ * Option for enabling and disabling mods.
+ */
 class ModOption extends FlxSpriteContainer {
-	public var alphabetText:TextOption;
+	public var alphabetText:Alphabet;
 	public var modIcon:ModIcon;
 	public var modEnabled:Bool = false;
 	public var optionName:String = "";
@@ -221,7 +232,7 @@ class ModOption extends FlxSpriteContainer {
 		this.optionName = _optionName;
 		this.optionValue = _optionValue;
 
-		alphabetText = new TextOption(20, 20, optionName, true);
+		alphabetText = new Alphabet(20, 20, optionName, true);
 		alphabetText.isMenuItem = true;
 		add(alphabetText);
 
@@ -235,7 +246,7 @@ class ModOption extends FlxSpriteContainer {
 	override function update(elapsed:Float) {
 		super.update(elapsed);
 
-		if (FlxG.keys.justPressed.ENTER && alphabetText.targetY == 0) {
+		if (FlxG.keys.justPressed.ENTER && Std.int(alphabetText.targetY) == 0) {
 			if (optionValue == Options.getData("curMod")) {
 				CoolUtil.coolError("Leather Engine Mods", optionValue + " is your current mod\nPlease switch to a different mod to disable it!");
 				FlxTween.color(this, 1, 0xFFFF0000, 0xFFFFFFFF, {ease: FlxEase.quartOut});
@@ -250,18 +261,18 @@ class ModOption extends FlxSpriteContainer {
 }
 
 class ChangeModOption extends FlxSpriteContainer {
-	public var alphabetText:TextOption;
+	public var alphabetText:Alphabet;
 	public var modIcon:ModIcon;
 	public var modEnabled:Bool = false;
 	public var optionName:String = "";
 	public var optionValue:String = "Template Mod";
 
-	public function new(_optionName:String = "", _optionValue:String = "Silver collection") {
+	public function new(_optionName:String = "", _optionValue:String = "Silver Collection") {
 		super();
 		this.optionName = _optionName;
 		this.optionValue = _optionValue;
 
-		alphabetText = new TextOption(20, 20, optionName, true);
+		alphabetText = new Alphabet(20, 20, optionName, true);
 		alphabetText.isMenuItem = true;
 		alphabetText.scrollFactor.set();
 		add(alphabetText);
@@ -312,6 +323,7 @@ class ChangeModOption extends FlxSpriteContainer {
 	}
 }
 #end
+
 class StringSaveOption extends Option {
 	public var currentMode(default, null):String;
 	public var modes(default, null):Array<String>;
@@ -327,22 +339,36 @@ class StringSaveOption extends Option {
 		this.displayName = optionName;
 		this.optionName = displayName + " " + currentMode;
 
-		if (alphabetText != null) {
-			remove(alphabetText);
-			alphabetText.kill();
-			alphabetText.destroy();
-		}
+		remove(alphabetText);
+		alphabetText.kill();
+		alphabetText.destroy();
 
-		alphabetText = new TextOption(20, 20, this.optionName, true, false, 0xFFFEB9B9);
+		alphabetText = new Alphabet(20, 20, this.optionName, true);
 		alphabetText.isMenuItem = true;
 		add(alphabetText);
 	}
 
-	override public function onPress():Void {
-		if (OptionsMenu.instance.inMenu) return;
+	override function update(elapsed:Float) {
+		super.update(elapsed);
 
+		if (FlxG.keys.justPressed.ENTER && Std.int(alphabetText.targetY) == 0 && !OptionsMenu.instance.inMenu) {
+			cycle();
+		}
+	}
+
+	override public function onPress():Void {
+		cycle();
+	}
+
+	function cycle() {
 		var prevIndex = modes.indexOf(currentMode);
-		prevIndex = if (prevIndex == -1 || prevIndex + 1 >= modes.length) 0 else prevIndex + 1;
+		if (prevIndex != -1) {
+			if (prevIndex + 1 > modes.length - 1)
+				prevIndex = 0;
+			else
+				prevIndex++;
+		} else
+			prevIndex = 0;
 
 		currentMode = modes[prevIndex];
 		this.optionName = displayName + " " + currentMode;
@@ -351,7 +377,7 @@ class StringSaveOption extends Option {
 		alphabetText.kill();
 		alphabetText.destroy();
 
-		alphabetText = new TextOption(20, 20, optionName, true, false, 0xFFFEB9B9);
+		alphabetText = new Alphabet(20, 20, optionName, true);
 		alphabetText.isMenuItem = true;
 		add(alphabetText);
 
@@ -365,7 +391,9 @@ class StringSaveOption extends Option {
 
 class StepperSaveDeveloperOption extends StepperSaveOption {
 	override function setData() {
-		if (!Options.getData("developer")) return;
+		if (!Options.getData("developer")) {
+			return;
+		}
 		super.setData();
 	}
 }
@@ -379,8 +407,8 @@ class StepperSaveOption extends Option {
 
 	override public function new(displayName:String, min:Float, max:Float, saveString:String, step:Float = 1, optionDescription:String = "") {
 		super(displayName, saveString, optionDescription);
-
-		if (max <= min) throw "Max value must be greater than min value.";
+		if (max < min) throw "Max value must not be less than min value.";
+		if (max == min) throw "Min value must not equal max value.";
 		if (step <= 0) throw "Step must be greater than 0.";
 
 		this.min = min;
@@ -388,42 +416,37 @@ class StepperSaveOption extends Option {
 		this.step = step;
 		currentValue = Options.getData(saveString);
 
-		if (alphabetText != null) {
-			remove(alphabetText);
-			alphabetText.kill();
-			alphabetText.destroy();
-		}
+		remove(alphabetText);
+		alphabetText.kill();
+		alphabetText.destroy();
 
-		alphabetText = new TextOption(20, 20, '$optionName: $currentValue', true);
+		alphabetText = new Alphabet(20, 20, '$optionName: $currentValue', true);
 		alphabetText.isMenuItem = true;
 		add(alphabetText);
 	}
 
 	override function update(elapsed:Float) {
 		super.update(elapsed);
-
-		if (OptionsMenu.instance.curSelected == OptionsMenu.instance.page.members.indexOf(this) && !OptionsMenu.instance.inMenu) {
+		if (Std.int(alphabetText.targetY) == 0 && !OptionsMenu.instance.inMenu) {
 			prevValue = currentValue;
-
-			if (FlxG.keys.anyJustPressed([LEFT, A])) currentValue = Math.max(min, currentValue - step);
-			else if (FlxG.keys.anyJustPressed([RIGHT, D])) currentValue = Math.min(max, currentValue + step);
-
-			setData();
+			if (FlxG.keys.anyJustPressed([LEFT, A])) {
+				currentValue = Math.max(min, currentValue - step);
+				setData();
+			} else if (FlxG.keys.anyJustPressed([RIGHT, D])) {
+				currentValue = Math.min(max, currentValue + step);
+				setData();
+			}
 		}
 	}
 
 	function setData() {
 		if (prevValue == currentValue) return;
-
 		Options.setData(currentValue, optionValue);
+		remove(alphabetText);
+		alphabetText.kill();
+		alphabetText.destroy();
 
-		if (alphabetText != null) {
-			remove(alphabetText);
-			alphabetText.kill();
-			alphabetText.destroy();
-		}
-
-		alphabetText = new TextOption(20, 20, '$optionName: $currentValue', true);
+		alphabetText = new Alphabet(20, 20, '$optionName: $currentValue', true);
 		alphabetText.isMenuItem = true;
 		add(alphabetText);
 	}
@@ -449,8 +472,15 @@ class OpenUrlOption extends Option {
 
 	public function new(optionName:String, title:String, url:String, optionDescription:String = "") {
 		super(optionName, null, optionDescription);
-		this.title = title;
 		this.url = url;
+		this.title = title;
+	}
+
+	override function update(elapsed:Float) {
+		super.update(elapsed);
+		if (FlxG.keys.justPressed.ENTER && Std.int(alphabetText.targetY) == 0) {
+			FlxG.openURL(url);
+		}
 	}
 
 	override public function onPress():Void {
@@ -461,7 +491,13 @@ class OpenUrlOption extends Option {
 class ResetOption extends Option {
 	override public function new(optionName:String, optionDescription:String) {
 		super(optionName, null, optionDescription);
-		alphabetText.color = 0xFFFF6666;
+	}
+
+	override function update(elapsed:Float) {
+		super.update(elapsed);
+		if (FlxG.keys.justPressed.ENTER && Std.int(alphabetText.targetY) == 0 && !OptionsMenu.instance.inMenu) {
+			onPress();
+		}
 	}
 
 	override public function onPress():Void {
@@ -471,50 +507,50 @@ class ResetOption extends Option {
 }
 
 class ConfirmBoolOption extends BoolOption {
-    public var warningTitle:String;
-    public var warningBody:String;
-    public var warnOnTurnOff:Bool = false;
+	public var warningTitle:String;
+	public var warningBody:String;
+	public var warnOnTurnOff:Bool = false;
 
-    override public function new(optionName:String, optionValue:String, optionDescription:String = "", warningTitle:String, warningBody:String = "", optionSaveKey:String = "main") {
-        super(optionName, optionValue, optionDescription, optionSaveKey);
-        this.warningTitle = warningTitle;
-        this.warningBody = warningBody;
-        if (optionName == "Shaders") warnOnTurnOff = true;
-    }
+	override public function new(optionName:String, optionValue:String, optionDescription:String = "", warningTitle:String, warningBody:String = "", optionSaveKey:String = "main") {
+		super(optionName, optionValue, optionDescription, optionSaveKey);
+		this.warningTitle = warningTitle;
+		this.warningBody = warningBody;
+		if (optionName == "Shaders") warnOnTurnOff = true;
+	}
 
-    override public function onPress():Void {
-        var willWarn:Bool = (!optionChecked && !warnOnTurnOff) || (optionChecked && warnOnTurnOff);
-        
-        if (willWarn) {
-            FlxG.state.openSubState(new substates.ConfirmSubstate(warningTitle, function() {
-                this.changeValue();
-            }, warningBody));
-        } else {
-            this.changeValue();
-        }
-    }
+	override public function onPress():Void {
+		var willWarn:Bool = (!optionChecked && !warnOnTurnOff) || (optionChecked && warnOnTurnOff);
+
+		if (willWarn) {
+			FlxG.state.openSubState(new substates.ConfirmSubstate(warningTitle, function() {
+				this.changeValue();
+			}, warningBody));
+		} else {
+			this.changeValue();
+		}
+	}
 }
 
 class RestartConfirmBoolOption extends BoolOption {
-    public var warningTitle:String;
-    public var warningBody:String;
+	public var warningTitle:String;
+	public var warningBody:String;
 
-    override public function new(optionName:String, optionValue:String, optionDescription:String = "", warningTitle:String, warningBody:String = "", optionSaveKey:String = "main") {
-        super(optionName, optionValue, optionDescription, optionSaveKey);
-        this.warningTitle = warningTitle;
-        this.warningBody = warningBody;
-    }
+	override public function new(optionName:String, optionValue:String, optionDescription:String = "", warningTitle:String, warningBody:String = "", optionSaveKey:String = "main") {
+		super(optionName, optionValue, optionDescription, optionSaveKey);
+		this.warningTitle = warningTitle;
+		this.warningBody = warningBody;
+	}
 
-    override public function onPress():Void {
-        FlxG.state.openSubState(new substates.ConfirmSubstate(warningTitle, function() {
-            this.changeValue();
+	override public function onPress():Void {
+		FlxG.state.openSubState(new substates.ConfirmSubstate(warningTitle, function() {
+			this.changeValue();
 
-            #if windows
-            if (optionValue == "dpiAware")
-                DPIFix.syncFlagFile();
-            Sys.command("start \"\" \"" + Sys.programPath() + "\"");
-            Sys.exit(0);
-            #end
-        }, warningBody));
-    }
+			#if windows
+			if (optionValue == "dpiAware")
+				DPIFix.syncFlagFile();
+			Sys.command("start \"\" \"" + Sys.programPath() + "\"");
+			Sys.exit(0);
+			#end
+		}, warningBody));
+	}
 }

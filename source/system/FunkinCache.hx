@@ -27,19 +27,19 @@ class FunkinCache extends AssetCache {
 	public static function init() {
 		openfl.utils.Assets.cache = new FunkinCache();
 
-		// FunkinCache es el ÚNICO dueño de los signals de transición
 		FlxG.signals.preStateSwitch.add(function() {
 			if (instance != null) {
 				instance.moveToSecondLayer();
 			}
-			system.OptimizedAssets.prepareTransition();
+			OptimizedAssets.prepareTransition();
 		});
 
 		FlxG.signals.postStateSwitch.add(function() {
+			OptimizedAssets.clearUnusedTransitionCaches();
 			if (instance != null) {
 				instance.clearSecondLayer();
 			}
-			system.OptimizedAssets.clearUnusedTransitionCaches();
+			system.OptimizedBitmapData.releaseAllCPUData();
 		});
 	}
 
@@ -53,24 +53,28 @@ class FunkinCache extends AssetCache {
 	}
 
 	public function clearSecondLayer() {
+		var freedBitmaps:Int = 0;
+		var freedSounds:Int = 0;
 		for (k => b in bitmapData2) {
-			var graphic = FlxG.bitmap.get(k);
-			if (graphic != null && (graphic.persist || graphic.useCount > 0)) {
+			if (k == "flixel/images/logo/default.png" || OptimizedAssets.graphicCache.exists(k)) {
+				if (b != null) bitmapData.set(k, b);
 				continue;
 			}
-
-			if (b != null && OptimizedAssets.isBitmapActive(b)) {
+			var graphic = FlxG.bitmap.get(k);
+			if (graphic != null && (graphic.persist || graphic.useCount > 0)) {
+				if (b != null) bitmapData.set(k, b);
 				continue;
 			}
 
 			FlxG.bitmap.removeByKey(k);
 			#if lime
-			LimeAssets.cache.image.remove(k);
+			LimeAssets.cache.removeImage(k);
 			#end
 			if (b != null) {
 				try {
 					b.dispose();
-				} catch(e:Dynamic) {}
+				} catch (e:Dynamic) {}
+				freedBitmaps++;
 			}
 		}
 		for (k => f in font2) {
@@ -80,12 +84,11 @@ class FunkinCache extends AssetCache {
 		}
 		for (k => s in sound2) {
 			if (s != null && OptimizedAssets.isSoundActive(s)) {
+				sound.set(k, s);
 				continue;
 			}
 
-			#if lime
-			LimeAssets.cache.audio.remove(k);
-			#end
+			OptimizedAssets.dropFromFunkinCache(k);
 			if (s != null) {
 				s.close();
 				@:privateAccess {
@@ -94,6 +97,7 @@ class FunkinCache extends AssetCache {
 						s.__buffer = null;
 					}
 				}
+				freedSounds++;
 			}
 		}
 
@@ -128,14 +132,23 @@ class FunkinCache extends AssetCache {
 
 	public override function getSound(id:String):Sound {
 		var s = sound.get(id);
-		if (s != null)
+		if (s != null) {
+			if (!OptimizedAssets.isSoundUsable(s)) {
+				sound.remove(id);
+				return null;
+			}
 			return s;
+		}
 		var s2 = sound2.get(id);
 		if (s2 != null) {
 			sound2.remove(id);
+			if (!OptimizedAssets.isSoundUsable(s2)) {
+				return null;
+			}
 			sound.set(id, s2);
+			return s2;
 		}
-		return s2;
+		return null;
 	}
 
 	public override function hasBitmapData(id:String):Bool {
@@ -147,12 +160,28 @@ class FunkinCache extends AssetCache {
 	}
 
 	public override function hasSound(id:String):Bool {
-		return sound.exists(id) || sound2.exists(id);
+		if (sound.exists(id)) {
+			var s = sound.get(id);
+			if (s != null && !OptimizedAssets.isSoundUsable(s)) {
+				sound.remove(id);
+				return false;
+			}
+			return true;
+		}
+		if (sound2.exists(id)) {
+			var s2 = sound2.get(id);
+			if (s2 != null && !OptimizedAssets.isSoundUsable(s2)) {
+				sound2.remove(id);
+				return false;
+			}
+			return true;
+		}
+		return false;
 	}
 
 	public override function removeBitmapData(id:String):Bool {
 		#if lime
-		LimeAssets.cache.image.remove(id);
+		LimeAssets.cache.removeImage(id);
 		#end
 		return bitmapData.remove(id) || bitmapData2.remove(id);
 	}

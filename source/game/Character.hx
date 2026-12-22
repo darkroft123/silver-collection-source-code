@@ -1,11 +1,9 @@
 package game;
 
 import toolbox.CharacterCreator;
-import flxanimate.FlxAnimateFrames;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.FlxG;
 import flixel.FlxSprite;
-import flixel.FlxState;
 import flixel.addons.effects.FlxTrail;
 import flixel.util.FlxColor;
 import flixel.util.FlxDestroyUtil;
@@ -29,6 +27,7 @@ import flixel.math.FlxMath;
  * The base character class.
  */
 class Character extends ReflectedSprite {
+	public static var configCache:Map<String, CharacterConfig> = new Map();
 	public var animOffsets:Map<String, Array<Dynamic>> = new Map<String, Array<Dynamic>>();
 	public var debugMode:Bool = false;
 
@@ -273,11 +272,21 @@ class Character extends ReflectedSprite {
 				configJsonPath = optimizedConfigPath;
 			}
 
-			this.config = cast Json.parse(Assets.getText(configJsonPath).trim());
+			if (configCache.exists(characterName)) {
+				this.config = configCache.get(characterName);
+			} else {
+				this.config = cast Json.parse(Assets.getText(configJsonPath).trim());
+				configCache.set(characterName, this.config);
+			}
 		}
 		else
 		{
-			this.config = parsePsychCharacter(characterName);
+			if (configCache.exists(characterName)) {
+				this.config = configCache.get(characterName);
+			} else {
+				this.config = parsePsychCharacter(characterName);
+				configCache.set(characterName, this.config);
+			}
 		}
 
 		loadCharacterConfiguration(this.config);
@@ -528,7 +537,7 @@ class Character extends ReflectedSprite {
 			}
 
 			if (config.positionOffset != null)
-				positioningOffset = config.positionOffset;
+				positioningOffset = [config.positionOffset[0], config.positionOffset[1]];
 
 			if (config.trail || FlxG.state is CharacterCreator)
 			{
@@ -652,35 +661,24 @@ class Character extends ReflectedSprite {
 		animation.addByPrefix(animName, animPrefix, 24, false);
 	}
 
-	public function tryDance() {
+	public function tryDance():Void {
 		#if HSCRIPT_ALLOWED
-		script?.call("onTryDance", []);
+		if (script != null)
+			script.call("onTryDance", []);
 		#end
 
-		if (lastAnimContext == "sing" || lastAnimContext == "miss") {
-			if (lastHit + (Conductor.stepCrochet * holdTime) < Conductor.songPosition)
-				dance();
-		} else if (lastAnimContext == "dance") {
-			dance();
-		} else if (lastAnimContext == "lock") {
-			if (curAnimName() == null)
-				dance();
-		} else {
-			if (curAnimName() == null || curAnimFinished())
-				dance();
-		}
-	}
-
-	public inline function updateHoldTimer(animName:String, elapsed:Float):Void
-	{
-		if (animName != null && animName.startsWith('sing'))
-		{
-			var songMult = (FlxG.state == PlayState.instance) ? PlayState.songMultiplier : 1.0;
-			holdTimer += elapsed * songMult;
-		}
-		else
-		{
-			holdTimer = 0;
+		switch (lastAnimContext) {
+			case "sing" | "miss":
+				if (lastHit + (Conductor.stepCrochet * holdTime) < Conductor.songPosition)
+					dance(mostRecentAlt);
+			case "dance":
+				dance(mostRecentAlt);
+			case "lock":
+				if (curAnimName() == "")
+					dance(mostRecentAlt);
+			default:
+				if (curAnimName() == "" || curAnimFinished())
+					dance(mostRecentAlt);
 		}
 	}
 
@@ -688,34 +686,33 @@ class Character extends ReflectedSprite {
 	public var forceAutoDance:Bool = false;
 
 	override function update(elapsed:Float) {
-	if (!debugMode && curCharacter != '' && hasAnims()) {
-		var animName = curAnimName();
-		var animFinished = curAnimFinished();
+		if (!debugMode && curCharacter != '' && hasAnims()) {
+			var animName = curAnimName();
+			var animFinished = curAnimFinished();
 
-		if (playFullAnim && animFinished)
-		{
-			playFullAnim = false;
-			dance('');
+			if (animFinished && hasAnim(animName + '-loop')) {
+				playAnim(animName + '-loop', false, false, 0, null, lastAnimContext);
+			} else if (playFullAnim && animFinished) {
+				playFullAnim = false;
+				dance('');
+			} else if (preventDanceForAnim && animFinished) {
+				preventDanceForAnim = false;
+				dance('');
+			}
+
+			if (animName == 'hairFall' && animFinished)
+				playAnim('danceRight');
 		}
-		else if (preventDanceForAnim && animFinished)
-		{
-			preventDanceForAnim = false;
-			dance('');
-		}
+
+		if (atlasMode && atlas != null)
+			atlas.update(elapsed);
+
+		super.update(elapsed);
 
 		if (!__lockAnimThisFrame && lastAnimContext != "dance")
 			tryDance();
 
 		__lockAnimThisFrame = false;
-
-		if (animName == 'hairFall' && animFinished)
-			playAnim('danceRight');
-	}
-
-	if (atlasMode && atlas != null)
-		atlas.update(elapsed);
-
-	super.update(elapsed);
 
 	if (flashStrength < 0.01)
 		flashStrength = 0;
@@ -725,7 +722,7 @@ class Character extends ReflectedSprite {
 			usingFlashColor = true;
 
 			setColorTransform(
-				1, 1, 1, 1,
+				color.redFloat, color.greenFloat, color.blueFloat, alpha,
 				flashR * flashStrength,
 				flashG * flashStrength,
 				flashB * flashStrength,
@@ -739,13 +736,13 @@ class Character extends ReflectedSprite {
 				flashStrength = 0;
 				usingFlashColor = false;
 
-				setColorTransform(1,1,1,1,0,0,0,0);
+				setColorTransform(color.redFloat, color.greenFloat, color.blueFloat, alpha, 0, 0, 0, 0);
 			}
 		}
 		else if (usingFlashColor)
 		{
 			usingFlashColor = false;
-			setColorTransform(1,1,1,1,0,0,0,0);
+			setColorTransform(color.redFloat, color.greenFloat, color.blueFloat, alpha, 0, 0, 0, 0);
 		}
 	}
 
@@ -759,20 +756,21 @@ class Character extends ReflectedSprite {
 
 	public inline function curAnimLooped():Bool {
 		@:privateAccess
-		return (!atlasMode && animation.curAnim != null && animation.curAnim.looped)
-			|| (atlasMode && atlas.anim.loopType == 0);
+		return (!atlasMode && animation != null && animation.curAnim != null && animation.curAnim.looped)
+			|| (atlasMode && atlas != null && atlas.anim != null && atlas.anim.loopType == 0);
 	}
 
 	public inline function curAnimFinished():Bool {
-		return (!atlasMode && animation.curAnim != null && animation.curAnim.finished) || (atlasMode && atlas.anim.finished);
+		return (!atlasMode && animation != null && animation.curAnim != null && animation.curAnim.finished)
+			|| (atlasMode && atlas != null && atlas.anim != null && atlas.anim.finished);
 	}
 
 	public function curAnimName():String {
-		if (!atlasMode && animation.curAnim != null) {
+		if (!atlasMode && animation != null && animation.curAnim != null) {
 			return animation.curAnim.name;
 		}
 
-		if (atlasMode) {
+		if (atlasMode && atlas != null && atlas.anim != null) {
 			return lastAnim;
 		}
 
@@ -780,11 +778,13 @@ class Character extends ReflectedSprite {
 	}
 
 	public inline function hasAnim(name:String):Bool {
-		return (!atlasMode && animation.exists(name)) || (atlasMode && atlas.anim.existsByName(name));
+		return (!atlasMode && animation != null && animation.exists(name))
+			|| (atlasMode && atlas != null && atlas.anim != null && atlas.anim.existsByName(name));
 	}
 
 	public inline function hasAnims():Bool {
-		return (!atlasMode && animation.curAnim != null) || (atlasMode && atlas != null && atlas.anim != null);
+		return (!atlasMode && animation != null && animation.curAnim != null)
+			|| (atlasMode && atlas != null && atlas.anim != null);
 	}
 
 	/**
@@ -796,7 +796,7 @@ public function dance(altAnim:String = '', force:Bool = false)
 	script?.call("dance", [altAnim, force]);
 	#end
 
-	if (!shouldDance)
+	if (!shouldDance || (!atlasMode && animation == null))
 		return;
 
 	if (debugMode || curCharacter == '' || !hasAnims() || (!force && (playFullAnim || preventDanceForAnim)))
@@ -825,15 +825,15 @@ public function dance(altAnim:String = '', force:Bool = false)
 	{
 		if (!dancesLeftAndRight)
 		{
-			playAnim('idle' + alt);
+			playAnim('idle' + alt, force, false, 0, null, "dance");
 		}
 		else
 		{
 			danced = !danced;
 			if (danced)
-				playAnim('danceRight' + alt);
+				playAnim('danceRight' + alt, force, false, 0, null, "dance");
 			else
-				playAnim('danceLeft' + alt);
+				playAnim('danceLeft' + alt, force, false, 0, null, "dance");
 		}
 	}
 }
@@ -846,7 +846,21 @@ inline function triggerColorFlash(r:Int, g:Int, b:Int, strength:Float = 1):Void
 	flashStrength = strength;
 }
 
-public function playAnim(AnimName:String, Force:Bool = false, Reversed:Bool = false, Frame:Int = 0, ?strumTime:Float):Void
+public var singAnims:Array<String> = ["singLEFT", "singDOWN", "singUP", "singRIGHT"];
+
+public inline function getSingAnim(direction:Int, suffix:String = ""):String
+{
+	return singAnims[Std.int(Math.abs(direction)) % singAnims.length] + suffix;
+}
+
+public function playSingAnim(direction:Int, suffix:String = "", Context:String = "sing", Force:Bool = true, Reversed:Bool = false, Frame:Int = 0):Void
+{
+	var baseAnim = getSingAnim(direction, suffix);
+	var finalSuffix = hasAnim(baseAnim) ? suffix : "";
+	playAnim(getSingAnim(direction, finalSuffix), Force, Reversed, Frame, null, Context);
+}
+
+public function playAnim(AnimName:String, Force:Bool = false, Reversed:Bool = false, Frame:Int = 0, ?strumTime:Float, ?Context:String):Void
 {
 	lastAnim = AnimName;
 
@@ -907,6 +921,30 @@ public function playAnim(AnimName:String, Force:Bool = false, Reversed:Bool = fa
 	if (!animExists)
 		return;
 
+	if (Context != null)
+	{
+		lastAnimContext = Context;
+	}
+	else
+	{
+		if (finalAnim.startsWith('idle') || finalAnim.startsWith('dance'))
+			lastAnimContext = "dance";
+		else if (isMiss)
+			lastAnimContext = "miss";
+		else if (finalAnim.contains('sing'))
+			lastAnimContext = "sing";
+		else
+			lastAnimContext = "none";
+	}
+
+	if (lastAnimContext == "sing" || lastAnimContext == "miss")
+	{
+		lastHit = (strumTime != null) ? strumTime : Conductor.songPosition;
+		holdTimer = 0;
+	}
+
+	__lockAnimThisFrame = true;
+
 	if (usedFallback)
 	{
 		if (isMiss)
@@ -915,72 +953,68 @@ public function playAnim(AnimName:String, Force:Bool = false, Reversed:Bool = fa
 		}
 		else if (isDodge || isParry)
 		{
-			triggerColorFlash(config.barColor[0],config.barColor[1],config.barColor[2],1);
+			triggerColorFlash(config.barColor[0], config.barColor[1], config.barColor[2], 1);
 		}
 	}
 
 	if (strumTime != null)
-		{
-			justHitStrumTime = strumTime;
-		}
-		else
-			justHitStrumTime = Conductor.songPosition;
+		justHitStrumTime = strumTime;
+	else
+		justHitStrumTime = Conductor.songPosition;
 
-		if (Options.getData("trails")) {
-			if (animation.curAnim != null && animation.curAnim.name != "idle" && Math.abs(lastHitStrumTime - justHitStrumTime) < 10.0) {
-				var actor = this;
-				var Sprite:FlxSprite = new FlxSprite(actor.x, actor.y);
-				Sprite.loadGraphicFromSprite(actor);
-				
-				Sprite.active = true; 
-				if (actor.animation.curAnim != null) {
-					Sprite.animation.copyFrom(actor.animation);
-					Sprite.animation.play(actor.animation.curAnim.name, true, false, actor.animation.curAnim.curFrame);
-					Sprite.animation.curAnim.frameRate = actor.animation.curAnim.frameRate;
-				}
-				
-				Sprite.alpha = 0.8 * actor.alpha;
-				Sprite.angle = actor.angle;
-				Sprite.flipX = actor.flipX;
-				Sprite.flipY = actor.flipY;
-				Sprite.scale.set(actor.scale.x, actor.scale.y);
-				Sprite.offset.set(actor.offset.x, actor.offset.y);
-				Sprite.origin.set(actor.origin.x, actor.origin.y);
-				Sprite.shader = rtxShader;
-				Sprite.color = FlxColor.fromRGB(config.barColor[0],config.barColor[1],config.barColor[2]);
-				Sprite.cameras = this.cameras;
-
-				(this.parent != null ? this.parent : FlxG.state).insert(FlxG.state.members.indexOf(this)-1, Sprite);
-
-				FlxTween.tween(Sprite, {alpha: 0}, Conductor.crochet * 0.001, {
-					ease: FlxEase.expoIn,
-					onComplete: function(twn:FlxTween) {
-						Sprite.destroy();
-					}
-				});
+	if (Options.getData("trails")) {
+		if (animation.curAnim != null && animation.curAnim.name != "idle" && Math.abs(lastHitStrumTime - justHitStrumTime) < 10.0) {
+			var actor = this;
+			var Sprite:FlxSprite = new FlxSprite(actor.x, actor.y);
+			Sprite.loadGraphicFromSprite(actor);
+			
+			Sprite.active = true; 
+			if (actor.animation.curAnim != null) {
+				var curAnim = actor.animation.curAnim;
+				Sprite.animation.add(curAnim.name, curAnim.frames, curAnim.frameRate, curAnim.looped, curAnim.flipX, curAnim.flipY);
+				Sprite.animation.play(curAnim.name, true, false, curAnim.curFrame);
 			}
-		}
-		lastHitStrumTime = justHitStrumTime;
+			
+			Sprite.alpha = 0.8 * actor.alpha;
+			Sprite.angle = actor.angle;
+			Sprite.flipX = actor.flipX;
+			Sprite.flipY = actor.flipY;
+			Sprite.scale.set(actor.scale.x, actor.scale.y);
+			Sprite.offset.set(actor.offset.x, actor.offset.y);
+			Sprite.origin.set(actor.origin.x, actor.origin.y);
+			Sprite.shader = rtxShader;
+			if (actor.color != FlxColor.WHITE)
+				Sprite.color = actor.color;
+			else
+				Sprite.color = FlxColor.fromRGB(config.barColor[0], config.barColor[1], config.barColor[2]);
+			Sprite.cameras = this.cameras;
 
-		if (finalAnim.contains("sing") || finalAnim.startsWith("sing")) {
-			lastAnimContext = "sing";
-			lastHit = Conductor.songPosition;
+			(this.parent != null ? this.parent : FlxG.state).insert(FlxG.state.members.indexOf(this)-1, Sprite);
+
+			FlxTween.tween(Sprite, {alpha: 0}, Conductor.crochet * 0.001, {
+				ease: FlxEase.expoIn,
+				onComplete: function(twn:FlxTween) {
+					Sprite.destroy();
+				}
+			});
 		}
-		else if (finalAnim.contains("miss")) {
-			lastAnimContext = "miss";
-			lastHit = Conductor.songPosition;
-		}
-		else if (finalAnim == "idle" || finalAnim.startsWith("danceLeft") || finalAnim.startsWith("danceRight")) {
-			lastAnimContext = "dance";
-		}
-		else {
-			lastAnimContext = "lock";
-		}
+	}
+	lastHitStrumTime = justHitStrumTime;
 
 	if (atlasMode && atlas != null)
 		atlas.anim.play(finalAnim, Force, Reversed, Frame);
 	else
 		animation.play(finalAnim, Force, Reversed, Frame);
+
+	if (finalAnim.contains('dodge'))
+		preventDanceForAnim = true;
+
+	updateAnimOffsets();
+}
+
+public function updateAnimOffsets():Void
+{
+	var finalAnim:String = curAnimName() ?? "";
 
 	var daOffset = animOffsets.get(finalAnim);
 	var offsetX = offsetOffset[0];
@@ -994,8 +1028,8 @@ public function playAnim(AnimName:String, Force:Bool = false, Reversed:Bool = fa
 		if (drawFlipped)
 			appliedX = -appliedX;
 
-		offsetX += appliedX * scaleMult;
-		offsetY += appliedY * scaleMult;
+		offsetX += appliedX * Math.abs(scale.x);
+		offsetY += appliedY * Math.abs(scale.y);
 	}
 
 	offset.set(offsetX, offsetY);
@@ -1063,6 +1097,25 @@ typedef PsychAnimArray = {
 
 class ReflectedSprite extends FlxSprite
 {
+	@:noCompletion
+	override function set_angle(Value:Float):Float
+	{
+		if (animation == null)
+		{
+			angle = Value;
+			return Value;
+		}
+		return super.set_angle(Value);
+	}
+
+	override function destroy()
+	{
+		flixel.tweens.FlxTween.cancelTweensOf(this);
+		if (PlayState.instance != null && PlayState.instance.tweenManager != null)
+			PlayState.instance.tweenManager.cancelTweensOf(this);
+		super.destroy();
+	}
+
 	public var drawFlipped:Bool = false;
 	public var drawReflection:Bool = false;
 	public var reflectionYOffset:Float = 0;

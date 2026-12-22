@@ -26,7 +26,9 @@ class BackgroundUtil{
             return sprite;
         }
         sprite.color = color;
-        var skin:String = Assets.exists(Paths.image('ui skins/${Options.getData('uiSkin')}/backgrounds/menuDesat')) ? Options.getData('uiSkin') : 'default';
+        var currentSkin:String = Options.getData('uiSkin');
+        if (currentSkin == null || currentSkin == "") currentSkin = 'default';
+        var skin:String = Assets.exists(Paths.image('ui skins/${currentSkin}/backgrounds/menuDesat')) ? currentSkin : 'default';
         return sprite.loadGraphic(Paths.gpuBitmap('ui skins/${skin}/backgrounds/menuDesat'));
 	}
 }

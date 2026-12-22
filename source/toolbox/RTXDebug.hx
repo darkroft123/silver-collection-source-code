@@ -16,7 +16,6 @@ import game.Character;
 import game.StageGroup;
 import flixel.FlxObject;
 import shaders.RTXShader;
-import utilities.CoolUtil;
 import flixel.math.FlxMath;
 import haxe.Json;
 import openfl.net.FileReference;
@@ -329,7 +328,6 @@ function updateCamera(elapsed:Float)
     var speed = 300 * elapsed;
     if (FlxG.keys.pressed.SHIFT) speed *= 3;
 
-    // SOLO bloquear si NO estás en UI
     if (FlxG.mouse.pressed && FlxG.mouse.y < 250) return;
 
     if (FlxG.keys.pressed.J) camGame.scroll.x -= speed;

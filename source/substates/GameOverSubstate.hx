@@ -151,11 +151,6 @@ class GameOverSubstate extends MusicBeatSubstate {
 			FlxG.sound.play(soundPath);
 			new FlxTimer().start(0.7, function(tmr:FlxTimer) {
 				FlxG.camera.fade(FlxColor.BLACK, 2, false, function() {
-
-					if (PlayState.practiceMode) {
-						PlayState.startOnTime = PlayState.practiceStartTime;
-					}
-
 					PlayState.SONG.speed = PlayState.previousScrollSpeed;
 					FlxG.resetState();
 				});

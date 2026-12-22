@@ -138,7 +138,6 @@ class ColorSwapHSVShader extends FlxShader {
 		{
 			vec4 color = flixel_texture2D(bitmap, openfl_TextureCoordv);
 			
-			// Des-premultiplicar el alfa para realizar operaciones en espacio de color real
 			vec4 colorUnpacked = vec4(color.rgb / (color.a + 0.00001), color.a);
 
 			vec4 swagColor = vec4(rgb2hsv(colorUnpacked.rgb), colorUnpacked.a);
@@ -180,7 +179,6 @@ class ColorSwapHSVShader extends FlxShader {
 				}
 			}
 			
-			// Volver a pre-multiplicar el alfa antes de enviar a gl_FragColor
 			gl_FragColor = vec4(colorUnpacked.rgb * colorUnpacked.a, colorUnpacked.a);
 		}
 			/* 

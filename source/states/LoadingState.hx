@@ -412,7 +412,7 @@ class AsyncAssetPreloader
 			}
 		}
 
-		if (PlayState.practiceMode && PlayState.startOnTime > 0 && PlayState.instance != null)
+		if (PlayState.startOnTime > 0 && PlayState.instance != null)
 		{
 			var i = PlayState.instance.notes.members.length - 1;
 			while (i >= 0)

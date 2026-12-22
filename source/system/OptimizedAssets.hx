@@ -2,63 +2,66 @@ package system;
 
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.graphics.FlxGraphic;
-import flixel.sound.FlxSound;
 import openfl.display.BitmapData;
 import openfl.media.Sound;
 import flixel.FlxG;
 import openfl.utils.Assets as OpenFlAssets;
+import openfl.utils.AssetType;
+import utilities.Options;
+#if lime
+import lime.utils.Assets as LimeAssets;
+#end
+#if sys
+import sys.FileSystem;
+#end
 
 class OptimizedAssets {
 	public static var graphicCache:Map<String, FlxGraphic> = new Map();
 	public static var atlasCache:Map<String, FlxAtlasFrames> = new Map();
 	public static var soundCache:Map<String, Sound> = new Map();
 
-	// Caché secundaria para transición de estados
 	public static var graphicCache2:Map<String, FlxGraphic> = new Map();
 	public static var atlasCache2:Map<String, FlxAtlasFrames> = new Map();
 	public static var soundCache2:Map<String, Sound> = new Map();
 
-	// Sets para lookup O(1) en vez de búsqueda lineal
-	static var activeBitmaps:haxe.ds.ObjectMap<BitmapData, Bool> = new haxe.ds.ObjectMap();
 	static var activeSounds:haxe.ds.ObjectMap<Sound, Bool> = new haxe.ds.ObjectMap();
 
-	public static function init():Void {
-		// Solo registrar una vez - OptimizedAssets maneja todo
+	static function promoteGraphic(key:String, graphic:FlxGraphic):FlxGraphic {
+		if (graphic == null || key == null) return graphic;
+		graphic.destroyOnNoUse = false;
+		graphicCache2.remove(key);
+		graphicCache.set(key, graphic);
+		if (FunkinCache.instance != null) {
+			FunkinCache.instance.bitmapData2.remove(key);
+			if (graphic.bitmap != null) {
+				FunkinCache.instance.bitmapData.set(key, graphic.bitmap);
+			}
+		}
+		return graphic;
 	}
 
-	/** Sincroniza un parent graphic desde cache2 a cache, evitando que sea destruido. */
-	static function syncParentGraphicToPrimary(parentGraphic:FlxGraphic):Void {
-		if (parentGraphic == null || parentGraphic.key == null) return;
-		var pKey = parentGraphic.key;
-		if (graphicCache2.exists(pKey)) {
-			graphicCache2.remove(pKey);
-			graphicCache.set(pKey, parentGraphic);
-		}
-		if (system.FunkinCache.instance != null) {
-			system.FunkinCache.instance.bitmapData2.remove(pKey);
-			if (parentGraphic.bitmap != null) {
-				system.FunkinCache.instance.bitmapData.set(pKey, parentGraphic.bitmap);
+	public static function sanitizeGraphicFrameCollections(graphic:FlxGraphic):Void {
+		if (graphic == null) return;
+		@:privateAccess {
+			if (graphic.frameCollections != null) {
+				for (type in graphic.frameCollectionTypes) {
+					var colls = graphic.frameCollections.get(type);
+					if (colls != null) {
+						var i = colls.length - 1;
+						while (i >= 0) {
+							var c:flixel.graphics.frames.FlxFramesCollection = colls[i];
+							if (c == null || c.border == null || c.parent == null || c.parent.isDestroyed || c.frames == null || c.frames.length == 0) {
+								colls.splice(i, 1);
+							}
+							i--;
+						}
+					}
+				}
 			}
 		}
 	}
 
-	/** Registra un bitmap como activo en el Set para lookup O(1). */
-	static function trackActiveBitmap(bitmap:BitmapData):Void {
-		if (bitmap != null) activeBitmaps.set(bitmap, true);
-	}
-
-	/** Desregistra un bitmap del Set de activos. */
-	static function untrackActiveBitmap(bitmap:BitmapData):Void {
-		if (bitmap != null) activeBitmaps.remove(bitmap);
-	}
-
-	/** Registra un sonido como activo en el Set para lookup O(1). */
-	static function trackActiveSound(sound:Sound):Void {
-		if (sound != null) activeSounds.set(sound, true);
-	}
-
-	/** Desregistra un sonido del Set de activos. */
-	static function untrackActiveSound(sound:Sound):Void {
+	public static function untrackActiveSound(sound:Sound):Void {
 		if (sound != null) activeSounds.remove(sound);
 	}
 
@@ -78,72 +81,61 @@ class OptimizedAssets {
 	}
 
 	public static function prepareTransition():Void {
-		// Mover gráficos activos (excepto los persistentes o en uso)
+		game.Note.framesCache.clear();
+		@:privateAccess game.Note.sustainFallbackCache.clear();
+		game.StrumNote.clearCache();
+		game.NoteSplash.clearCache();
+
 		var tempGraphicCache:Map<String, FlxGraphic> = new Map();
 		for (key => val in graphicCache) {
-			if (val != null && (val.persist || val.useCount > 0)) {
+			if (val != null && val.persist) {
 				tempGraphicCache.set(key, val);
-			} else {
+			} else if (val != null) {
 				graphicCache2.set(key, val);
 			}
 		}
 		graphicCache = tempGraphicCache;
 
-		// Mover atlas activos (dependerán de su gráfico de textura)
 		for (key => val in atlasCache) {
 			atlasCache2.set(key, val);
 		}
 		atlasCache.clear();
 
-		// Mover sonidos activos (excepto los persistentes)
 		var tempSoundCache:Map<String, Sound> = new Map();
 		for (key => val in soundCache) {
 			if (val != null && isSoundPersistent(val)) {
 				tempSoundCache.set(key, val);
-			} else {
+			} else if (val != null) {
 				soundCache2.set(key, val);
 			}
 		}
 		soundCache = tempSoundCache;
+		activeSounds.clear();
 	}
 
 	public static function clearUnusedTransitionCaches():Void {
-		// Limpiar gráficos no reutilizados (excepto persistentes o en uso)
-		var graphicKeys = [for (k in graphicCache2.keys()) k];
-		for (key in graphicKeys) {
-			var graphic = graphicCache2.get(key);
-			if (graphic != null) {
-				if (graphic.persist || graphic.useCount > 0) {
-					graphicCache2.remove(key);
-					graphicCache.set(key, graphic);
-					continue;
-				}
-				FlxG.bitmap.remove(graphic);
-				graphic.destroy();
-				graphicCache2.remove(key);
-			}
-		}
-		graphicCache2.clear();
-
-		// Limpiar atlases no reutilizados (excepto si sus gráficos padre están activos)
 		var atlasKeys = [for (k in atlasCache2.keys()) k];
 		for (key in atlasKeys) {
 			var atlas = atlasCache2.get(key);
 			if (atlas != null) {
-				if (atlas.parent != null && (atlas.parent.persist || atlas.parent.useCount > 0)) {
+				var parent = atlas.parent;
+				if (parent != null && !parent.isDestroyed && (parent.persist || parent.useCount > 0)) {
 					atlasCache2.remove(key);
 					atlasCache.set(key, atlas);
-
-					// Sincronizar el parent graphic de este atlas para evitar que sea destruido
-					var parentGraphic = atlas.parent;
-					if (parentGraphic != null && parentGraphic.key != null) {
-						var pKey = parentGraphic.key;
-						if (graphicCache2.exists(pKey)) {
-							graphicCache2.remove(pKey);
-							graphicCache.set(pKey, parentGraphic);
+					promoteGraphic(parent.key, parent);
+					continue;
+				}
+				if (parent != null && !parent.isDestroyed) {
+					@:privateAccess {
+						if (parent.frameCollections != null && parent.frameCollectionTypes != null) {
+							for (type in parent.frameCollectionTypes) {
+								var colls = parent.frameCollections.get(type);
+								if (colls != null) {
+									colls.remove(atlas);
+								}
+							}
 						}
 					}
-					continue;
 				}
 				atlas.destroy();
 				atlasCache2.remove(key);
@@ -151,21 +143,44 @@ class OptimizedAssets {
 		}
 		atlasCache2.clear();
 
-		// Limpiar sonidos no reutilizados (excepto persistentes)
+		var graphicKeys = [for (k in graphicCache2.keys()) k];
+		for (key in graphicKeys) {
+			var graphic = graphicCache2.get(key);
+			if (graphic != null) {
+				if (!graphic.isDestroyed && (graphic.persist || graphic.useCount > 0)) {
+					promoteGraphic(key, graphic);
+					continue;
+				}
+				FlxG.bitmap.remove(graphic);
+				#if lime
+				if (LimeAssets.cache != null)
+					LimeAssets.cache.removeImage(key);
+				#end
+				OpenFlAssets.cache.removeBitmapData(key);
+				dropBitmapFromFunkinCache(key);
+
+				if (!graphic.isDestroyed) {
+					graphic.destroy();
+				}
+				graphicCache2.remove(key);
+			}
+		}
+		graphicCache2.clear();
+
 		var soundKeys = [for (k in soundCache2.keys()) k];
 		for (key in soundKeys) {
 			var snd = soundCache2.get(key);
 			if (snd != null) {
-				if (isSoundPersistent(snd)) {
+				if (isSoundPersistent(snd) || isSoundActive(snd)) {
 					soundCache2.remove(key);
 					soundCache.set(key, snd);
 					continue;
 				}
-				if (isSoundActive(snd)) {
-					soundCache2.remove(key);
-					soundCache.set(key, snd);
-					continue;
-				}
+				dropFromFunkinCache(key);
+				#if lime
+				if (LimeAssets.cache != null && LimeAssets.cache.audio != null)
+					LimeAssets.cache.audio.remove(key);
+				#end
 				snd.close();
 				@:privateAccess {
 					if (snd.__buffer != null) {
@@ -177,96 +192,144 @@ class OptimizedAssets {
 			}
 		}
 		soundCache2.clear();
+
+		OptimizedBitmapData.releaseAllCPUData();
+
+		#if cpp
+		cpp.vm.Gc.run(false);
+		#end
+	}
+
+	static inline function isGraphicUsable(graphic:FlxGraphic, avoidGPU:Bool = false):Bool {
+		return graphic != null
+			&& !graphic.isDestroyed
+			&& graphic.bitmap != null
+			&& graphic.bitmap.width > 0
+			&& (!avoidGPU || !Std.isOfType(graphic.bitmap, OptimizedBitmapData) || !cast(graphic.bitmap, OptimizedBitmapData).isCPUReleased());
 	}
 
 	public static function getGraphic(file:String, avoidGPU:Bool = false):FlxGraphic {
 		if (graphicCache.exists(file)) {
 			var cached = graphicCache.get(file);
-			if (cached != null && !cached.isDestroyed && cached.bitmap != null && cached.bitmap.width > 0) {
-				if (avoidGPU && Std.isOfType(cached.bitmap, OptimizedBitmapData)) {
-					graphicCache.remove(file);
-				} else {
-					return cached;
-				}
-			} else {
-				graphicCache.remove(file);
+			if (isGraphicUsable(cached, avoidGPU)) {
+				return cached;
 			}
+			graphicCache.remove(file);
 		}
 
-		// Buscar en la caché de transición (segunda capa)
 		if (graphicCache2.exists(file)) {
 			var cached = graphicCache2.get(file);
-			if (cached != null && !cached.isDestroyed && cached.bitmap != null && cached.bitmap.width > 0) {
-				if (avoidGPU && Std.isOfType(cached.bitmap, OptimizedBitmapData)) {
-					graphicCache2.remove(file);
-				} else {
-					cached.destroyOnNoUse = false;
-					graphicCache2.remove(file);
-					graphicCache.set(file, cached);
-					if (system.FunkinCache.instance != null) {
-						system.FunkinCache.instance.bitmapData2.remove(file);
-						if (cached.bitmap != null) {
-							system.FunkinCache.instance.bitmapData.set(file, cached.bitmap);
-						}
-					}
-					return cached;
-				}
-			} else {
-				graphicCache2.remove(file);
+			if (isGraphicUsable(cached, avoidGPU)) {
+				return promoteGraphic(file, cached);
 			}
+			graphicCache2.remove(file);
 		}
 
-		// Reusar gráfico de la caché de Flixel si ya está cargado (evita duplicados)
 		var existing = FlxG.bitmap.get(file);
-		if (existing != null && !existing.isDestroyed && existing.bitmap != null && existing.bitmap.width > 0) {
-			if (avoidGPU && Std.isOfType(existing.bitmap, OptimizedBitmapData)) {
-				// No usar bitmap GPU cuando se necesita CPU (updateFramePixels)
-			} else {
-				existing.destroyOnNoUse = false;
-				if (graphicCache2.exists(file)) {
-					graphicCache2.remove(file);
-				}
-				if (system.FunkinCache.instance != null) {
-					system.FunkinCache.instance.bitmapData2.remove(file);
-					system.FunkinCache.instance.bitmapData.set(file, existing.bitmap);
-				}
-				graphicCache.set(file, existing);
-				return existing;
-			}
+		if (isGraphicUsable(existing, avoidGPU)) {
+			return promoteGraphic(file, existing);
+		}
+		if (avoidGPU && existing != null && !existing.isDestroyed && Std.isOfType(existing.bitmap, OptimizedBitmapData)) {
+			FlxG.bitmap.removeByKey(file);
 		}
 
 		var bitmap:BitmapData = null;
-		if (!avoidGPU) {
+
+		if (AntiLeak.hasEncryptedVersion(file)) {
 			try {
-				var image = lime.utils.Assets.getImage(file, false);
-				if (image != null) {
-					bitmap = new system.OptimizedBitmapData(0, 0, true, 0);
-					@:privateAccess bitmap.__fromImage(image);
-				}
+				bitmap = AntiLeak.loadDecryptedImage(file);
 			} catch (e:Dynamic) {
-				trace("OptimizedAssets: ERROR preloading GPU texture for: " + file + " - Error: " + e);
+				Main.logSilentError(e, "OptimizedAssets: decrypt asset");
+			}
+		}
+
+		var cleanFile = file.indexOf(":") != -1 ? file.substring(file.indexOf(":") + 1) : file;
+		var assetExistsInLime = LimeAssets.exists(file, IMAGE) || LimeAssets.exists(cleanFile, IMAGE);
+		var assetExistsInOpenFl = OpenFlAssets.exists(file, IMAGE) || OpenFlAssets.exists(cleanFile, IMAGE);
+		var diskFile = sys.FileSystem.exists(cleanFile) ? cleanFile : (sys.FileSystem.exists(file) ? file : null);
+
+		if (bitmap == null && !avoidGPU) {
+			if (assetExistsInLime) {
+				try {
+					var limeId = LimeAssets.exists(file, IMAGE) ? file : cleanFile;
+					var image = LimeAssets.getImage(limeId, false);
+					if (image != null) {
+						bitmap = new OptimizedBitmapData(0, 0, true, 0);
+						@:privateAccess bitmap.__fromImage(image);
+						if (OptimizedBitmapData.isMainThread() && FlxG.stage != null && FlxG.stage.context3D != null) {
+							bitmap.getTexture(FlxG.stage.context3D);
+							cast(bitmap, OptimizedBitmapData).releaseCPUData();
+						}
+					}
+				} catch (e:Dynamic) {
+					Main.logSilentError(e, "OptimizedAssets: preload GPU texture");
+				}
 			}
 		}
 
 		if (bitmap == null) {
-			bitmap = OpenFlAssets.getBitmapData(file);
+			if (assetExistsInOpenFl) {
+				var openflId = OpenFlAssets.exists(file, IMAGE) ? file : cleanFile;
+				bitmap = OpenFlAssets.getBitmapData(openflId);
+			} else if (diskFile != null) {
+				try {
+					bitmap = BitmapData.fromFile(diskFile);
+				} catch (e:Dynamic) {
+					Main.logSilentError(e, "OptimizedAssets: load BitmapData from disk");
+				}
+			}
 		}
 
-		if (bitmap == null) return null;
+		if (bitmap != null && !avoidGPU && !Std.isOfType(bitmap, OptimizedBitmapData)) {
+			try {
+				var rawImg = @:privateAccess bitmap.image;
+				if (rawImg != null && rawImg.buffer != null) {
+					var optBitmap = new OptimizedBitmapData(0, 0, true, 0);
+					@:privateAccess optBitmap.__fromImage(rawImg);
+					if (OptimizedBitmapData.isMainThread() && FlxG.stage != null && FlxG.stage.context3D != null) {
+						optBitmap.getTexture(FlxG.stage.context3D);
+						optBitmap.releaseCPUData();
+					}
+					OpenFlAssets.cache.removeBitmapData(file);
+					#if lime
+					LimeAssets.cache.removeImage(file);
+					#end
+					bitmap = optBitmap;
+				}
+			} catch (e:Dynamic) {
+				Main.logSilentError(e, "OptimizedAssets: convert to GPU texture");
+			}
+		}
+
+		if (bitmap == null || bitmap.width <= 0 || bitmap.height <= 0) {
+			OpenFlAssets.cache.removeBitmapData(file);
+			#if (sys && MODDING_ALLOWED)
+			var diskFile = file.indexOf(":") != -1 ? file.substring(file.indexOf(":") + 1) : file;
+			if (FileSystem.exists(diskFile)) {
+				try {
+					bitmap = BitmapData.fromFile(diskFile);
+				} catch (e:Dynamic) { bitmap = null; }
+			}
+			#end
+			if (bitmap == null || bitmap.width <= 0 || bitmap.height <= 0) {
+				try { bitmap = OpenFlAssets.getBitmapData(file, false); } catch (e:Dynamic) { bitmap = null; }
+			}
+		}
+
+		if (bitmap == null || bitmap.width <= 0 || bitmap.height <= 0) {
+			return null;
+		}
 
 		var graphic:FlxGraphic = FlxGraphic.fromBitmapData(bitmap, false, file, true);
-		graphic.destroyOnNoUse = false;
-		graphicCache.set(file, graphic);
-		return graphic;
+		return promoteGraphic(file, graphic);
 	}
 
-	public static function getSparrowAtlas(imageFile:String, xmlFile:String, avoidGPU:Bool = true):FlxAtlasFrames {
-		var cacheKey = 'sparrow_${imageFile}_${xmlFile}_${avoidGPU}';
+	static function getCachedAtlas(cacheKey:String):FlxAtlasFrames {
 		if (atlasCache.exists(cacheKey)) {
 			var cached = atlasCache.get(cacheKey);
-			if (cached != null && cached.parent != null && !cached.parent.isDestroyed) {
-				if (atlasCache2.exists(cacheKey)) atlasCache2.remove(cacheKey);
-				syncParentGraphicToPrimary(cached.parent);
+			if (cached != null && cached.frames != null && cached.frames.length > 0 && isGraphicUsable(cached.parent)) {
+				atlasCache2.remove(cacheKey);
+				promoteGraphic(cached.parent.key, cached.parent);
 				return cached;
 			}
 			atlasCache.remove(cacheKey);
@@ -274,48 +337,40 @@ class OptimizedAssets {
 
 		if (atlasCache2.exists(cacheKey)) {
 			var cached = atlasCache2.get(cacheKey);
-			if (cached != null && cached.parent != null && !cached.parent.isDestroyed) {
+			if (cached != null && cached.frames != null && cached.frames.length > 0 && isGraphicUsable(cached.parent)) {
 				atlasCache2.remove(cacheKey);
 				atlasCache.set(cacheKey, cached);
-				syncParentGraphicToPrimary(cached.parent);
+				promoteGraphic(cached.parent.key, cached.parent);
 				return cached;
 			}
 			atlasCache2.remove(cacheKey);
 		}
 
+		return null;
+	}
+
+	public static function getSparrowAtlas(imageFile:String, xmlFile:String, avoidGPU:Bool = false):FlxAtlasFrames {
+		var cacheKey = 'sparrow_${imageFile}_${xmlFile}_${avoidGPU}';
+		var cached = getCachedAtlas(cacheKey);
+		if (cached != null) return cached;
+
 		var graphic = getGraphic(imageFile, avoidGPU);
-		if (graphic == null) return null;
+		if (!isGraphicUsable(graphic)) return null;
+		sanitizeGraphicFrameCollections(graphic);
 
 		var frames = FlxAtlasFrames.fromSparrow(graphic, xmlFile);
 		atlasCache.set(cacheKey, frames);
 		return frames;
 	}
 
-	public static function getPackerAtlas(imageFile:String, txtFile:String, avoidGPU:Bool = true):FlxAtlasFrames {
+	public static function getPackerAtlas(imageFile:String, txtFile:String, avoidGPU:Bool = false):FlxAtlasFrames {
 		var cacheKey = 'packer_${imageFile}_${txtFile}_${avoidGPU}';
-		if (atlasCache.exists(cacheKey)) {
-			var cached = atlasCache.get(cacheKey);
-			if (cached != null && cached.parent != null && !cached.parent.isDestroyed) {
-				if (atlasCache2.exists(cacheKey)) atlasCache2.remove(cacheKey);
-				syncParentGraphicToPrimary(cached.parent);
-				return cached;
-			}
-			atlasCache.remove(cacheKey);
-		}
-
-		if (atlasCache2.exists(cacheKey)) {
-			var cached = atlasCache2.get(cacheKey);
-			if (cached != null && cached.parent != null && !cached.parent.isDestroyed) {
-				atlasCache2.remove(cacheKey);
-				atlasCache.set(cacheKey, cached);
-				syncParentGraphicToPrimary(cached.parent);
-				return cached;
-			}
-			atlasCache2.remove(cacheKey);
-		}
+		var cached = getCachedAtlas(cacheKey);
+		if (cached != null) return cached;
 
 		var graphic = getGraphic(imageFile, avoidGPU);
-		if (graphic == null) return null;
+		if (!isGraphicUsable(graphic)) return null;
+		sanitizeGraphicFrameCollections(graphic);
 
 		var frames = FlxAtlasFrames.fromSpriteSheetPacker(graphic, txtFile);
 		atlasCache.set(cacheKey, frames);
@@ -325,33 +380,158 @@ class OptimizedAssets {
 	public static function getSound(file:String):Sound {
 		if (soundCache.exists(file)) {
 			var cached = soundCache.get(file);
-			if (cached != null) return cached;
+			if (isSoundUsable(cached)) return cached;
+			soundCache.remove(file);
+			dropFromFunkinCache(file);
 		}
 
-		// Buscar en la caché de transición (segunda capa)
 		if (soundCache2.exists(file)) {
 			var cached = soundCache2.get(file);
-			if (cached != null) {
+			if (isSoundUsable(cached)) {
 				soundCache2.remove(file);
 				soundCache.set(file, cached);
 
-				// Sincronizar FunkinCache para evitar que cierre y elimine este sonido de la memoria
-				if (system.FunkinCache.instance != null) {
-					system.FunkinCache.instance.sound2.remove(file);
-					system.FunkinCache.instance.sound.set(file, cached);
+				if (FunkinCache.instance != null) {
+					FunkinCache.instance.sound2.remove(file);
+					FunkinCache.instance.sound.set(file, cached);
 				}
 
 				return cached;
 			}
 			soundCache2.remove(file);
+			dropFromFunkinCache(file);
+		}
+
+		if (AntiLeak.hasEncryptedVersion(file)) {
+			try {
+				var decryptedSound:Sound = AntiLeak.loadDecryptedSound(file);
+				if (decryptedSound != null) {
+					soundCache.set(file, decryptedSound);
+					return decryptedSound;
+				}
+			} catch (e:Dynamic) {
+				Main.logSilentError(e, "OptimizedAssets: decrypt sound");
+			}
 		}
 
 		var sound:Sound = OpenFlAssets.getSound(file);
+		if (sound != null && !isSoundUsable(sound)) {
+			dropFromFunkinCache(file);
+			sound = OpenFlAssets.getSound(file);
+		}
 		if (sound != null) {
 			soundCache.set(file, sound);
 		}
 		return sound;
 	}
+
+	/**
+	 * Makes sure `file` is resolvable as a sound *asset*, not just as a file.
+	 *
+	 * `FlxSound.loadEmbedded` gates on `Assets.exists(id, SOUND)`, and that goes to
+	 * `FunkinCache.hasSound`, which only knows the two maps it owns. Song audio
+	 * resolved off the file system — a mod whose instrumental is not named after
+	 * the song, so `Paths.inst` falls back to a directory scan and hands back a raw
+	 * `mods/...` path — was never registered in either map, so the gate stayed
+	 * closed: `loadEmbedded` logged "Could not find a Sound asset", left `_sound`
+	 * null and still reported success, and the song played silently. Freeplay
+	 * sounded fine because it had already put the id in the cache.
+	 *
+	 * This decodes the file and registers it in both caches, which is what makes
+	 * the later `loadEmbedded` work. Returns false only when there is genuinely
+	 * nothing to play.
+	 */
+	public static function ensureSoundCached(file:String):Bool {
+		if (file == null || file == "") return false;
+
+		if (soundCache.exists(file)) {
+			var snd = soundCache.get(file);
+			if (isSoundUsable(snd)) {
+				activeSounds.set(snd, true);
+				return true;
+			}
+			soundCache.remove(file);
+		}
+		if (soundCache2.exists(file)) {
+			var snd = soundCache2.get(file);
+			if (isSoundUsable(snd)) {
+				soundCache2.remove(file);
+				soundCache.set(file, snd);
+				if (FunkinCache.instance != null) {
+					FunkinCache.instance.sound2.remove(file);
+					FunkinCache.instance.sound.set(file, snd);
+				}
+				activeSounds.set(snd, true);
+				return true;
+			}
+			soundCache2.remove(file);
+		}
+
+		if (OpenFlAssets.exists(file, AssetType.SOUND) || OpenFlAssets.exists(file, AssetType.MUSIC)) {
+			if (FunkinCache.instance != null) {
+				var s = FunkinCache.instance.sound.get(file);
+				if (s != null && !isSoundUsable(s)) {
+					dropFromFunkinCache(file);
+				}
+				var s2 = FunkinCache.instance.sound2.get(file);
+				if (s2 != null && !isSoundUsable(s2)) {
+					dropFromFunkinCache(file);
+				}
+			}
+			var snd = OpenFlAssets.getSound(file);
+			if (snd != null && isSoundUsable(snd)) {
+				soundCache.set(file, snd);
+				activeSounds.set(snd, true);
+				return true;
+			}
+			dropFromFunkinCache(file);
+			return true;
+		}
+
+		#if (sys && MODDING_ALLOWED)
+		// `Paths.inst`/`Paths.voices` can hand back a plain filesystem path, so
+		// only that shape is worth trying to decode here.
+		if (file.indexOf("mods/") != 0) return false;
+		if (!FileSystem.exists(file)) return false;
+
+		var decoded:Sound = decodeSoundFile(file);
+		if (decoded == null) return false;
+
+		soundCache.set(file, decoded);
+
+		// `FunkinCache` owns the `Assets.exists` gate that `loadEmbedded` reads, so
+		// registering there is what actually unblocks the load. It is also the map
+		// `getSound` falls back to, so one write covers both.
+		if (FunkinCache.instance != null) {
+			FunkinCache.instance.sound.set(file, decoded);
+			FunkinCache.instance.sound2.remove(file);
+		}
+
+		activeSounds.set(decoded, true);
+		return true;
+		#else
+		return false;
+		#end
+	}
+
+	#if (sys && MODDING_ALLOWED)
+	/** Decodes an audio file straight off disk, bypassing the asset library. */
+	static function decodeSoundFile(path:String):Sound {
+		try {
+			var buffer:lime.media.AudioBuffer = lime.media.AudioBuffer.fromFile(path);
+			if (buffer == null) return null;
+
+			var sound:Sound = new Sound();
+			@:privateAccess {
+				sound.__buffer = buffer;
+			}
+			return sound;
+		} catch (e:Dynamic) {
+			Main.logSilentError(e, "OptimizedAssets: decode sound from disk");
+			return null;
+		}
+	}
+	#end
 
 	public static function clearCache():Void {
 		graphicCache.clear();
@@ -371,9 +551,38 @@ class OptimizedAssets {
 		soundCache.clear();
 	}
 
-	public static function isBitmapActive(bitmap:BitmapData):Bool {
-		if (bitmap == null) return false;
-		return activeBitmaps.exists(bitmap);
+	public static function isSoundUsable(sound:Sound):Bool {
+		if (sound == null) return false;
+		@:privateAccess {
+			if (sound.__buffer == null) return false;
+			#if lime
+			if (sound.__buffer.data == null && sound.__buffer.__srcBuffer == null && sound.__buffer.__srcVorbisFile == null) return false;
+			#end
+		}
+		return true;
+	}
+
+	public static function dropFromFunkinCache(file:String):Void {
+		if (FunkinCache.instance == null) return;
+		FunkinCache.instance.sound.remove(file);
+		FunkinCache.instance.sound2.remove(file);
+		#if lime
+		if (LimeAssets.cache != null && LimeAssets.cache.audio != null)
+			LimeAssets.cache.audio.remove(file);
+		var colon = file.indexOf(":");
+		var libName = colon != -1 ? file.substring(0, colon) : "default";
+		var symName = colon != -1 ? file.substring(colon + 1) : file;
+		var lib = LimeAssets.getLibrary(libName);
+		if (lib != null) {
+			@:privateAccess if (lib.cachedAudioBuffers != null) lib.cachedAudioBuffers.remove(symName);
+		}
+		#end
+	}
+
+	static function dropBitmapFromFunkinCache(file:String):Void {
+		if (FunkinCache.instance == null) return;
+		FunkinCache.instance.bitmapData.remove(file);
+		FunkinCache.instance.bitmapData2.remove(file);
 	}
 
 	public static function isSoundActive(sound:Sound):Bool {

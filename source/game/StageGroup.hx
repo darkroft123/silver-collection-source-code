@@ -1,4 +1,6 @@
 package game;
+
+import modding.CharacterConfig;
 import openfl.display.BlendMode;
 import flixel.util.FlxDestroyUtil;
 import modding.scripts.Script;
@@ -18,11 +20,9 @@ import states.PlayState;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup;
-import modding.CharacterConfig;
 import game.DancingSprite;
 import shaders.Shaders.VortexEffect;
 
-using StringTools;
 
 class StageGroup extends FlxGroup {
 	public var stage:String = "stage";
@@ -67,6 +67,7 @@ class StageGroup extends FlxGroup {
 	public var vortexActive:Bool = false;
 	public var rgbKeyboardMode:Bool = false;
 	public var useAbsolutePositions:Bool = false;
+	var lastHue:Float = -999.0;
 
 	/**
 	 * Detects if a parsed JSON is in Psych Engine stage format.
@@ -187,11 +188,10 @@ class StageGroup extends FlxGroup {
 				var colorStr:String = po.color;
 				if (colorStr.startsWith("#"))
 					colorStr = colorStr.substring(1);
-				var colorInt:Null<Int> = Std.parseInt("0x" + colorStr);
-				if (colorInt != null) {
-					var r:Int = (colorInt >> 16) & 0xFF;
-					var g:Int = (colorInt >> 8) & 0xFF;
-					var b:Int = colorInt & 0xFF;
+				if (colorStr.length == 6) {
+					var r:Int = Std.parseInt("0x" + colorStr.substring(0, 2));
+					var g:Int = Std.parseInt("0x" + colorStr.substring(2, 4));
+					var b:Int = Std.parseInt("0x" + colorStr.substring(4, 6));
 					obj.color = [r, g, b];
 				}
 			}
@@ -269,7 +269,7 @@ class StageGroup extends FlxGroup {
 			character_Positions: charPositions,
 			character_Scrolls: [1, 1, 0.95],
 			characterZIndices: [0, 0, 0],
-			character_Scales: (cast [null, null, null] : Array<Null<Float>>),
+			character_Scales: [null, null, null],
 			camera_Zoom: json.defaultZoom != null ? json.defaultZoom : 0.9,
 			camera_Offsets: cameraOffsets,
 			objects: objects,
@@ -533,12 +533,15 @@ class StageGroup extends FlxGroup {
 					}
 				}
 
-				if (stageData.scriptName == null) {
+				if (stageData.scriptName == null || stageData.scriptName == "") {
 					stageData.scriptName = stage;
 				}
 
 				if (FlxG.state is PlayState) {
 					var scriptInfo = utilities.PorteadorXml.getStageScriptPath(stageData.scriptName);
+					if (scriptInfo == null && stage != null && stage != "" && stage != stageData.scriptName) {
+						scriptInfo = utilities.PorteadorXml.getStageScriptPath(stage);
+					}
 					if (scriptInfo != null) {
 						if (scriptInfo.isLua) {
 							#if LUA_ALLOWED
@@ -632,7 +635,15 @@ override function update(elapsed:Float)
 	}
 
 	if (colorSwap != null)
+	{
 		colorSwap.update(elapsed);
+		var currentHueShift:Float = (colorSwap.hue == 1.1) ? (Math.sin(colorSwap.iTime * 4.0) * 0.5 + 0.5) : colorSwap.hue;
+		if (Math.abs(currentHueShift - lastHue) >= 0.005)
+		{
+			lastHue = currentHueShift;
+			syncCharactersColor();
+		}
+	}
 }
 
 public function setVortexEnabled(value:Bool)
@@ -654,15 +665,15 @@ inline function resolveScale(stageScale:Null<Float>, char:Character):Float
 	return 1.0;
 }
 
-public function setRTX(char:Character)
+public function setRTX(char:Character):Void
 {
-	if (char.isCharacterGroup) {
-		for (other in char.otherCharacters) {
-			setCharacterRTX(other);
-		}
+	if (char == null) return;
+	if (char.isCharacterGroup && char.otherCharacters != null)
+	{
+		for (other in char.otherCharacters) if (other != null) setCharacterRTX(other);
 	}
-
 	setCharacterRTX(char);
+	if (colorSwap != null) syncCharactersColor();
 }
 
 public function setCharOffsets(?p1:Character, ?gf:Character, ?p2:Character):Void
@@ -775,44 +786,95 @@ inline function setSingleCharacterPositionAndScale(character:Character, point:Fl
 	character.scrollFactor.set(scroll, scroll);
 }
 
-function setCharacterRTX(c:Character)
-{
-	if (c.debugMode) return;
-
-	var rtxShader = c.rtxShader;
-
-	if (rtxShader == null) return;
-
-	if (stageData.rtxData == null) {
-		rtxShader.overlay = FlxColor.TRANSPARENT;
-		rtxShader.satin = FlxColor.TRANSPARENT;
-		rtxShader.shadow = FlxColor.TRANSPARENT;
-		rtxShader.shadowAngle = 0;
-		rtxShader.shadowDistance = 0;
-		rtxShader.baseHue = 0;
-		rtxShader.baseSaturation = 0;
-		rtxShader.baseBrightness = 0;
-		rtxShader.baseContrast = 0;
-		return;
+public function forEachCharacter(fn:Character->Void):Void
+	{
+		for (char in [PlayState.boyfriend, PlayState.dad, PlayState.gf])
+		{
+			if (char == null) continue;
+			if (char.isCharacterGroup && char.otherCharacters != null)
+			{
+				for (other in char.otherCharacters) if (other != null) fn(other);
+			}
+			fn(char);
+		}
 	}
 
-	var rtxData = stageData.rtxData;
+	static inline function shiftColor(hex:String, alpha:Float, cs:ColorSwapHSV):FlxColor
+	{
+		var c = FlxColor.fromString(hex);
+		if (cs == null) return c;
+		var shift:Float = (cs.hue == 1.1) ? (Math.sin(cs.iTime * 4.0) * 0.5 + 0.5) : cs.hue;
+		var h:Float = (c.hue + shift * 360.0) % 360.0;
+		var s:Float = Math.max(0.0, Math.min(1.0, c.saturation + cs.saturation));
+		var b:Float = Math.max(0.0, Math.min(1.0, c.brightness * (1.0 + cs.brightness)));
+		return FlxColor.fromHSB(h < 0 ? h + 360.0 : h, s, b, alpha);
+	}
 
-	rtxShader.overlay = FlxColor.fromString(rtxData.overlay);
-	rtxShader.satin = FlxColor.fromString(rtxData.satin);
-	rtxShader.shadow = FlxColor.fromString(rtxData.inner);
+	public static inline function applyColorSwapToColor(color:FlxColor, cs:ColorSwapHSV):FlxColor
+	{
+		if (cs == null) return color;
+		var shift:Float = (cs.hue == 1.1) ? (Math.sin(cs.iTime * 4.0) * 0.5 + 0.5) : cs.hue;
+		var h:Float = (color.hue + shift * 360.0) % 360.0;
+		var s:Float = Math.max(0.0, Math.min(1.0, color.saturation + cs.saturation));
+		var b:Float = Math.max(0.0, Math.min(1.0, color.brightness * (1.0 + cs.brightness)));
+		return FlxColor.fromHSB(h < 0 ? h + 360.0 : h, s, b, color.alphaFloat);
+	}
 
-	rtxShader.overlayAlpha.value = [rtxData.overlayAlpha];
-	rtxShader.satinAlpha.value = [rtxData.satinAlpha];
-	rtxShader.innerShadowAlpha.value = [rtxData.innerAlpha];
+	public function syncRTX():Void
+	{
+		forEachCharacter(setCharacterRTX);
+		lastHue = -999.0;
+	}
 
-	rtxShader.shadowAngle = rtxData.innerAngle;
-	rtxShader.shadowDistance = rtxData.innerDistance;
-	rtxShader.baseHue = rtxData.hue;
-	rtxShader.baseBrightness = rtxData.brightness;
-	rtxShader.baseContrast = rtxData.contrast;
-	rtxShader.baseSaturation = rtxData.saturation;
-}
+	public function syncCharactersColor():Void
+	{
+		if (stageData?.rtxData == null) return;
+		var r = stageData.rtxData;
+		var ov = shiftColor(r.overlay, r.overlayAlpha, colorSwap);
+		var shadow = shiftColor(r.inner, r.innerAlpha, colorSwap);
+		var sat = shiftColor(r.satin, r.satinAlpha, colorSwap);
+
+		forEachCharacter(function(c:Character)
+		{
+			if (c.rtxShader == null) return;
+			var s = c.rtxShader;
+			s.overlay = ov;
+			s.shadow = shadow;
+			s.satin = sat;
+			s.overlayAlpha.value = [r.overlayAlpha];
+			s.innerShadowAlpha.value = [r.innerAlpha];
+			s.satinAlpha.value = [r.satinAlpha];
+		});
+	}
+
+	public function updateCharactersHue(h:Float):Void
+	{
+		if (colorSwap != null) colorSwap.hue = h;
+		syncCharactersColor();
+	}
+
+	function setCharacterRTX(c:Character):Void
+	{
+		if (c == null || c.debugMode || c.rtxShader == null) return;
+		var s = c.rtxShader;
+
+		if (stageData?.rtxData == null)
+		{
+			s.overlay = s.satin = s.shadow = FlxColor.TRANSPARENT;
+			s.shadowAngle = s.shadowDistance = 0;
+			return;
+		}
+
+		var r = stageData.rtxData;
+		s.overlay = shiftColor(r.overlay, r.overlayAlpha, colorSwap);
+		s.shadow = shiftColor(r.inner, r.innerAlpha, colorSwap);
+		s.satin = shiftColor(r.satin, r.satinAlpha, colorSwap);
+		s.overlayAlpha.value = [r.overlayAlpha];
+		s.satinAlpha.value = [r.satinAlpha];
+		s.innerShadowAlpha.value = [r.innerAlpha];
+		s.shadowAngle = r.innerAngle != null ? r.innerAngle : 0;
+		s.shadowDistance = r.innerDistance != null ? r.innerDistance : 0;
+	}
 
 public function getCharacterPos(character:Int, char:Character = null):Array<Float>
 {
@@ -877,6 +939,8 @@ public function disableColorSwap()
 	}
 
 	colorSwap = null;
+	lastHue = -999.0;
+	syncRTX();
 }
 
 public function setStageColorSwapEnabled(value:Bool)
@@ -1034,3 +1098,4 @@ typedef StageObject = {
 	var start_Animation:String;
 	var dances:Null<Bool>;
 }
+

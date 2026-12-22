@@ -39,14 +39,24 @@ class HScript extends Script {
 		// parser.resumeErrors = true;
 
 		// load text
-		program = parser.parseString(FileSystem.exists(path) ? File.getContent(path) : Assets.getText(path));
+		try {
+			program = parser.parseString(FileSystem.exists(path) ? File.getContent(path) : Assets.getText(path));
+		} catch (e:Dynamic) {
+			trace('ERROR parsing HScript ($path): ' + Std.string(e), ERROR);
+			return;
+		}
 
 		setup();
 
-		interp.printCallStack = true;
-		interp.execute(program);
-		if(this.executeOn != STAGE)
-			call("create", [path]);
+		try {
+			interp.printCallStack = true;
+			if (program != null)
+				interp.execute(program);
+			if (this.executeOn != STAGE)
+				call("create", [path]);
+		} catch (e:Dynamic) {
+			trace('ERROR executing HScript ($path): ' + Std.string(e), ERROR);
+		}
 	}
 
 	public inline function update(elapsed:Float)
@@ -145,6 +155,7 @@ class HScript extends Script {
 		set('Options', utilities.Options);
 		set('Character', game.Character);
 		set('Alphabet', ui.Alphabet);
+		set('NoteVariables', utilities.NoteVariables);
 		set('CustomState', modding.custom.CustomState);
 		set('CustomSubstate', modding.custom.CustomSubstate);
 
@@ -174,13 +185,26 @@ class HScript extends Script {
 		// function shits
 
 		set("import", function(class_name:String) {
-			var classes = class_name.split(".");
+			var normalized = StringTools.trim(class_name);
 
-			if (Type.resolveClass(class_name) != null)
-				set(classes[classes.length - 1], Type.resolveClass(class_name));
-			else if (Type.resolveEnum(class_name) != null) {
+			// Sandboxing: Prevent arbitrary command execution, file deletion, and native process spawning
+			if (normalized == "Sys" ||
+				StringTools.startsWith(normalized, "sys.") ||
+				StringTools.startsWith(normalized, "cpp.") ||
+				normalized == "Type" ||
+				normalized == "Reflect") {
+				trace('[SECURITY ALERT] Blocked untrusted class import in HScript: ', ERROR);
+				return;
+			}
+
+			var classes = normalized.split(".");
+			var resolvedClass = Type.resolveClass(normalized);
+
+			if (resolvedClass != null)
+				set(classes[classes.length - 1], resolvedClass);
+			else if (Type.resolveEnum(normalized) != null) {
 				var enum_new = {};
-				var good_enum = Type.resolveEnum(class_name);
+				var good_enum = Type.resolveEnum(normalized);
 
 				for (constructor in good_enum.getConstructors()) {
 					Reflect.setField(enum_new, constructor, good_enum.createByName(constructor));
@@ -188,7 +212,7 @@ class HScript extends Script {
 
 				set(classes[classes.length - 1], enum_new);
 			} else
-				trace(class_name + " isn't a valid class or enum!", WARNING);
+				trace(normalized + " isn't a valid class or enum!", WARNING);
 		});
 
 

@@ -26,6 +26,7 @@ import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 import flixel.util.FlxColor;
 import flixel.FlxCamera;
+import utilities.Localization;
 
 using utilities.BackgroundUtil;
 
@@ -83,7 +84,7 @@ class NewModState extends MusicBeatState {
 		super.create();
 		FlxG.mouse.visible = true;
 		#if DISCORD_ALLOWED
-		DiscordClient.changePresence("Creating A New Mod", null, null, true);
+		DiscordClient.changePresence(Localization.getString("newmod_discord_presence", "Creating A New Mod"), null, null, true);
 		#end
 		bg = new FlxSprite().makeBackground(0xFF00FFEA);
 		bg.screenCenter();
@@ -94,7 +95,8 @@ class NewModState extends MusicBeatState {
 		camHUD.bgColor.alpha = 0;
 		camHUD.alpha = 0;
 
-		UI_box = new FlxUITabMenu(null, [{name: "New Mod", label: 'New Mod'},], true);
+		var tabLabel = Localization.getString("newmod_tab_label", "New Mod");
+		UI_box = new FlxUITabMenu(null, [{name: "New Mod", label: tabLabel},], true);
 
 		UI_box.resize(640, 480);
 		UI_box.screenCenter();
@@ -114,7 +116,7 @@ class NewModState extends MusicBeatState {
 		modNameText.y = modName.y - 30;
 		modNameText.alignment = FlxTextAlign.CENTER;
 		modNameText.size = 16;
-		modNameText.text = "Mod Name";
+		modNameText.text = Localization.getString("newmod_name", "Mod Name");
 		add(modNameText);
 
 		modIconText = new FlxText();
@@ -122,10 +124,11 @@ class NewModState extends MusicBeatState {
 		modIconText.y = modNameText.y + 70;
 		modIconText.alignment = FlxTextAlign.CENTER;
 		modIconText.size = 16;
-		modIconText.text = "Mod Icon";
+		modIconText.text = Localization.getString("newmod_icon", "Mod Icon");
 		add(modIconText);
 
-		browseButton = new FlxButton(modIconText.x + 100, modIconText.y, "Browse", function() {
+		var browseLabel = Localization.getString("newmod_browse", "Browse");
+		browseButton = new FlxButton(modIconText.x + 100, modIconText.y, browseLabel, function() {
 			var open:FileDialog = new FileDialog();
 			open.onSelect.add(function(path) {
 				modIcon.loadGraphic(BitmapData.fromFile(path));
@@ -149,7 +152,7 @@ class NewModState extends MusicBeatState {
 		descriptionText.y = description.y - 30;
 		descriptionText.alignment = FlxTextAlign.CENTER;
 		descriptionText.size = 16;
-		descriptionText.text = "Description";
+		descriptionText.text = Localization.getString("newmod_desc", "Description");
 		add(descriptionText);
 
 		author = new FlxInputText(description.x, description.y + 45, 100);
@@ -160,7 +163,7 @@ class NewModState extends MusicBeatState {
 		authorText.y = author.y - 30;
 		authorText.alignment = FlxTextAlign.CENTER;
 		authorText.size = 16;
-		authorText.text = "Author";
+		authorText.text = Localization.getString("newmod_author", "Author");
 		add(authorText);
 
 		modVersion = new FlxInputText(authorText.x, authorText.y + 120, 100);
@@ -172,7 +175,7 @@ class NewModState extends MusicBeatState {
 		modVersionText.y = modVersion.y - 45;
 		modVersionText.alignment = FlxTextAlign.CENTER;
 		modVersionText.size = 16;
-		modVersionText.text = "Mod Version\n(Must follow *.*.*)";
+		modVersionText.text = Localization.getString("newmod_version", "Mod Version\n(Must follow *.*.*)");
 		add(modVersionText);
 
 		rpc_id = new FlxInputText(description.x, modName.y + 300, 100);
@@ -183,23 +186,26 @@ class NewModState extends MusicBeatState {
 		rpc_idText.y = rpc_id.y - 30;
 		rpc_idText.alignment = FlxTextAlign.CENTER;
 		rpc_idText.size = 16;
-		rpc_idText.text = "Discord RPC ID (Optional)";
+		rpc_idText.text = Localization.getString("newmod_rpc_id", "Discord RPC ID (Optional)");
 		add(rpc_idText);
 
-		checkAutoEnable = new FlxUICheckBox(rpc_idText.x, modVersion.y + 60, null, null, "Auto Enable", 100);
+		var autoEnableLabel = Localization.getString("newmod_auto_enable", "Auto Enable");
+		checkAutoEnable = new FlxUICheckBox(rpc_idText.x, modVersion.y + 60, null, null, autoEnableLabel, 100);
 		checkAutoEnable.checked = true;
 		add(checkAutoEnable);
 
-		checkHideModSwitch = new FlxUICheckBox(checkAutoEnable.x, checkAutoEnable.y + checkAutoEnable.height + 2, null, null, "Hide Mod Switch Menu", 100);
+		var hideSwitchLabel = Localization.getString("newmod_hide_switch", "Hide Mod Switch Menu");
+		checkHideModSwitch = new FlxUICheckBox(checkAutoEnable.x, checkAutoEnable.y + checkAutoEnable.height + 2, null, null, hideSwitchLabel, 100);
 		add(checkHideModSwitch);
 
-		createButton = new FlxButton(modIconText.x, modIconText.y + 250, "Create Mod", function() {
+		var createBtnLabel = Localization.getString("newmod_create_button", "Create Mod");
+		createButton = new FlxButton(modIconText.x, modIconText.y + 250, createBtnLabel, function() {
 			if (modVersion.text.length == 0 || author.text.length == 0 || description.text.length == 0 || modName.text.length == 0) {
-				coolError("Please fill out all required fields!", "Error!");
+				coolError(Localization.getString("newmod_error_fill", "Please fill out all required fields!"), "Error!");
 				return;
 			}
 			if (FileSystem.exists('./mods/${modName.text}')) {
-				coolError("Mod already exists!", "Error!");
+				coolError(Localization.getString("newmod_error_exists", "Mod already exists!"), "Error!");
 				return;
 			}
 			FileSystem.createDirectory('./mods/${modName.text}');
@@ -232,14 +238,16 @@ class NewModState extends MusicBeatState {
 		popupBg.cameras = [camHUD];
 		add(popupBg);
 
-		popup = new FlxUITabMenu(null, [{name: "Mod Created", label: 'Mod Created'},], true);
+		var popupTitle = Localization.getString("newmod_popup_title", "Mod Created");
+		popup = new FlxUITabMenu(null, [{name: "Mod Created", label: popupTitle},], true);
 
 		popup.resize(640 * 0.667, 480 * 0.667);
 		popup.screenCenter();
 		popup.cameras = [camHUD];
 		add(popup);
 
-		close = new FlxButton(0, 0, "Close", function() {
+		var closeBtnLabel = Localization.getString("newmod_close_button", "Close");
+		close = new FlxButton(0, 0, closeBtnLabel, function() {
 			FlxG.switchState(() -> new ModsMenu());
 		});
 		close.scale.set(2, 2);

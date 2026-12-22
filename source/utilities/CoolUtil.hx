@@ -12,6 +12,8 @@ import flixel.graphics.FlxGraphic;
 import flixel.text.FlxText;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
+import flixel.FlxSprite;
+import openfl.display.BitmapData;
 import lime.app.Application;
 import lime.graphics.Image;
 import lime.utils.Assets;
@@ -152,6 +154,47 @@ class CoolUtil {
 	public static function dominantColorFrame(sprite:flixel.FlxSprite):Int {
 		sprite.useFramePixels = true;
 		return extractDominantColor(sprite.framePixels, sprite.frameWidth, sprite.frameHeight);
+	}
+
+	public static function extractDominantColorFromRect(bd:openfl.display.BitmapData, startX:Int, startY:Int, width:Int, height:Int):Int {
+		if (bd == null || width <= 0 || height <= 0) return 0;
+		var countByColor:Map<Int, Int> = [];
+		var maxX = Std.int(Math.min(bd.width, startX + width));
+		var maxY = Std.int(Math.min(bd.height, startY + height));
+		var step:Int = (width > 200 || height > 200) ? 2 : 1;
+
+		var col:Int = startX;
+		while (col < maxX) {
+			var row:Int = startY;
+			while (row < maxY) {
+				var colorOfThisPixel:Int = bd.getPixel32(col, row);
+
+				if ((colorOfThisPixel & 0xFF000000) != 0) {
+					if ((colorOfThisPixel & 0x00FFFFFF) > 0x050505) {
+						if (countByColor.exists(colorOfThisPixel))
+							countByColor[colorOfThisPixel] = countByColor[colorOfThisPixel] + 1;
+						else
+							countByColor[colorOfThisPixel] = 1;
+					}
+				}
+				row += step;
+			}
+			col += step;
+		}
+
+		var maxCount = 0;
+		var maxKey:Int = 0;
+
+		countByColor[flixel.util.FlxColor.BLACK] = 0;
+
+		for (key in countByColor.keys()) {
+			if (countByColor[key] >= maxCount) {
+				maxCount = countByColor[key];
+				maxKey = key;
+			}
+		}
+
+		return maxKey;
 	}
 
 		#if !(haxe >= "4.0.0")
@@ -473,7 +516,11 @@ class CoolUtil {
 	public dynamic static function haxe_trace(v:Dynamic, ?infos:Null<PosInfos>) {}
 
 	public static inline function getCurrentVersion():String {
-		return ' - ' + Application.current.meta.get('version');
+		var ver:String = Application.current.meta.get('version');
+		if (ver == null) ver = "4.0.0";
+		ver = ver.trim();
+		if (ver.toLowerCase().startsWith("v")) ver = ver.substring(1).trim();
+		return 'v' + ver;
 	}
 
 	public static function songExists(song:String, difficulty:String, ?mix:String):Bool {
@@ -528,10 +575,17 @@ class CoolUtil {
 
 		// Clear global frame caches before destroying graphics to avoid stale references
 		game.Note.framesCache.clear();
+		game.Note.clearFallbackCaches();
 		game.StrumNote.clearCache();
 		game.NoteSplash.clearCache();
 
 		if (Std.isOfType(openfl.utils.Assets.cache, system.FunkinCache)) {
+			system.OptimizedAssets.prepareTransition();
+			system.OptimizedAssets.clearUnusedTransitionCaches();
+			if (system.FunkinCache.instance != null) {
+				system.FunkinCache.instance.clearSecondLayer();
+			}
+			system.OptimizedBitmapData.releaseAllCPUData();
 		} else {
 			system.OptimizedAssets.clearCache();
 			FlxG.bitmap.clearCache();
@@ -753,6 +807,93 @@ class CoolUtil {
 
 	public static function applyBarFill(bar:FlxBar, leftColor:FlxColor, rightColor:FlxColor):Void {
 		bar.createFilledBar(leftColor, rightColor);
+	}
+
+	public static function createColorWheel(radius:Int = 48):FlxSprite {
+		var diameter:Int = radius * 2;
+		var bmp:BitmapData = new BitmapData(diameter, diameter, true, 0x00000000);
+
+		for (py in 0...diameter) {
+			for (px in 0...diameter) {
+				var dx:Float = px - radius;
+				var dy:Float = py - radius;
+				var dist:Float = Math.sqrt(dx * dx + dy * dy);
+
+				if (dist <= radius) {
+					var angle:Float = Math.atan2(dy, dx);
+					if (angle < 0) angle += 2 * Math.PI;
+
+					var hue:Float = (angle / (2 * Math.PI)) * 360;
+					var sat:Float = dist / radius;
+
+					var col:FlxColor = FlxColor.fromHSB(hue, sat, 1.0);
+					bmp.setPixel32(px, py, col);
+				}
+			}
+		}
+
+		return new FlxSprite().loadGraphic(bmp);
+	}
+
+	public static function createColorWheelCursor(size:Int = 12):FlxSprite {
+		var bmp:BitmapData = new BitmapData(size, size, true, 0x00000000);
+		var r:Float = size / 2;
+
+		for (py in 0...size) {
+			for (px in 0...size) {
+				var dx = px - r;
+				var dy = py - r;
+				var dist = Math.sqrt(dx * dx + dy * dy);
+				if (dist >= r - 2 && dist <= r)
+					bmp.setPixel32(px, py, 0xFFFFFFFF);
+				else if (dist < r - 2)
+					bmp.setPixel32(px, py, 0xCC000000);
+			}
+		}
+
+		return new FlxSprite().loadGraphic(bmp);
+	}
+
+	public static function getColorFromWheel(colorWheel:FlxSprite, radius:Float, touchX:Float, touchY:Float):Null<FlxColor> {
+		if (colorWheel == null) return null;
+
+		var wx:Float = colorWheel.x + radius;
+		var wy:Float = colorWheel.y + radius;
+
+		var dx:Float = touchX - wx;
+		var dy:Float = touchY - wy;
+		var dist:Float = Math.sqrt(dx * dx + dy * dy);
+
+		if (dist <= radius + 8) {
+			var clampedDist:Float = Math.min(dist, radius);
+			var angle:Float = Math.atan2(dy, dx);
+			if (angle < 0) angle += 2 * Math.PI;
+
+			var hue:Float = (angle / (2 * Math.PI)) * 360;
+			var sat:Float = clampedDist / radius;
+
+			return FlxColor.fromHSB(hue, sat, 1.0);
+		}
+
+		return null;
+	}
+
+	public static function getWheelCursorPos(colorWheel:FlxSprite, radius:Float, color:FlxColor, cursorW:Float = 12, cursorH:Float = 12):flixel.math.FlxPoint {
+		if (colorWheel == null) return flixel.math.FlxPoint.get(0, 0);
+
+		var hue:Float = color.hue;
+		var sat:Float = color.saturation;
+
+		var angle:Float = (hue / 360) * 2 * Math.PI;
+		var dist:Float = sat * radius;
+
+		var wx:Float = colorWheel.x + radius;
+		var wy:Float = colorWheel.y + radius;
+
+		var cx:Float = wx + Math.cos(angle) * dist - cursorW / 2;
+		var cy:Float = wy + Math.sin(angle) * dist - cursorH / 2;
+
+		return flixel.math.FlxPoint.get(cx, cy);
 	}
 }
 

@@ -107,3 +107,9 @@ size_t getCurrentRSS()
     return (size_t)0L; /* Unsupported. */
 #endif
 }
+void trimWorkingSet()
+{
+#if defined(_WIN32)
+    SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+#endif
+}

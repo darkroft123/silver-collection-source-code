@@ -50,7 +50,6 @@ class TitleState extends MusicBeatState {
 	public var blackScreen:FlxSprite;
 	public var credGroup:FlxGroup;
 	public var textGroup:FlxGroup;
-	public var newgrounds:FlxSprite;
 	var textPulseTime:Float = 0;
 	public var estrellas:Stars;
 
@@ -160,6 +159,7 @@ class TitleState extends MusicBeatState {
 
 		var titleText:FlxText;
 	var titleBG:FlxSprite;
+	var bg:FlxSprite;
 	var logo:FlxSprite;
 var logoBaseY:Float = 0;
 var logoTime:Float = 0;
@@ -218,9 +218,10 @@ var logoTime:Float = 0;
 		call("createTitleAssets");
 
 	
-		estrellas = new Stars();
-		var bg = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, FlxColor.BLACK);
-		bg.shader = estrellas.shader;
+		bg = new FlxSprite().loadGraphic(Paths.gpuBitmap("mainmenu/sky"));
+		bg.scale.set(1.5, 1.5);
+		bg.updateHitbox();
+		bg.screenCenter();
 		add(bg);
 
 
@@ -277,13 +278,6 @@ var logoTime:Float = 0;
 		blackScreen = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, FlxColor.BLACK);
 		credGroup.add(blackScreen);
 
-		newgrounds = new FlxSprite(0, FlxG.height * 0.52).loadGraphic(Paths.gpuBitmap('title/newgrounds_logo'));
-		newgrounds.scale.set(0.8, 0.8);
-		newgrounds.updateHitbox();
-		newgrounds.screenCenter(X);
-		newgrounds.visible = false;
-		add(newgrounds);
-
 		call("createTitleAssetsPost");
 
 		titleTextData = CoolUtil.coolTextFile(Paths.txt("titleText", "preload"));
@@ -316,7 +310,7 @@ var logoTime:Float = 0;
 			estrellas.time += elapsed * 4;
 		logoTime += elapsed;
 
-		if (logo != null)
+		if (logo != null && !transitioning)
 		{
 			logo.y = logoBaseY + Math.sin(logoTime * 2) * 50;
 			logo.angle = Math.sin(logoTime * 2) * 2.5 - 2.5;
@@ -369,7 +363,7 @@ var logoTime:Float = 0;
 		}
 
 		if (pressedEnter && !transitioning && skippedIntro) {
-			if (titleText != null)
+			if (titleText != null && titleText.animation != null && titleText.animation.getByName('press') != null)
 				titleText.animation.play('press');
 
 			if (Options.getData("flashingLights"))
@@ -379,6 +373,16 @@ var logoTime:Float = 0;
 
 			transitioning = true;
 
+			FlxTween.tween(FlxG.camera, {zoom: 1.25}, 1.4, {ease: FlxEase.quadInOut});
+			if (bg != null)
+				FlxTween.tween(bg.scale, {x: 1.9, y: 1.9}, 1.4, {ease: FlxEase.quadInOut});
+			if (logo != null)
+				FlxTween.tween(logo, {y: logo.y - 450, alpha: 0}, 1.1, {ease: FlxEase.backIn});
+			if (titleText != null)
+				FlxTween.tween(titleText, {alpha: 0}, 0.5, {ease: FlxEase.quadOut});
+			if (titleBG != null)
+				FlxTween.tween(titleBG, {alpha: 0}, 0.5, {ease: FlxEase.quadOut});
+
 			call("checkForUpdate");
 			#if CHECK_FOR_UPDATES
 			if (Options.getData("checkForUpdates")) {
@@ -386,11 +390,21 @@ var logoTime:Float = 0;
 				new FlxTimer().start(2, (tmr:FlxTimer) -> {
 					var http:Http = new Http("https://raw.githubusercontent.com/darkroft123/silver-collection-source-code/main/version.txt");
 					http.onData = (data:String) -> {
-						data = 'v' + data;
-						if (CoolUtil.getCurrentVersion() != data) {
-							trace('Outdated Version Detected! ' + data.trim() + ' != ' + CoolUtil.getCurrentVersion(), WARNING);
-							Main.display.version += ' - UPDATE AVALIABLE (${data.trim()})';
-							FlxG.switchState(() -> new OutdatedSubState(data.trim()));
+						data = data.trim();
+						var curVer:String = CoolUtil.getCurrentVersion().trim();
+						var cleanData:String = data;
+						while (cleanData.toLowerCase().startsWith("v") || cleanData.startsWith("-") || cleanData.startsWith(" ")) {
+							cleanData = cleanData.substring(1).trim();
+						}
+						var cleanCurVer:String = curVer;
+						while (cleanCurVer.toLowerCase().startsWith("v") || cleanCurVer.startsWith("-") || cleanCurVer.startsWith(" ")) {
+							cleanCurVer = cleanCurVer.substring(1).trim();
+						}
+						var isSemver:Bool = cleanData.length > 0 && cleanData.length <= 20 && !cleanData.contains("<") && !cleanData.contains("404");
+						if (isSemver && cleanCurVer.toLowerCase() != cleanData.toLowerCase()) {
+							trace('Outdated Version Detected! ' + data + ' != ' + curVer, WARNING);
+							Main.display.version += ' - UPDATE AVALIABLE (${data})';
+							FlxG.switchState(() -> new OutdatedSubState(data));
 						} else {
 							FlxG.switchState(() -> new MainMenuState());
 						}
@@ -493,12 +507,8 @@ var logoTime:Float = 0;
 				textDataText(2);
 			case 7:
 				textDataText(3);
-				if (newgrounds != null)
-					newgrounds.visible = true;
 			case 8:
 				deleteCoolText();
-				if (newgrounds != null)
-					newgrounds.visible = false;
 			case 9:
 				if (curWacky[0] != null) {
 					createCoolText([curWacky[0]]);
@@ -531,7 +541,6 @@ var logoTime:Float = 0;
 			if (Options.getData("flashingLights"))
 				FlxG.camera.flash(FlxColor.WHITE, 4);
 
-			remove(newgrounds);
 			remove(credGroup);
 			skippedIntro = true;
 		}

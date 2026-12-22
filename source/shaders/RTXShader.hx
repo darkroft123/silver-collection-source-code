@@ -166,26 +166,36 @@ class RTXShader extends FlxShader {
 		void main()
 		{	
 			vec2 uv = openfl_TextureCoordv.xy;
-			vec4 spritecolor = flixel_texture2D(bitmap, uv);    
+			vec4 spritecolor = flixel_texture2D(bitmap, uv);
+			if (!strokeEnabled && spritecolor.a <= 0.001) {
+				gl_FragColor = vec4(0.0);
+				return;
+			}
 			vec2 resFactor = 1.0 / openfl_TextureSize.xy;
 
 			spritecolor.rgb = applyHSBCEffect(spritecolor.rgb);
 
-			spritecolor.rgb = blendMultiply(spritecolor.rgb, satinColor.rgb, satinAlpha); //apply satin (but no blur)
-
-			//inner shadow
-			//offset by pi/2 because thats 90 in radians on the unit circle.
-			//sparrow rotated frames are rotated by -90.
-			float offsetX = cos(innerShadowAngle + (isRotated ? (PI / 2.0) : 0.0));
-			float offsetY = sin(innerShadowAngle + (isRotated ? (PI / 2.0) : 0.0));
-			vec2 distMult = (innerShadowDistance*resFactor) / SAMPLEDIST;
-			for (float i = 0.0; i < SAMPLEDIST; i++) //sample nearby pixels to see if theyre transparent, multiply blend by inverse alpha to brighten the edge pixels
-			{
-				vec4 col = texture2D(bitmap, uv + vec2(offsetX * (distMult.x * i), offsetY * (distMult.y * i)));
-				spritecolor.rgb = blendColorDodge(spritecolor.rgb, innerShadowColor.rgb, innerShadowAlpha * inv(col.a)); //mult by the inverse alpha so it blends from the outside
+			if (satinAlpha > 0.0001) {
+				spritecolor.rgb = blendMultiply(spritecolor.rgb, satinColor.rgb, satinAlpha); //apply satin (but no blur)
 			}
 
-			spritecolor.rgb = blendLighten(spritecolor.rgb, overlayColor.rgb, overlayAlpha); //apply overlay
+			if (innerShadowAlpha > 0.0001) {
+				//inner shadow
+				//offset by pi/2 because thats 90 in radians on the unit circle.
+				//sparrow rotated frames are rotated by -90.
+				float offsetX = cos(innerShadowAngle + (isRotated ? (PI / 2.0) : 0.0));
+				float offsetY = sin(innerShadowAngle + (isRotated ? (PI / 2.0) : 0.0));
+				vec2 distMult = (innerShadowDistance*resFactor) / SAMPLEDIST;
+				for (float i = 0.0; i < SAMPLEDIST; i++) //sample nearby pixels to see if theyre transparent, multiply blend by inverse alpha to brighten the edge pixels
+				{
+					vec4 col = texture2D(bitmap, uv + vec2(offsetX * (distMult.x * i), offsetY * (distMult.y * i)));
+					spritecolor.rgb = blendColorDodge(spritecolor.rgb, innerShadowColor.rgb, innerShadowAlpha * inv(col.a)); //mult by the inverse alpha so it blends from the outside
+				}
+			}
+
+			if (overlayAlpha > 0.0001) {
+				spritecolor.rgb = blendLighten(spritecolor.rgb, overlayColor.rgb, overlayAlpha); //apply overlay
+			}
 
 			if (strokeEnabled && spritecolor.a < 1.0) {
 				float step = _strokeStrength;

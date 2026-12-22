@@ -1,9 +1,8 @@
 package game;
 
-import states.PlayState;
-import flixel.FlxG;
 import lime.utils.Assets;
-using StringTools;
+import flixel.FlxG;
+import states.PlayState;
 
 class Boyfriend extends Character
 {
@@ -19,35 +18,19 @@ class Boyfriend extends Character
 
 	override function update(elapsed:Float)
 	{
-		if (!debugMode)
+		if (!debugMode && hasAnims())
 		{
-			// Normal
-			if (animation.curAnim != null)
-			{
-				updateHoldTimer(animation.curAnim.name, elapsed);
+			var animName = curAnimName();
+			if (animName.startsWith('sing'))
+				holdTimer += elapsed * (FlxG.state == PlayState.instance ? PlayState.songMultiplier : 1);
+			else
+				holdTimer = 0;
 
-				if (animation.curAnim.name.endsWith('miss') && animation.curAnim.finished)
-					dance();
+			if (animName.endsWith('miss') && curAnimFinished())
+				dance();
 
-				if (animation.curAnim.name == 'firstDeath' && animation.curAnim.finished)
-					playAnim('deathLoop');
-			}
-			else if (atlasMode && atlas != null && atlas.anim != null)
-			{
-				var curAnim:String = "";
-				if (Reflect.hasField(atlas.anim, "curAnimName"))
-					curAnim = Reflect.field(atlas.anim, "curAnimName");
-				else if (Reflect.hasField(atlas, "curAnimName"))
-					curAnim = Reflect.field(atlas, "curAnimName");
-
-				updateHoldTimer(curAnim, elapsed);
-
-				if (atlas.anim.finished && !preventDanceForAnim)
-				{
-					if (curAnim != null && !curAnim.endsWith("idle") && !curAnim.endsWith("miss"))
-						dance();
-				}
-			}
+			if (animName == 'firstDeath' && curAnimFinished())
+				playAnim('deathLoop');
 		}
 
 		super.update(elapsed);

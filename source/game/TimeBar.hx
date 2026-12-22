@@ -1,5 +1,7 @@
 package game;
 
+import game.SongLoader;
+
 import openfl.utils.Assets;
 import flixel.FlxG;
 import flixel.FlxSprite;
@@ -8,9 +10,7 @@ import flixel.group.FlxSpriteGroup;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.tweens.FlxTween;
-import game.SongLoader;
 import states.PlayState;
-import utilities.CoolUtil;
 
 class TimeBar extends FlxSpriteGroup {
 	public var bg:FlxSprite = new FlxSprite();
@@ -26,7 +26,8 @@ class TimeBar extends FlxSpriteGroup {
 	override public function new(song:SongData, difficulty:String = "NORMAL") {
 		super();
 
-		text = new FlxText(0, 0, 0, '${song.song} ~ $difficulty${Options.getData("botplay") ? " (BOT)" : ""}');
+		var suffix:String = (Options.getData("botplay") ? " (BOT)" : "") + (Options.getData("noDeath") ? " (NO DEATH)" : "");
+		text = new FlxText(0, 0, 0, '${song.song} ~ $difficulty$suffix');
 		text.setFormat(Paths.font("vcr.ttf"), Options.getData("biggerInfoText") ? 20 : 16, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE_FAST, FlxColor.BLACK);
 		text.screenCenter(X);
 		text.scrollFactor.set();
@@ -119,6 +120,9 @@ class TimeBar extends FlxSpriteGroup {
 		bg.alpha = value;
 		bar.alpha = value;
 		text.alpha = value;
+		if (PlayState.instance != null && PlayState.instance.diedTxt != null) {
+			PlayState.instance.diedTxt.alpha = text.alpha;
+		}
 		return value;
 	}
 
